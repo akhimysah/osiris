@@ -131,14 +131,15 @@ de l'approche A est donc **une décision de l'auteur**, à confirmer à la lectu
 
 ### 6.2 Données
 
-Quatre objets, tous dans le projet Supabase existant, avec protection ligne par ligne :
+Quatre objets, tous dans le projet Supabase existant, avec protection ligne par ligne.
+Les secrets (lien d'un proche, accès d'une peluche) ne sont gardés que sous forme d'empreinte :
 
 | Objet | Contenu | Qui y accède |
 |---|---|---|
 | **Famille** | parent propriétaire (compte), prénom du parent, prénom de l'enfant | le parent |
 | **Peluche** | un appareil désigné comme BeyaBear's de l'enfant, rattaché à une famille, son nom | le parent ; l'appareil lui-même, avec des droits réduits |
 | **Proche** | rattaché à une famille, prénom, jeton secret de son lien, date de création | le parent ; le proche, pour sa seule fiche |
-| **Appareil de proche** | une session anonyme liée à un proche | le serveur |
+| **Appel en cours** | fiche technique d'un appel ouvert, effacée quand on raccroche | le serveur |
 
 - Une famille par compte parent pour ce chantier. Plusieurs peluches par famille sont
   possibles dans les données, même si l'écran n'en gère qu'une au départ.
@@ -160,9 +161,9 @@ Quatre objets, tous dans le projet Supabase existant, avec protection ligne par 
   et utilise son lien, comme tout le monde.
 - **La peluche** : l'appareil de l'enfant. Pour la créer, le parent se connecte sur cet
   appareil avec son code, touche « Cet appareil est la peluche de … », et l'appareil
-  reçoit alors **son propre accès restreint** (une session anonyme rattachée à la
-  peluche, sur le même principe que pour un proche). La session du parent est aussitôt
-  fermée sur cet appareil.
+  reçoit alors **son propre accès restreint** (un secret gardé sur l'appareil, sur le
+  même principe que le lien d'un proche). La session du parent est aussitôt fermée sur
+  cet appareil.
 - Une peluche peut seulement : lire les prénoms des proches de sa famille, les faire
   sonner, être sonnée par eux, ouvrir un appel par lien ponctuel. Elle ne peut ni
   ajouter ni retirer un proche, ni toucher au compte. Un enfant qui contourne le code
@@ -177,13 +178,12 @@ Quatre objets, tous dans le projet Supabase existant, avec protection ligne par 
 - Ajouter un proche crée sa fiche et un **lien permanent** `?proche=<jeton>`, où le
   jeton est un secret aléatoire long, impossible à deviner. L'écran actuel de partage
   (lien, QR code, WhatsApp) est conservé.
-- À l'ouverture du lien, la page du proche ouvre une **session anonyme** Supabase et la
-  rattache à la fiche du proche en présentant le jeton. C'est cette session qui lui
-  donne le droit de voir sa fiche, d'être sonné et d'appeler.
-- Un même lien peut être ouvert sur plusieurs appareils du proche (téléphone et
-  tablette) : cinq appareils par proche. Au sixième, le plus ancien est oublié, pour
-  qu'un proche dont le navigateur efface ses données ne soit jamais bloqué.
-  *(Décision de l'auteur.)*
+- **Le lien est la clé.** La page du proche présente son jeton au serveur à chaque
+  opération (voir sa fiche, être sonné, appeler). Il n'y a ni compte ni session côté
+  proche, donc aucune limite d'appareils : le même lien marche sur son téléphone et sa
+  tablette. *(Révision du 29 novembre : la première version prévoyait des sessions
+  anonymes limitées à cinq appareils ; elles sont désactivées sur le projet et
+  n'apportaient rien de plus que le jeton.)*
 - Le parent dispose d'un bouton « Nouveau lien » par proche : l'ancien lien et tous ses
   appareils cessent de fonctionner. C'est le recours si un lien a été transmis à la
   mauvaise personne.
@@ -191,17 +191,22 @@ Quatre objets, tous dans le projet Supabase existant, avec protection ligne par 
   existant « Ce lien n'est plus valable. Demandez-en un nouveau. »
 - L'**appel par lien ponctuel** (`?appel=<id>`, pour un invité qui n'est pas dans le
   carnet) est conservé : il peut être ouvert par une peluche ou par le téléphone du
-  parent, et l'invité le rejoint sans aucune formalité, avec une session anonyme et
-  l'identifiant de l'appel, valable le temps de cet appel seulement.
+  parent, et l'invité le rejoint sans aucune formalité, avec le seul identifiant de l'appel,
+  secret et valable le temps de cet appel seulement.
 
 ### 6.5 Sonnerie et mise en relation
 
 - Supabase Realtime remplace à la fois l'interrogation périodique des adresses `api/…`
   et le relais public PeerJS.
-- Chaque peluche et chaque proche écoute son propre canal privé pour les appels entrants.
-  Faire sonner = publier sur le canal de l'autre ; seuls la famille et ses proches
-  approuvés en ont le droit.
-- Chaque appel a son canal privé, où s'échangent les messages de mise en relation
+- Chaque famille (ses peluches) et chaque proche écoute un canal dont le nom est un
+  secret dérivé de son accès : personne d'autre ne peut le deviner ni l'écouter.
+- **Faire sonner passe toujours par le serveur**, qui vérifie le jeton de l'appelant puis
+  publie lui-même sur le canal du destinataire. Un proche ne connaît donc jamais le canal
+  de la peluche, et un proche retiré ne peut plus rien faire sonner.
+- La sonnerie en attente est aussi notée sur le serveur pendant 45 secondes : une page
+  ouverte juste après le début de la sonnerie sonne quand même.
+- Chaque appel a son canal, nommé par un identifiant aléatoire secret transmis avec la
+  sonnerie (ou dans le lien ponctuel), où s'échangent les messages de mise en relation
   WebRTC. La liaison vidéo elle-même reste directe entre les deux appareils
   (`RTCPeerConnection` natif, déjà présent dans `app.js`).
 - La sonnerie ne retentit que si la page est ouverte : c'est le cas de la peluche (mode
@@ -265,7 +270,7 @@ serveurs de secours actuels et l'e-mail intégré.
   gratuite de l'organisation est déjà à sa limite de deux projets.
 - Les migrations, les fonctions Edge et leurs secrets sont posés par le constructeur
   avec l'accès Supabase de la session. Les réglages qui ne se font que dans le tableau
-  de bord (sessions anonymes, modèle d'e-mail à code, autorisation Realtime) font l'objet
+  de bord (modèle d'e-mail à code, puis service d'envoi d'e-mails) font l'objet
   d'un guide pas à pas illustré pour le fondateur, s'ils ne sont pas accessibles autrement.
 
 ## 9. Laissé au constructeur
@@ -288,6 +293,8 @@ serveurs de secours actuels et l'e-mail intégré.
   proche ouvre le lien sur un autre réseau (4G) et l'appel vidéo s'établit dans les deux sens.
 - Le parent se connecte sur un second appareil et retrouve ses proches.
 - Un proche retiré ne peut plus appeler ; un lien renouvelé rend l'ancien inutilisable.
+- Les essais automatisés connectent le parent d'essai par mot de passe, faute de pouvoir
+  lire un e-mail ; le parcours par code est vérifié à la main une fois le modèle d'e-mail réglé.
 - Depuis une peluche, il est impossible d'ajouter ou de retirer un proche, même en
   appelant directement le serveur.
 - Un visiteur sans compte peut toujours parcourir toute la démonstration.
