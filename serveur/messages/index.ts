@@ -1,0 +1,85 @@
+// BeyaBear's : messages vidéo et vocaux. Délivre des adresses signées, de courte durée, pour déposer ou lire un fichier.
+// Le stockage est privé : cette fonction vérifie d'abord l'accès (jeton d'un proche, secret d'une peluche,
+// session d'un parent) auprès de la base, qui applique toutes les règles. Elle efface aussi les fichiers des
+// messages supprimés.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const ORIGINES = ["https://akhimysah.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
+const BUCKET = "messages";
+const LECTURE_S = 300;
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+function entetes(origine: string | null) {
+  const ok = origine && ORIGINES.includes(origine);
+  return {
+    "Access-Control-Allow-Origin": ok ? origine! : ORIGINES[0],
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
+    "Vary": "Origin",
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  };
+}
+const rep = (corps: unknown, statut: number, origine: string | null) => new Response(JSON.stringify(corps), { status: statut, headers: entetes(origine) });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
+const texte = (v: unknown, max: number) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : null);
+const entier = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+
+// Le parent connecté, s'il y en a un : son jeton de session est vérifié auprès du service de comptes.
+async function parent(autorisation: string | null) {
+  const jeton = autorisation?.replace(/^Bearer\s+/i, "") ?? "";
+  if (jeton.split(".").length !== 3) return null;
+  const { data } = await admin.auth.getUser(jeton);
+  return data?.user && !data.user.is_anonymous ? data.user.id : null;
+}
+// Traduit le refus de la base en réponse : accès, valeur hors limites, boîte pleine, trop d'envois.
+function refus(code: string | undefined, origine: string | null) {
+  if (code === "22023") return rep({ erreur: "requete" }, 400, origine);
+  if (code === "54000") return rep({ erreur: "pleine" }, 409, origine);
+  if (code === "57014") return rep({ erreur: "trop" }, 429, origine);
+  if (code === "P0002" || code === "42501") return rep({ erreur: "refuse" }, 403, origine);
+  console.error("messages : erreur inattendue", code);
+  return rep({ erreur: "indisponible" }, 503, origine);
+}
+// Efface du stockage les fichiers des messages supprimés. Au mieux : un échec sera repris au passage suivant.
+async function menage() {
+  try {
+    const { data: chemins } = await admin.rpc("fichiers_a_effacer");
+    if (!Array.isArray(chemins) || !chemins.length) return;
+    const { error } = await admin.storage.from(BUCKET).remove(chemins);
+    if (!error) await admin.rpc("fichiers_effaces", { p_chemins: chemins });
+  } catch (e) {
+    console.error("messages : ménage", e);
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  const origine = req.headers.get("origin");
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: entetes(origine) });
+  if (req.method !== "POST") return rep({ erreur: "methode" }, 405, origine);
+  const c = await req.json().catch(() => null);
+  if (!c || typeof c !== "object") return rep({ erreur: "requete" }, 400, origine);
+  const acces = { p_jeton: texte(c.jeton, 128), p_peluche: uuid(c.peluche), p_secret: texte(c.secret, 128), p_parent: await parent(req.headers.get("authorization")) };
+  await menage();
+
+  if (c.action === "envoyer") {
+    const { data, error } = await admin.rpc("message_preparer", {
+      p_sorte: texte(c.sorte, 10), p_duree: entier(c.duree), p_poids: entier(c.poids), p_type: texte(c.type, 40), p_proche: uuid(c.proche), ...acces,
+    });
+    if (error) return refus(error.code, origine);
+    const depot = await admin.storage.from(BUCKET).createSignedUploadUrl(data.chemin);
+    if (depot.error) return refus(undefined, origine);
+    return rep({ id: data.id, envoi: { url: depot.data.signedUrl, token: depot.data.token, chemin: data.chemin } }, 200, origine);
+  }
+  if (c.action === "lire") {
+    if (!uuid(c.id)) return rep({ erreur: "requete" }, 400, origine);
+    const { data: chemin, error } = await admin.rpc("message_lire", { p_id: c.id, ...acces });
+    if (error) return refus(error.code, origine);
+    const lecture = await admin.storage.from(BUCKET).createSignedUrl(chemin, LECTURE_S);
+    if (lecture.error) return refus(undefined, origine);
+    return rep({ url: lecture.data.signedUrl }, 200, origine);
+  }
+  return rep({ erreur: "requete" }, 400, origine);
+});

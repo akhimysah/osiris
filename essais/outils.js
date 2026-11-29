@@ -135,5 +135,39 @@ async function attendre(page, canal, type, delai = 6000) {
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---------- Messages ----------
+// acces : { jeton } pour un proche, { peluche, secret } pour une peluche, { parent: jetonDeSession } pour un parent.
+const corpsAcces = (acces) => ({ jeton: acces.jeton, peluche: acces.peluche, secret: acces.secret });
+const argsAcces = (acces) => ({ p_jeton: acces.jeton ?? null, p_peluche: acces.peluche ?? null, p_secret: acces.secret ?? null });
+const fonctionMessages = (page, acces, corps) => requete(page, '/functions/v1/messages', { corps: { ...corps, ...corpsAcces(acces) }, jeton: acces.parent || null });
+// Prépare, dépose le fichier et confirme. Rend { status, data, id } de la première étape qui échoue, ou de la confirmation.
+async function envoyerMessage(page, acces, { sorte = 'video', duree = 5, type = 'video/webm', octets = 2000, poids = null, proche = null, confirmer = true, deposer = true } = {}) {
+  const r = await fonctionMessages(page, acces, { action: 'envoyer', sorte, duree, poids: poids ?? octets, type, proche });
+  if (r.status !== 200) return r;
+  if (deposer) {
+    const depot = await page.evaluate(async ({ url, type, octets }) => {
+      const corps = new Uint8Array(octets).map((_, i) => (i * 7 + 3) % 251);
+      const reponse = await fetch(url, { method: 'PUT', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: corps });
+      return { status: reponse.status, texte: (await reponse.text()).slice(0, 200) };
+    }, { url: r.data.envoi.url, type, octets });
+    if (depot.status >= 300) return { status: depot.status, data: depot.texte, id: r.data.id };
+  }
+  if (!confirmer) return { ...r, id: r.data.id };
+  const c = await rpc(page, 'message_confirmer', { p_id: r.data.id, ...argsAcces(acces) }, acces.parent || null);
+  return { ...c, id: r.data.id };
+}
+const listerMessages = async (page, acces) => (await rpc(page, 'messages_liste', argsAcces(acces), acces.parent || null)).data;
+// Lit un message : rend { status, octets, debut } (taille et premiers octets du fichier), ou le refus du serveur.
+async function lireMessage(page, acces, id) {
+  const r = await fonctionMessages(page, acces, { action: 'lire', id });
+  if (r.status !== 200) return r;
+  return page.evaluate(async (url) => {
+    const reponse = await fetch(url);
+    const octets = new Uint8Array(await reponse.arrayBuffer());
+    return { status: reponse.status, octets: octets.length, debut: [...octets.slice(0, 4)], type: reponse.headers.get('content-type') };
+  }, r.data.url);
+}
+
 module.exports = {
+  fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces,
   simulerCode, sessionParent, sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
