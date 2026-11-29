@@ -62,3 +62,19 @@ fondateur une fois la version en ligne.
 2. Déclencheurs : sonnerie, annulation, message.
 3. Site : fiche d'installation du proche, service worker, bloc d'activation, traductions.
 4. Confidentialité, guide (comment Mamie installe la page), vérification, relecture indépendante.
+
+## Après relecture : ce qui a changé
+
+- Un lien renouvelé ou une peluche redésignée efface les abonnements de l'ancien appareil (déclencheurs en base) :
+  l'ancien téléphone ne reçoit plus rien.
+- Un refus 403 du service de notification (abonnement créé avec d'autres clés de serveur) efface l'abonnement,
+  comme un 404 ou un 410 ; les redirections ne sont jamais suivies.
+- Si les clés du serveur changent, la page se réabonne seule à sa prochaine ouverture.
+- Au toucher d'une notification, la page du proche est préférée à une page annexe du site déjà ouverte.
+- La notification d'appel ne reste plus collée à l'écran ; elle est retirée quand la page s'ouvre, quand on répond
+  ou quand on refuse.
+- Une panne passagère ne fait plus afficher « ce navigateur ne peut pas vous prévenir ».
+
+Points mineurs laissés pour plus tard : un même appareil abonné dans deux familles, la mise en mémoire du secret
+dans la fonction, un essai rejouant l'exemple officiel du standard dans la série, et la notification d'appel qui
+reste affichée sur les autres appareils d'un proche quand il a répondu sur l'un d'eux.

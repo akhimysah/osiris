@@ -1912,6 +1912,7 @@ function acceptIncoming() {
   if (!incoming) return;
   state.handled = incoming.call;
   clearIncoming();
+  NOTIFS.ranger();
   LIGNE.repondre(incoming.call, true).catch(() => {});
   startCall('guest', { callId: incoming.call, contact: { name: incoming.name } });
 }
@@ -1919,6 +1920,7 @@ function declineIncoming() {
   const incoming = state.incoming;
   if (!incoming) return;
   state.handled = incoming.call;
+  NOTIFS.ranger();
   LIGNE.repondre(incoming.call, false).catch(() => {});
   clearIncoming();
   call.status = 'Appel refusé.';

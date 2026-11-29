@@ -64,8 +64,11 @@ export async function envoyer(abonnement, message, cles, { sujet, dureeS = 60, u
       method: 'POST',
       headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(dureeS), Urgency: urgence, Authorization: `vapid t=${jeton}, k=${cles.publique}` },
       body: corps,
+      redirect: 'manual', // une redirection n'est jamais suivie : elle pourrait mener hors des services permis
     });
-    if (reponse.status === 404 || reponse.status === 410) return 'revoque';
+    // 404 ou 410 : le téléphone n'en veut plus. 403 : l'abonnement a été créé avec d'autres clés de serveur.
+    // Dans les trois cas il ne servira plus jamais.
+    if ([403, 404, 410].includes(reponse.status)) return 'revoque';
     return reponse.status >= 200 && reponse.status < 300 ? 'envoye' : 'echec';
   } catch {
     return 'echec';

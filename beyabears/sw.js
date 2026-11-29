@@ -23,15 +23,15 @@ function afficher(charge) {
   const t = textes();
   const de = typeof charge.de === 'string' && charge.de ? charge.de : 'BeyaBear’s';
   const commun = { icon: 'icone-192.png', badge: 'icone-192.png', data: { type: charge.type || '' } };
-  if (charge.type === 'appel') return self.registration.showNotification(t.appel(de), { ...commun, body: t.appelCorps, tag: 'appel', renotify: true, requireInteraction: true, vibrate: [300, 200, 300, 200, 300] });
+  if (charge.type === 'appel') return self.registration.showNotification(t.appel(de), { ...commun, body: t.appelCorps, tag: 'appel', renotify: true, vibrate: [300, 200, 300, 200, 300] });
   // L'appel manqué remplace la notification d'appel, sous la même étiquette.
   if (charge.type === 'manque') return self.registration.showNotification(t.manque(de), { ...commun, body: t.manqueCorps, tag: 'appel', renotify: false });
   if (charge.type === 'message') return self.registration.showNotification(t.message(de), { ...commun, body: t.messageCorps, tag: 'message', renotify: true });
   return self.registration.showNotification('BeyaBear’s', { ...commun, tag: 'divers' });
 }
 
-// Au toucher : la page déjà ouverte revient devant ; sinon on rouvre l'adresse que la page a gardée pour nous
-// (celle du proche, avec son lien), et jamais une adresse hors du site.
+// Au toucher : la page du proche, si elle est ouverte, revient devant ; sinon on rouvre l'adresse que la page
+// a gardée pour nous (celle du proche, avec son lien), et jamais une adresse hors du site.
 self.addEventListener('notificationclick', (evenement) => {
   evenement.notification.close();
   evenement.waitUntil(ouvrir());
@@ -46,8 +46,10 @@ async function adresseGardee() {
   }
 }
 async function ouvrir() {
-  const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const ouverte = fenetres.find((fenetre) => fenetre.url.startsWith(self.registration.scope));
+  const adresse = await adresseGardee();
+  const fenetres = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((fenetre) => fenetre.url.startsWith(self.registration.scope));
+  // Une page annexe du site (confidentialité, Club) ne permet pas de répondre : on lui préfère la bonne page.
+  const ouverte = adresse ? fenetres.find((fenetre) => fenetre.url.split('#')[0] === adresse) : fenetres[0];
   if (ouverte) return ouverte.focus();
-  return self.clients.openWindow((await adresseGardee()) || self.registration.scope + '?app=1');
+  return self.clients.openWindow(adresse || self.registration.scope + '?app=1');
 }

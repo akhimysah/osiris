@@ -10,3 +10,10 @@ Les essais parlent au vrai projet Supabase `beyabears`, avec trois comptes paren
   les essais qui en ont besoin sont sautés tant que ces comptes n'ont pas été recréés en SQL.
 - Les comptes n° 1 et 2 gardent un client Stripe d'essai : ils ne peuvent plus être supprimés par la fonction.
 - Le site est servi par `python3 -m http.server 8765 -d beyabears`, lancé par les essais s'il ne tourne pas déjà.
+
+## Si l'essai « membre : plusieurs appels le même jour » échoue
+
+Un membre a droit à 30 appels traduits par jour et par famille. En relançant la série de nombreuses fois le même
+jour, la famille d'essai atteint ce plafond : ce n'est pas un défaut. Vider les lignes du jour de
+`public.traduction_seances` (ce sont toutes des lignes d'essai tant que le site en ligne n'utilise pas la
+version 2 de la traduction), ou attendre le lendemain.

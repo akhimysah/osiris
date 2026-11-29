@@ -39,7 +39,7 @@ test('service worker : appel entrant, appel manqué et message s’annoncent en 
   await sw.push({ type: 'manque', de: 'Lina' });
   await sw.push({ type: 'message', de: 'Lina' });
   assert.deepEqual(sw.montrees.map((n) => [n.titre, n.tag]), [['Lina vous appelle', 'appel'], ['Appel manqué de Lina', 'appel'], ['Nouveau message de Lina', 'message']]);
-  assert.equal(sw.montrees[0].requireInteraction, true);
+  assert.equal(sw.montrees[0].requireInteraction, undefined, 'la notification d’appel ne reste pas collée à l’écran');
   assert.ok(sw.montrees.every((n) => n.body && n.icon === 'icone-192.png'));
   const en = serviceWorker({ langue: 'en-GB' }), es = serviceWorker({ langue: 'es-ES' }), autre = serviceWorker({ langue: 'de-DE' });
   await en.push({ type: 'appel', de: 'Lina' });
@@ -73,6 +73,17 @@ test('service worker : au toucher, la page ouverte revient devant ; sinon l’ad
   assert.deepEqual(piege.ouvertes, [base + '?app=1']);
 });
 
+test('service worker : au toucher, la page du proche est préférée à une autre page du site déjà ouverte', async () => {
+  const base = 'https://akhimysah.github.io/osiris/beyabears/';
+  const sw = serviceWorker({ fenetres: [base + 'confidentialite.html', base + '?proche=abc'], adresse: base + '?proche=abc' });
+  await sw.toucher();
+  assert.deepEqual(sw.avancees, [base + '?proche=abc']);
+  // Seule une page annexe est ouverte : on ouvre la page du proche plutôt que d'amener la page annexe devant.
+  const annexe = serviceWorker({ fenetres: [base + 'confidentialite.html'], adresse: base + '?proche=abc' });
+  await annexe.toucher();
+  assert.deepEqual([annexe.avancees, annexe.ouvertes], [[], [base + '?proche=abc']]);
+});
+
 test('service worker : il ne garde aucune page en mémoire (pas d’écoute « fetch »)', () => {
   assert.equal(serviceWorker().ecoutes.fetch, undefined);
 });
@@ -98,23 +109,27 @@ after(async () => {
 
 // Un navigateur qui sait recevoir des notifications : la permission et l'abonnement sont simulés.
 // (Le navigateur d'essai, lui, ne peut pas joindre le service de notification de Google.)
-async function page(chemin, { permission = 'granted', iphone = false, installee = true, langue = 'fr-FR' } = {}) {
+async function page(chemin, { permission = 'granted', iphone = false, installee = true, langue = 'fr-FR', ancienne = false, dejaPermise = false, notifs = [] } = {}) {
   const contexte = await banc.navigateur.newContext({ locale: langue, permissions: ['camera', 'microphone'], viewport: { width: 390, height: 800 },
     ...(iphone ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1' } : {}) });
   const p = await contexte.newPage();
   p.setDefaultTimeout(10000);
-  await p.addInitScript(({ permission, installee }) => {
+  await p.addInitScript(({ permission, installee, ancienne, dejaPermise, notifs }) => {
     const endpoint = 'https://fcm.googleapis.com/fcm/send/essai-ecran-' + crypto.randomUUID();
     let abonnement = null;
-    const fabriquer = () => ({ endpoint, toJSON: () => ({ endpoint, keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } }), unsubscribe: async () => { abonnement = null; return true; } });
-    const enregistrement = { scope: location.origin + '/', pushManager: { getSubscription: async () => abonnement, subscribe: async (o) => { window.__cleRecue = o?.applicationServerKey?.byteLength || o?.applicationServerKey?.length; abonnement = fabriquer(); return abonnement; } } };
+    window.__resilies = 0;
+    const fabriquer = () => ({ endpoint, options: { applicationServerKey: window.__cleServeur || null }, toJSON: () => ({ endpoint, keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } }), unsubscribe: async () => { window.__resilies++; abonnement = null; return true; } });
+    if (ancienne) abonnement = { ...fabriquer(), options: { applicationServerKey: new Uint8Array(65).buffer } };
+    window.__fermees = [];
+    const enregistrement = { scope: location.origin + '/', getNotifications: async ({ tag } = {}) => notifs.filter((n) => !tag || n.tag === tag).map((n) => ({ ...n, close: () => window.__fermees.push(n.tag) })),
+      pushManager: { getSubscription: async () => abonnement, subscribe: async (o) => { window.__cleRecue = o?.applicationServerKey?.byteLength || o?.applicationServerKey?.length; window.__cleServeur = o?.applicationServerKey?.buffer || o?.applicationServerKey; window.__abonnements = (window.__abonnements || 0) + 1; abonnement = fabriquer(); return abonnement; } } };
     Object.defineProperty(navigator, 'serviceWorker', { value: { register: async (url) => { window.__sw = url; return enregistrement; }, ready: Promise.resolve(enregistrement), addEventListener() {} }, configurable: true });
     window.PushManager = window.PushManager || function () {};
-    let etat = permission === 'granted' ? 'default' : permission;
+    let etat = dejaPermise ? 'granted' : permission === 'granted' ? 'default' : permission;
     window.Notification = { get permission() { return etat; }, requestPermission: async () => { window.__demandee = true; etat = permission; return etat; } };
     Object.defineProperty(navigator, 'standalone', { value: installee, configurable: true });
     window.__endpoint = endpoint;
-  }, { permission, installee });
+  }, { permission, installee, ancienne, dejaPermise, notifs });
   await p.goto(LOCAL + chemin);
   return p;
 }
@@ -193,5 +208,25 @@ test('?lang=en : le bloc de notifications est traduit', async () => {
   await p.locator('#panel [data-notif="arreter"]').waitFor();
   await pause(400);
   assert.ok(!/\b(prévient|appelle|laisse|vous)\b/i.test(await p.locator('#panel .notifs').innerText()));
+  await p.context().close();
+});
+
+test('les clés du serveur ont changé : l’appareil déjà abonné se réabonne tout seul avec la nouvelle clé', async () => {
+  const p = await page('/?proche=' + mamie.jeton, { ancienne: true, dejaPermise: true });
+  await p.waitForFunction(() => (window.__abonnements || 0) >= 1, null, { timeout: 10000 });
+  assert.equal(await p.evaluate(() => window.__resilies), 1, 'l’ancien abonnement est résilié');
+  assert.equal(await p.evaluate(() => window.__cleRecue), 65);
+  await p.waitForFunction(() => NOTIFS.etat === 'actif');
+  assert.equal(await abonne(p, M()), true);
+  // Au chargement suivant, la clé est la bonne : rien ne bouge.
+  assert.equal(await p.evaluate(async () => { await NOTIFS.verifier(); return window.__abonnements; }), 1);
+  await p.context().close();
+});
+
+test('à l’ouverture de la page, les notifications d’appel restées affichées sont retirées', async () => {
+  const p = await page('/?proche=' + mamie.jeton, { notifs: [{ tag: 'appel' }, { tag: 'message' }] });
+  await p.waitForFunction(() => window.__fermees.includes('appel'), null, { timeout: 10000 });
+  await p.evaluate(() => NOTIFS.verifier());
+  assert.deepEqual(await p.evaluate(() => window.__fermees), ['appel']);
   await p.context().close();
 });

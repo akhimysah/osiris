@@ -85,6 +85,11 @@ test('envoyer : requête conforme (en-têtes, corps chiffré) et abonnement rév
   assert.equal(await envoyer(abonnement, '{}', cles, { sujet: 'https://exemple.test/', reseau: reseau(410) }), 'revoque');
   assert.equal(await envoyer(abonnement, '{}', cles, { sujet: 'https://exemple.test/', reseau: reseau(404) }), 'revoque');
   assert.equal(await envoyer(abonnement, '{}', cles, { sujet: 'https://exemple.test/', reseau: reseau(500) }), 'echec');
+  // Un jeton refusé (clés du serveur changées) : l'abonnement ne servira plus jamais, il est à effacer.
+  assert.equal(await envoyer(abonnement, '{}', cles, { sujet: 'https://exemple.test/', reseau: reseau(403) }), 'revoque');
+  assert.equal(await envoyer(abonnement, '{}', cles, { sujet: 'https://exemple.test/', reseau: reseau(400) }), 'echec');
+  // Une redirection n'est jamais suivie : elle pourrait mener hors des services de notification.
+  assert.equal(recu.options.redirect, 'manual');
   assert.equal(await envoyer({ ...abonnement, endpoint: 'https://exemple.test/vol' }, '{}', cles, { sujet: 'https://exemple.test/', reseau: reseau(201) }), 'refuse');
   assert.equal(await envoyer(abonnement, '{}', cles, { sujet: 'https://exemple.test/', reseau: async () => { throw new Error('coupé'); } }), 'echec');
 });

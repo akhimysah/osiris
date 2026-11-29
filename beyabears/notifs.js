@@ -6,7 +6,7 @@
 const NOTIFS = (() => {
   // inconnu | non_supporte | ios_installer | bloque | inactif | actif
   let etat = 'inconnu';
-  let enregistrement = null, occupe = false, message = '';
+  let enregistrement = null, occupe = false, message = '', rangee = false;
   const role = () => LIGNE.moi().role;
   const concerne = () => ['proche', 'peluche'].includes(role());
   const args = () => { const m = LIGNE.moi(); return { p_jeton: m.role === 'proche' ? m.jeton : null, p_peluche: m.role === 'peluche' ? m.id : null, p_secret: m.role === 'peluche' ? m.secret : null }; };
@@ -28,20 +28,50 @@ const NOTIFS = (() => {
     if (iphone() && !installee()) { etat = 'ios_installer'; return redessiner(); }
     try {
       enregistrement ??= await navigator.serviceWorker.register('sw.js');
-      const abonnement = await enregistrement.pushManager.getSubscription();
+    } catch {
+      etat = 'non_supporte';
+      return redessiner();
+    }
+    // La page est ouverte : une notification d'appel restée affichée n'a plus lieu d'être.
+    if (!rangee) { rangee = true; ranger(); }
+    try {
+      let abonnement = await enregistrement.pushManager.getSubscription();
       if (Notification.permission === 'denied') etat = 'bloque';
       else if (!abonnement) etat = 'inactif';
       else {
+        abonnement = await rafraichir(abonnement);
         // Le serveur a pu oublier cet appareil (proche retiré puis rajouté, lien renouvelé) : on le lui redonne.
-        const { data } = await COMPTE.client.rpc('push_etat', { p_endpoint: abonnement.endpoint, ...args() });
+        const { data, error } = await COMPTE.client.rpc('push_etat', { p_endpoint: abonnement.endpoint, ...args() });
+        if (error) throw error;
         if (data !== true) await enregistrer(abonnement);
         await garderAdresse();
         etat = 'actif';
       }
     } catch {
-      etat = 'non_supporte';
+      // Une panne passagère (Internet coupé) ne change rien à ce que l'appareil sait faire : on garde l'état connu.
+      if (etat === 'inconnu') etat = 'inactif';
     }
     redessiner();
+  }
+  const cleServeur = async () => octets((await fetch(COMPTE.URL + '/functions/v1/notifier', { headers: { apikey: COMPTE.CLE } }).then((r) => r.json())).cle);
+  // Si le serveur a changé de clés, l'ancien abonnement ne recevra plus rien : on le refait avec la nouvelle clé.
+  // (La permission est déjà donnée, aucun toucher n'est nécessaire.) En cas de doute, on ne touche à rien.
+  async function rafraichir(abonnement) {
+    const actuelle = abonnement.options?.applicationServerKey;
+    if (!actuelle) return abonnement;
+    let cle;
+    try { cle = await cleServeur(); } catch { return abonnement; }
+    const a = new Uint8Array(actuelle);
+    if (cle.length !== 65 || (a.length === cle.length && a.every((octet, i) => octet === cle[i]))) return abonnement;
+    await COMPTE.client.rpc('push_desabonner', { p_endpoint: abonnement.endpoint, ...args() });
+    await abonnement.unsubscribe();
+    const nouveau = await enregistrement.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
+    await enregistrer(nouveau);
+    return nouveau;
+  }
+  // Retire les notifications d'appel (entrant ou manqué) encore affichées sur cet appareil.
+  async function ranger() {
+    try { (await enregistrement?.getNotifications?.({ tag: 'appel' }) || []).forEach((n) => n.close()); } catch {}
   }
   async function enregistrer(abonnement) {
     const fiche = abonnement.toJSON();
@@ -58,8 +88,7 @@ const NOTIFS = (() => {
       if (permission !== 'granted') { etat = permission === 'denied' ? 'bloque' : 'inactif'; return; }
       enregistrement ??= await navigator.serviceWorker.register('sw.js');
       await navigator.serviceWorker.ready;
-      const cle = await fetch(COMPTE.URL + '/functions/v1/notifier', { headers: { apikey: COMPTE.CLE } }).then((r) => r.json());
-      const abonnement = (await enregistrement.pushManager.getSubscription()) || (await enregistrement.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(cle.cle) }));
+      const abonnement = (await enregistrement.pushManager.getSubscription()) || (await enregistrement.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await cleServeur() }));
       await enregistrer(abonnement);
       await garderAdresse();
       etat = 'actif';
@@ -111,5 +140,5 @@ const NOTIFS = (() => {
     if (geste === 'arreter') arreter();
   });
 
-  return { get etat() { return etat; }, verifier, bloc };
+  return { get etat() { return etat; }, verifier, bloc, ranger };
 })();

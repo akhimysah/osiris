@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, requete, rpc, vider, sessionParent } = require('./outils');
+const { demarrer, pageVide, requete, rpc, vider, sessionParent, pause, rendreMembre, envoyerMessage } = require('./outils');
 
 let banc, page, moi, mamie, papi, peluche;
 const NOTIFIER = '/functions/v1/notifier';
@@ -102,4 +102,77 @@ test('les fonctions réservées au serveur sont fermées aux visiteurs et aux pa
   }
   const direct = await requete(page, '/rest/v1/abonnements_push?select=*', { methode: 'GET', jeton: moi });
   assert.ok(direct.status >= 400 || (Array.isArray(direct.data) && direct.data.length === 0), JSON.stringify(direct));
+});
+
+// ---------- Après relecture ----------
+
+test('un nouveau lien efface les abonnements de l’ancien téléphone ; une peluche redésignée perd les siens', async () => {
+  const e = adresse(), e2 = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: e, ...cles, ...M() });
+  await rpc(page, 'push_abonner', { p_endpoint: e2, ...cles, ...L() });
+  mamie = (await rpc(page, 'nouveau_lien', { p_id: mamie.id }, moi)).data;
+  assert.equal(await etat(e, M()), false, 'le nouveau lien ne retrouve pas l’abonnement de l’ancien téléphone');
+  peluche = (await rpc(page, 'designer_peluche', { p_id: peluche.id, p_nom: 'BeyaBear’s' }, moi)).data;
+  assert.equal(await etat(e2, L()), false);
+  // Renommer un proche, en revanche, ne touche pas à ses abonnements.
+  await rpc(page, 'push_abonner', { p_endpoint: e, ...cles, ...M() });
+  await rpc(page, 'renommer_proche', { p_id: mamie.id, p_prenom: 'Mamie Jo' }, moi);
+  assert.equal(await etat(e, M()), true);
+});
+
+// Un abonnement d'essai n'existe pas chez Google : quand le serveur lui envoie une notification, Google répond
+// que l'appareil n'en veut plus et l'abonnement est effacé. Sa disparition prouve donc que la notification est
+// bien partie vers ce destinataire ; sa présence, qu'aucune n'est partie.
+const cle = { p_p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', p_auth: 'tBHItJI5svbpez7KI4CCXg' };
+async function parti(endpoint, acces, delai = 12000) {
+  for (const fin = Date.now() + delai; Date.now() < fin; await pause(700)) if ((await etat(endpoint, acces)) === false) return true;
+  return false;
+}
+test('sonnerie vers un proche : son appareil est notifié, pas celui d’un autre proche ni celui de la peluche', async () => {
+  const eM = adresse(), eP = adresse(), eL = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: eM, ...cle, ...M() });
+  await rpc(page, 'push_abonner', { p_endpoint: eP, ...cle, ...P() });
+  await rpc(page, 'push_abonner', { p_endpoint: eL, ...cle, ...L() });
+  assert.ok((await rpc(page, 'peluche_sonner', { p_id: peluche.id, p_secret: peluche.secret, p_proche: mamie.id, p_appel: crypto.randomUUID() })).status < 300, 'la sonnerie aboutit même avec des abonnements');
+  assert.equal(await parti(eM, M()), true);
+  assert.deepEqual([await etat(eP, P()), await etat(eL, L())], [true, true]);
+});
+
+test('sonnerie vers la famille : l’appareil de la peluche est notifié, pas celui du proche qui appelle', async () => {
+  const eM = adresse(), eL = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: eM, ...cle, ...M() });
+  await rpc(page, 'push_abonner', { p_endpoint: eL, ...cle, ...L() });
+  await rpc(page, 'proche_sonner', { p_jeton: mamie.jeton, p_appel: crypto.randomUUID() });
+  assert.equal(await parti(eL, L()), true);
+  assert.equal(await etat(eM, M()), true);
+});
+
+test('appel annulé : le proche reçoit « appel manqué » ; message déposé : son destinataire est notifié', async () => {
+  await pause(3200);
+  const appel = crypto.randomUUID(), eP = adresse();
+  await rpc(page, 'peluche_sonner', { p_id: peluche.id, p_secret: peluche.secret, p_proche: papi.id, p_appel: appel });
+  await pause(1500);
+  await rpc(page, 'push_abonner', { p_endpoint: eP, ...cle, ...P() });
+  await rpc(page, 'peluche_annuler', { p_id: peluche.id, p_secret: peluche.secret, p_proche: papi.id, p_appel: appel });
+  assert.equal(await parti(eP, P()), true, 'appel manqué');
+  await rendreMembre(page, moi);
+  const eM = adresse(), eL = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: eM, ...cle, ...M() });
+  await rpc(page, 'push_abonner', { p_endpoint: eL, ...cle, ...L() });
+  await envoyerMessage(page, { peluche: peluche.id, secret: peluche.secret }, { proche: mamie.id });
+  assert.equal(await parti(eM, M()), true, 'message vers le proche');
+  assert.equal(await etat(eL, L()), true, 'la peluche, expéditrice, n’est pas notifiée');
+  await envoyerMessage(page, { jeton: mamie.jeton });
+  assert.equal(await parti(eL, L()), true, 'message vers l’enfant');
+});
+
+test('rien ne part pour un changement sans rapport (renommer, répondre, fiche de famille)', async () => {
+  const eM = adresse(), eL = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: eM, ...cle, ...M() });
+  await rpc(page, 'push_abonner', { p_endpoint: eL, ...cle, ...L() });
+  await rpc(page, 'renommer_proche', { p_id: mamie.id, p_prenom: 'Mamie' }, moi);
+  await rpc(page, 'ma_famille', { p_prenom_enfant: 'Lina' }, moi);
+  await rpc(page, 'proche_repondre', { p_jeton: mamie.jeton, p_appel: crypto.randomUUID(), p_accepte: true });
+  await pause(6000);
+  assert.deepEqual([await etat(eM, M()), await etat(eL, L())], [true, true]);
 });
