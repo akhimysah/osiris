@@ -168,6 +168,40 @@ async function lireMessage(page, acces, id) {
   }, r.data.url);
 }
 
+// ---------- Club : événements Stripe d'essai ----------
+// Le webhook accepte aussi un secret d'essai, gardé hors du dépôt (essais/.env) : il permet de vérifier la
+// mécanique d'abonnement sans appeler Stripe.
+// L'ordre des événements suit leur date : chaque événement d'essai est daté à la milliseconde, toujours après le précédent.
+let dernier = 0;
+const instant = () => (dernier = Math.max(dernier + 0.001, Date.now() / 1000));
+const signer = (secret, texte) => crypto.createHmac('sha256', secret).update(texte, 'utf8').digest('hex');
+async function evenementStripe(page, type, objet, { secret = env.ESSAI_WEBHOOK, le = instant(), signature, horodatage, id } = {}) {
+  const corps = JSON.stringify({ id: id || 'evt_essai_' + crypto.randomUUID(), type, created: le, data: { object: objet } });
+  const t = horodatage ?? Math.floor(Date.now() / 1000);
+  const entete = signature === undefined ? `t=${t},v1=${signer(secret, `${t}.${corps}`)}` : signature;
+  return page.evaluate(async ({ url, cle, corps, entete }) => {
+    const r = await fetch(url, { method: 'POST', headers: { apikey: cle, 'Content-Type': 'application/json', ...(entete ? { 'Stripe-Signature': entete } : {}) }, body: corps });
+    return { status: r.status, data: await r.json().catch(() => null) };
+  }, { url: URL_SERVEUR + '/functions/v1/club-webhook', cle: CLE, corps, entete });
+}
+const clientDe = (famille) => 'cus_essai_' + famille.replace(/-/g, '');
+const abonnement = (famille, etat, plus = {}) => ({ id: 'sub_essai_' + famille.slice(0, 8), customer: clientDe(famille), status: etat, current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, trial_end: null, ...plus });
+// Fait de la famille du parent une famille membre (ou la met dans l'état Stripe donné), comme le ferait un paiement.
+async function rendreMembre(page, jetonParent, etat = 'active', plus = {}) {
+  const famille = (await rpc(page, 'ma_famille', {}, jetonParent)).data.id;
+  await evenementStripe(page, 'checkout.session.completed', { mode: 'subscription', client_reference_id: famille, customer: clientDe(famille) });
+  const r = await evenementStripe(page, 'customer.subscription.updated', abonnement(famille, etat, plus));
+  if (r.status !== 200) throw new Error('webhook d’essai refusé : ' + JSON.stringify(r));
+  return famille;
+}
+async function finClub(page, jetonParent) {
+  const famille = (await rpc(page, 'ma_famille', {}, jetonParent)).data.id;
+  await evenementStripe(page, 'checkout.session.completed', { mode: 'subscription', client_reference_id: famille, customer: clientDe(famille) });
+  await evenementStripe(page, 'customer.subscription.deleted', abonnement(famille, 'canceled'));
+  return famille;
+}
+
 module.exports = {
+  evenementStripe, rendreMembre, finClub, clientDe, abonnement, instant,
   fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces,
   simulerCode, sessionParent, sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
