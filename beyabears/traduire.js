@@ -8,6 +8,36 @@
 
   // texte français : [anglais, espagnol]
   const D = {
+    // Écran Appels : carnet de proches du parent, peluche, ligne en direct
+    "Vos proches : chacun reçoit un lien et n’installe rien.": ["Your relatives: each one gets a link and installs nothing.", "Tus familiares: cada uno recibe un enlace y no instala nada."],
+    "Renommer": ["Rename", "Renombrar"],
+    "Nouveau lien": ["New link", "Nuevo enlace"],
+    "Nouveau prénom": ["New first name", "Nuevo nombre"],
+    "Enregistrer le prénom": ["Save the name", "Guardar el nombre"],
+    "L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.": ["The old link will stop working right away, on all their devices.", "El enlace anterior dejará de funcionar enseguida, en todos sus dispositivos."],
+    "Oui, nouveau lien": ["Yes, new link", "Sí, nuevo enlace"],
+    "Pour appeler votre enfant, ajoutez-vous aussi (« Papa », « Maman ») et gardez votre lien.": ["To call your child, add yourself too (“Dad”, “Mum”) and keep your link.", "Para llamar a tu hijo, añádete también («Papá», «Mamá») y guarda tu enlace."],
+    "La": ["The", "El"],
+    "peluche": ["plush", "peluche"],
+    "Faire de cet appareil la peluche ?": ["Make this device the plush?", "¿Convertir este dispositivo en el peluche?"],
+    "Il pourra appeler vos proches et recevoir leurs appels, sans pouvoir modifier la liste. Votre session de parent se fermera sur cet appareil.": ["It will be able to call your relatives and receive their calls, without being able to change the list. Your parent session will close on this device.", "Podrá llamar a tus familiares y recibir sus llamadas, sin poder cambiar la lista. Tu sesión de padre se cerrará en este dispositivo."],
+    "Oui, c’est la peluche": ["Yes, this is the plush", "Sí, es el peluche"],
+    "À faire sur l’appareil de l’enfant, pas sur votre téléphone.": ["Do this on the child’s device, not on your phone.", "Hazlo en el dispositivo del niño, no en tu teléfono."],
+    "Aucun proche pour l’instant : un parent les ajoute depuis son téléphone.": ["No relatives yet: a parent adds them from their phone.", "Aún no hay familiares: un padre los añade desde su teléfono."],
+    "Cette peluche n’est plus reliée. Un parent doit la reconnecter.": ["This plush is no longer linked. A parent must reconnect it.", "Este peluche ya no está vinculado. Un padre debe volver a conectarlo."],
+    "Les appels vidéo relient votre enfant aux proches que vous avez choisis.": ["Video calls connect your child to the relatives you have chosen.", "Las videollamadas conectan a tu hijo con los familiares que has elegido."],
+    "Connectez-vous avec votre e-mail de parent pour ajouter vos proches. C’est gratuit.": ["Sign in with your parent e-mail to add your relatives. It’s free.", "Inicia sesión con tu correo de padre para añadir a tus familiares. Es gratis."],
+    "Ce proche n’est plus dans la liste.": ["This relative is no longer in the list.", "Este familiar ya no está en la lista."],
+    "Patientez quelques secondes avant de rappeler.": ["Wait a few seconds before calling again.", "Espera unos segundos antes de volver a llamar."],
+    "Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.": ["Could not open the call. Check the Internet connection and try again.", "No se pudo abrir la llamada. Comprueba la conexión a Internet e inténtalo de nuevo."],
+    "Cet appareil est maintenant la peluche.": ["This device is now the plush.", "Este dispositivo es ahora el peluche."],
+    "Cet appareil n’est plus une peluche.": ["This device is no longer a plush.", "Este dispositivo ya no es un peluche."],
+    "Cet appareil est la peluche : il appelle et reçoit les appels des proches.": ["This device is the plush: it calls relatives and receives their calls.", "Este dispositivo es el peluche: llama a los familiares y recibe sus llamadas."],
+    "Ne plus utiliser cet appareil comme peluche": ["Stop using this device as the plush", "Dejar de usar este dispositivo como peluche"],
+    "Ligne BeyaBear’s : connectée": ["BeyaBear’s line: connected", "Línea BeyaBear’s: conectada"],
+    "Ligne BeyaBear’s : non connectée": ["BeyaBear’s line: not connected", "Línea BeyaBear’s: no conectada"],
+    "Quand deux réseaux ne peuvent pas se joindre directement (4G, certaines box), la vidéo passe par un serveur de secours « TURN ». BeyaBear’s fournit le sien ; vous pouvez en ajouter un ici, il reste sur cet appareil.": ["When two networks cannot reach each other directly (4G, some routers), the video goes through a backup “TURN” server. BeyaBear’s provides its own; you can add one here, it stays on this device.", "Cuando dos redes no pueden conectarse directamente (4G, algunos routers), el vídeo pasa por un servidor de reserva «TURN». BeyaBear’s ofrece el suyo; puedes añadir uno aquí, se queda en este dispositivo."],
+    "Demande à un parent de se connecter.": ["Ask a parent to sign in.", "Pide a un padre que inicie sesión."],
     // Compte parent (compte.js) et son bloc dans les réglages
     "Recevoir mon code": ["Send me my code", "Recibir mi código"],
     "Pas de mot de passe : nous vous envoyons un code à six chiffres.": ["No password: we send you a six-digit code.", "Sin contraseña: te enviamos un código de seis cifras."],
@@ -410,6 +440,14 @@
   // Textes qui contiennent une valeur variable
   const days = { en: 'en-GB', es: 'es-ES' }[lang];
   const RULES = [
+    [/^Renommer (.+)$/, (m) => [`Rename ${m[1]}`, `Renombrar a ${m[1]}`][col]],
+    [/^Nouveau lien pour (.+)$/, (m) => [`New link for ${m[1]}`, `Nuevo enlace para ${m[1]}`][col]],
+    [/^Retirer la peluche (.+)$/, (m) => [`Remove the plush ${m[1]}`, `Quitar el peluche ${m[1]}`][col]],
+    [/^Retirer (.+)$/, (m) => [`Remove ${m[1]}`, `Quitar a ${m[1]}`][col]],
+    [/^Lien de (.+)$/, (m) => [`${m[1]}’s link`, `Enlace de ${m[1]}`][col]],
+    [/^Remplacer le lien de (.+) \?$/, (m) => [`Replace ${m[1]}’s link?`, `¿Reemplazar el enlace de ${m[1]}?`][col]],
+    [/^À ouvrir sur le téléphone de (.+), qui garde la page\. Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau\.$/, (m) => [`Open it on ${m[1]}’s phone, which keeps the page. This link is shown only once: to see it again, you will need to create a new one.`, `Ábrelo en el teléfono de ${m[1]}, que conserva la página. Este enlace solo se muestra una vez: para verlo de nuevo habrá que crear otro.`][col]],
+    [/^Cet appareil est la peluche de (.+)$/, (m) => { const qui = m[1] === 'mon enfant'; return [`This device is ${qui ? 'my child' : m[1]}’s plush`, `Este dispositivo es el peluche de ${qui ? 'mi hijo' : m[1]}`][col]; }],
     [/^Il est (\d{1,2}):(\d{2}), .+\.$/, (m) => { const d = new Date(), date = d.toLocaleDateString(days, { weekday: 'long', day: 'numeric', month: 'long' }); return [`It is ${m[1]}:${m[2]}, ${date}.`, `Son las ${m[1]}:${m[2]}, ${date}.`][col]; }],
     [/^Il est (\d{1,2}) heures?(?: (\d{1,2}))?$/, (m) => [`It is ${m[1]}:${String(m[2] || 0).padStart(2, '0')}`, `Son las ${m[1]}:${String(m[2] || 0).padStart(2, '0')}`][col]],
     [/^Choix noté sur cet appareil : offre « (.+) » pour (vous|votre enfant)\. Vous pourrez souscrire dès l’ouverture du service\.$/, (m) => { const o = (D[m[1]] || [m[1], m[1]])[col], kid = m[2] !== 'vous'; return [`Choice saved on this device: “${o}” offer for ${kid ? 'your child' : 'you'}. You can subscribe as soon as the service opens.`, `Elección guardada en este dispositivo: oferta «${o}» para ${kid ? 'tu hijo' : 'ti'}. Podrás contratarla en cuanto abra el servicio.`][col]; }],

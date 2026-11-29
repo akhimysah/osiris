@@ -56,6 +56,8 @@ function secAsk(id) {
 let secSuppr = false;
 function secCompte() {
   const moi = COMPTE.parent();
+  // Sur la peluche, pas de session parent : on peut seulement détacher l'appareil.
+  if (!moi && LIGNE.moi().role === 'peluche') return '<h3 class="sub">Mon <em>compte</em></h3><p class="muted">Cet appareil est la peluche : il appelle et reçoit les appels des proches.</p><div class="row wrap"><button type="button" class="btn light" data-sec-unplush>Ne plus utiliser cet appareil comme peluche</button></div>';
   if (!moi) return '<h3 class="sub">Mon <em>compte</em></h3><p class="muted">Connectez-vous pour retrouver vos proches sur tous vos appareils.</p><div id="secCompte"></div>';
   return `<h3 class="sub">Mon <em>compte</em></h3><p class="acct">${esc(moi.email)}</p>
     <div class="row wrap"><button type="button" class="btn light" data-sec-out>Se déconnecter</button>
@@ -110,6 +112,7 @@ document.addEventListener('click', (event) => {
   if (b.dataset.secLimit) return secSave({ limit: Number(b.dataset.secLimit) }), openSecure();
   if ('secLock' in b.dataset) return (secOpenUntil = 0), toast('Réglages verrouillés.'), go('menu');
   if ('secReset' in b.dataset) return secSave({ pin: '' }), openSecure();
+  if ('secUnplush' in b.dataset) { try { localStorage.removeItem('boozzo.peluche'); } catch {} loadFamily(); toast('Cet appareil n’est plus une peluche.'); return openSecure(); }
   if ('secOut' in b.dataset) return COMPTE.deconnecter().then(() => (toast('Vous êtes déconnecté.'), openSecure()));
   if ('secDel' in b.dataset) {
     if (b.dataset.secDel !== 'oui') return (secSuppr = b.dataset.secDel === ''), openSecure();

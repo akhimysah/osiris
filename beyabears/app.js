@@ -124,7 +124,12 @@ const state = {
   incoming: null, // appel entrant : { contact, name, call }
   handled: '', // dernier appel entrant accepté ou refusé
   me: null, // côté proche : sa fiche
-  newContact: null,
+  newContact: null, // proche dont on affiche le lien : { id, name, jeton }
+  family: null, // famille du parent connecté, ou proches que la peluche peut appeler
+  renaming: '', // proche en cours de renommage
+  relink: '', // proche dont on confirme le nouveau lien
+  asPlush: false, // confirmation « cet appareil est la peluche »
+  unlinked: false, // la peluche a été retirée par le parent
   menuPage: 0, // proche dont on affiche le lien
 };
 
@@ -1254,7 +1259,10 @@ const call = { id: '', role: '', pc: null, local: null, cursor: '', timer: 0, mu
 const pageUrl = location.origin + location.pathname;
 const callLink = () => `${pageUrl}?appel=${call.id}`;
 const contactLink = (id) => `${pageUrl}?proche=${id}`;
-const contacts = () => store.get('contacts', []);
+// Les proches viennent du serveur (famille du parent connecté, ou proches que la peluche peut appeler).
+// Les numéros WhatsApp, eux, restent sur l'appareil.
+const phones = () => store.get('phones', {});
+const contacts = () => (state.family?.proches || []).map((p) => ({ id: p.id, name: p.prenom, phone: phones()[p.id] || '' }));
 const myRingSide = guestMode ? 'guest' : 'eye';
 const peerLabel = () => call.name || (guestMode ? 'BeyaBear’s' : 'ton proche');
 
@@ -1265,7 +1273,7 @@ function openCall({ start = false, spoken = '' } = {}) {
   const named = text && contacts().find((c) => text.includes(c.name.toLowerCase()));
   if (named) return startCall('eye', { contact: named });
   if (start) return startCall('eye');
-  if (!call.role) sayInEye(contacts().length ? 'Qui veux-tu appeler ?' : 'Ajoute un proche pour l’appeler.', 'Appels');
+  if (!call.role) sayInEye(LIGNE.moi().role === 'visiteur' ? 'Demande à un parent de se connecter.' : contacts().length ? 'Qui veux-tu appeler ?' : 'Ajoute un proche pour l’appeler.', 'Appels');
 }
 // Traduction en direct : chacun choisit la langue dans laquelle il veut entendre son correspondant.
 const TRAD_STATUS = {
@@ -1314,14 +1322,14 @@ function tradToggle() {
   }
   // Le correspondant est prévenu qu'une IA traduit sa voix.
   try {
-    call.conns.forEach((conn) => conn.open && conn.send({ t: 'trad', on: TRAD.etat.actif }));
+    call.line?.envoyer('trad', TRAD.etat.actif);
   } catch {}
   renderCall();
 }
 function renderCall() {
   const active = Boolean(call.role);
   const busy = call.busy ? 'disabled' : '';
-  let body;
+  let body, account = false;
   if (active) {
     // Message WhatsApp prêt à envoyer : le proche touche le lien et l'appel démarre.
     const message = encodeURIComponent(`Appel vidéo BeyaBear’s : touche ce lien pour me rejoindre. ${callLink()}`);
@@ -1337,7 +1345,7 @@ function renderCall() {
       ${call.connected ? tradBlock() : ''}
       ${invite}
       ${
-        call.peer
+        call.line
           ? `<div class="diag"><p class="muted">État de la connexion</p><ul>${diagText().map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
              ${diag.ice === 'failed' || (diag.peer && !call.connected && !diag.kinds.has('relay')) ? '<p class="muted">Si la liaison vidéo reste impossible, les deux réseaux ne peuvent pas se joindre directement : essayez avec les deux téléphones en Wi-Fi, ou ajoutez un serveur de secours dans Appels, « Réglages du relais vidéo ».</p>' : ''}</div>`
           : '<details><summary>Si l’appel ne se connecte pas</summary><p class="muted">Vérifiez que les deux appareils ont autorisé la caméra et le micro. Sur certains réseaux (4G, Wi-Fi d’entreprise), un serveur relais doit être ajouté au projet.</p></details>'
@@ -1356,24 +1364,15 @@ function renderCall() {
       <div class="row"><button class="btn" id="answer" type="button" ${busy}>${ICON.call}Répondre</button></div>
       <p class="muted">Votre caméra et votre micro seront partagés avec votre proche pendant l’appel.</p>`;
   } else {
+    const me = LIGNE.moi();
     const list = contacts();
     const fresh = state.newContact;
-    body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
-      ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${c.phone ? `<button class="btn light wa" type="button" data-wa="${c.id}" ${busy} title="Ouvrir un appel et envoyer le lien par WhatsApp">Lien WhatsApp</button>` : ''}<button class="x" type="button" data-link="${c.id}" aria-label="Lien de ${esc(c.name)}" title="Afficher le lien">QR</button><button class="x" type="button" data-forget="${c.id}" aria-label="Retirer ${esc(c.name)}">×</button></li>`).join('')}</ul>` : ''}
-      ${
-        fresh
-          ? `<div class="invite"><p><strong>Lien de ${esc(fresh.name)}</strong></p>${qrSvg(contactLink(fresh.id))}
-             <p class="muted">À ouvrir une seule fois sur le téléphone de ${esc(fresh.name)}, qui garde la page. Ensuite, dites « Beya, appelle ${esc(fresh.name)} ».</p>
-             <div class="row"><button class="btn light" data-share="${esc(contactLink(fresh.id))}" type="button">Envoyer le lien</button></div></div>`
-          : ''
-      }
-      <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du proche (ex. Mamie)" aria-label="Prénom du proche" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
-      <div class="row"><button class="btn" id="startCall" type="button" ${busy}>${ICON.call}Appeler avec un lien WhatsApp</button></div>
-      <p class="muted">BeyaBear’s ouvre l’appel et prépare un message WhatsApp avec un lien. Votre proche le touche, et son visage apparaît dans l’œil.</p>
-      <div class="row"><button class="btn light" id="deviceTest" type="button" ${busy}>${ICON.photo}Tester ma caméra et mon micro</button></div>
+    const linkCall = `<div class="row"><button class="btn" id="startCall" type="button" ${busy}>${ICON.call}Appeler avec un lien WhatsApp</button></div>
+      <p class="muted">BeyaBear’s ouvre l’appel et prépare un message WhatsApp avec un lien. Votre proche le touche, et son visage apparaît dans l’œil.</p>`;
+    const tools = `<div class="row"><button class="btn light" id="deviceTest" type="button" ${busy}>${ICON.photo}Tester ma caméra et mon micro</button></div>
       <div id="deviceResult"></div>
       <details><summary>Réglages du relais vidéo</summary>
-        <p class="muted">Quand deux réseaux ne peuvent pas se joindre directement (4G, certaines box), la vidéo passe par un serveur de secours « TURN ». Si vous en avez un, enregistrez-le ici : il reste sur cet appareil.</p>
+        <p class="muted">Quand deux réseaux ne peuvent pas se joindre directement (4G, certaines box), la vidéo passe par un serveur de secours « TURN ». BeyaBear’s fournit le sien ; vous pouvez en ajouter un ici, il reste sur cet appareil.</p>
         <form class="stack" id="turnForm">
           <input name="urls" placeholder="turn:adresse:3478" aria-label="Adresse du serveur TURN" value="${esc(store.get('turn', {}).urls || '')}" autocomplete="off">
           <input name="username" placeholder="Identifiant" aria-label="Identifiant TURN" value="${esc(store.get('turn', {}).username || '')}" autocomplete="off">
@@ -1381,8 +1380,48 @@ function renderCall() {
           <button class="btn light">Enregistrer</button>
         </form>
       </details>`;
+    if (me.role === 'parent') {
+      // Le téléphone du parent : il gère les proches et désigne la peluche. Il ne sonne pas.
+      const renaming = list.find((c) => c.id === state.renaming);
+      const relink = list.find((c) => c.id === state.relink);
+      const plushes = state.family?.peluches || [];
+      const child = state.family?.prenom_enfant || '';
+      body = `<p>${esc(call.status || 'Vos proches : chacun reçoit un lien et n’installe rien.')}</p>
+      ${list.length ? `<ul class="favs">${list.map((c) => `<li><b class="who">${esc(c.name)}</b>${c.phone ? `<button class="btn light wa" type="button" data-wa="${c.id}" ${busy} title="Ouvrir un appel et envoyer le lien par WhatsApp">Lien WhatsApp</button>` : ''}<button class="x" type="button" data-rename="${c.id}" aria-label="Renommer ${esc(c.name)}" title="Renommer">✎</button><button class="x" type="button" data-relink="${c.id}" aria-label="Nouveau lien pour ${esc(c.name)}" title="Nouveau lien">QR</button><button class="x" type="button" data-forget="${c.id}" aria-label="Retirer ${esc(c.name)}">×</button></li>`).join('')}</ul>` : ''}
+      ${renaming ? `<form class="stack" id="renameForm"><input name="name" maxlength="30" required aria-label="Nouveau prénom" value="${esc(renaming.name)}" autocomplete="off"><div class="row"><button class="btn light">Enregistrer le prénom</button><button class="btn light" type="button" data-cancel>Annuler</button></div></form>` : ''}
+      ${relink ? `<div class="invite"><p><strong>Remplacer le lien de ${esc(relink.name)} ?</strong></p><p class="muted">L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.</p><div class="row"><button class="btn" type="button" data-relink-yes="${relink.id}">Oui, nouveau lien</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>` : ''}
+      ${
+        fresh
+          ? `<div class="invite"><p><strong>Lien de ${esc(fresh.name)}</strong></p>${qrSvg(contactLink(fresh.jeton))}
+             <p class="muted">À ouvrir sur le téléphone de ${esc(fresh.name)}, qui garde la page. Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau.</p>
+             <div class="row"><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer le lien</button></div></div>`
+          : ''
+      }
+      <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du proche (ex. Mamie)" aria-label="Prénom du proche" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
+      <p class="muted">Pour appeler votre enfant, ajoutez-vous aussi (« Papa », « Maman ») et gardez votre lien.</p>
+      <h3 class="sub">La <em>peluche</em></h3>
+      ${plushes.length ? `<ul class="favs">${plushes.map((p) => `<li><b class="who">${esc(p.nom)}</b><button class="x" type="button" data-unplush="${p.id}" aria-label="Retirer la peluche ${esc(p.nom)}">×</button></li>`).join('')}</ul>` : ''}
+      ${
+        state.asPlush
+          ? `<div class="invite"><p><strong>Faire de cet appareil la peluche ?</strong></p><p class="muted">Il pourra appeler vos proches et recevoir leurs appels, sans pouvoir modifier la liste. Votre session de parent se fermera sur cet appareil.</p><div class="row"><button class="btn" type="button" data-plush="yes">Oui, c’est la peluche</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>`
+          : `<div class="row"><button class="btn" type="button" data-plush="ask" ${busy}>Cet appareil est la peluche de ${esc(child || 'mon enfant')}</button></div><p class="muted">À faire sur l’appareil de l’enfant, pas sur votre téléphone.</p>`
+      }
+      ${linkCall}${tools}`;
+    } else if (me.role === 'peluche') {
+      // La peluche : elle appelle et reçoit, sans pouvoir modifier les proches.
+      body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
+      ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button></li>`).join('')}</ul>` : '<p class="muted">Aucun proche pour l’instant : un parent les ajoute depuis son téléphone.</p>'}
+      ${linkCall}${tools}`;
+    } else {
+      // Sans compte : les appels passent par notre ligne, il faut donc un parent connecté.
+      if ($('#callCompte', panel)) return; // ne pas effacer une saisie en cours
+      body = `<p>${esc(state.unlinked ? 'Cette peluche n’est plus reliée. Un parent doit la reconnecter.' : 'Les appels vidéo relient votre enfant aux proches que vous avez choisis.')}</p>
+      <p class="muted">Connectez-vous avec votre e-mail de parent pour ajouter vos proches. C’est gratuit.</p><div id="callCompte"></div>`;
+      account = true;
+    }
   }
   panel.innerHTML = `${guestMode ? '' : backButton}<h2>Appel dans l’œil</h2>${body}`;
+  if (account) COMPTE.formulaire($('#callCompte'), { surConnecte: () => loadFamily() });
   if ($('#self') && call.local) showStream($('#self'), call.local);
 }
 function setCallStatus(status) {
@@ -1393,17 +1432,9 @@ function showLocalInEye(badge) {
   screen.innerHTML = `<video class="mirror" autoplay playsinline muted></video><span class="badge">${esc(badge)}</span>`;
   showStream($('video', screen), call.local);
 }
-const signal = (type, sdp) => api(`api/calls/${call.id}/signal`, { from: call.role, type, sdp });
-const postRing = (contact, body) =>
-  fetch(`api/contacts/${contact}/ring`, {
-    method: 'POST',
-    keepalive: true,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }).catch(() => {});
-const setRing = (contact, callId) => postRing(contact, { call: callId, from: myRingSide });
-// N'arrête la sonnerie que si c'est bien celle de cet appel : l'autre côté a pu en lancer une entre-temps.
-const clearRing = (contact, callId) => postRing(contact, { call: null, if: callId });
+const signal = (type, sdp) => call.line?.envoyer(type, sdp);
+// Arrête la sonnerie lancée par cet appareil pour cet appel.
+const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() => {});
 
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
 async function startCall(role, { callId = '', contact = null, wa = null } = {}) {
@@ -1421,13 +1452,12 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
   call.name = contact?.name || '';
   call.wa = wa;
   setCallStatus('Ouverture de la caméra…');
-  await serverReady;
-  if (run !== call.run) return;
-  // Sans serveur BeyaBear’s, l'appel par lien passe par le relais public PeerJS ; la sonnerie d'un proche, elle, a besoin du serveur.
-  const viaRelay = role === 'eye' ? !state.server : callId.startsWith(RELAY_PREFIX);
-  if (viaRelay && contact?.id) {
+  // Tout appel passe par la ligne BeyaBear’s (ligne.js) : un canal secret au nom de l'appel pour se mettre en relation,
+  // et une sonnerie envoyée par le serveur quand on appelle un proche du carnet.
+  const me = LIGNE.moi();
+  if (role === 'eye' && me.role === 'visiteur') {
     call.busy = false;
-    return setCallStatus(DEMO_ONLY);
+    return setCallStatus('Connectez-vous d’abord avec votre e-mail de parent.');
   }
   let stream;
   try {
@@ -1440,52 +1470,67 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
   }
   if (run !== call.run) return stream.getTracks().forEach((track) => track.stop());
   call.local = stream;
-  if (viaRelay) return startRelayCall(role, callId, run);
   try {
-    let id = callId;
-    let cursor = '';
-    if (role === 'eye') id = (await api('api/calls', {})).id;
-    // Ignore les anciens messages si la page a été rechargée.
-    else cursor = (await api(`api/calls/${id}/signal?for=guest`)).cursor;
+    const id = role === 'eye' ? uuid() : callId;
+    const ice = [...(await LIGNE.serveursIce()), ...ownTurn()];
     if (run !== call.run) return;
-    Object.assign(call, { id, cursor, role, busy: false, connected: false, muted: false, polls: 0, ring: '' });
-    if (role === 'guest') await signal('join');
-    else if (contact) {
+    const line = await LIGNE.canalAppel(id, (message) => call.id === id && onSignal(message));
+    if (run !== call.run) return line.fermer();
+    Object.assign(call, { id, role, line, ice, busy: false, connected: false, muted: false, ring: '', offerAt: 0, deadline: Date.now() + 120000, failure: 'BeyaBear’s ne répond pas. Demandez un nouveau lien.' });
+    resetDiag();
+    diag.relay = true;
+    if (role === 'guest') {
+      // BeyaBear’s peut être momentanément en veille : on redemande à entrer pendant deux minutes.
+      signal('join');
+      call.timer = setInterval(joinAgain, 2000);
+    } else if (contact?.id) {
       call.ring = contact.id;
-      await setRing(contact.id, id);
-    }
+      await LIGNE.sonner(contact.id, id);
+      if (run !== call.run) return;
+      call.ringTimer = setTimeout(noAnswer, 45000);
+    } else await LIGNE.ouvrirAppel(id);
     if (run !== call.run) return;
   } catch (error) {
     if (run !== call.run) return;
+    call.ring = '';
     endCall(false, false);
-    return setCallStatus(error.status === 404 ? 'Cet appel est terminé ou le lien a expiré.' : state.server ? 'Impossible d’ouvrir l’appel. Réessayez.' : DEMO_ONLY);
+    return setCallStatus(
+      error.status === 404 ? (guestMode ? 'Ce lien n’est plus valable. Demandez-en un nouveau.' : 'Ce proche n’est plus dans la liste.')
+      : error.code === '57014' ? 'Patientez quelques secondes avant de rappeler.'
+      : 'Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.',
+    );
   }
   const waiting = role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}…` : 'En attente de ton proche';
   if (role === 'eye' && kiosk && !call.ring) screen.innerHTML = qrSvg(callLink());
   else showLocalInEye(waiting);
-  setCallStatus(role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}… ça sonne.` : 'Appel ouvert. Envoyez le lien à votre proche.');
-  call.timer = setInterval(pollCall, 1000);
+  setCallStatus(role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}… ça sonne.` : 'Appel ouvert. Envoyez le lien, puis revenez sur cette page.');
+}
+// Côté invité : redemande à entrer tant que la liaison n'est pas en route, puis renonce passé le délai.
+function joinAgain() {
+  if (call.role !== 'guest') return;
+  if (call.pc && ['connecting', 'connected'].includes(call.pc.connectionState)) return;
+  if (Date.now() - call.offerAt < 15000) return; // une offre vient d'arriver : la laisser aboutir
+  if (Date.now() > call.deadline) {
+    const why = call.failure;
+    endCall(true);
+    return setCallStatus(why);
+  }
+  signal('join');
+}
+// La sonnerie est restée sans réponse.
+function noAnswer() {
+  if (!call.ring) return;
+  const name = call.name;
+  endCall(true);
+  setCallStatus(`${name || 'Votre proche'} n’a pas répondu.`);
 }
 
-// ---------- Appel par lien sans serveur BeyaBear’s : relais public PeerJS (open source, MIT) ----------
-// L'identifiant de l'appel est celui de BeyaBear’s sur le relais ; le proche qui ouvre le lien l'appelle directement.
-// Pour utiliser son propre relais PeerServer : définir window.BOOZZO_PEER = { host, port, path, secure }.
+// ---------- Relais vidéo et diagnostic de l'appel ----------
 
-const RELAY_PREFIX = 'boozzo-';
-// Serveurs utilisés pour relier les deux appareils. Quand deux réseaux ne peuvent pas se joindre directement
-// (4G, certaines box), la vidéo doit passer par un serveur TURN. Ceux du relais public PeerJS sont un dépannage ;
-// un serveur TURN à soi peut être enregistré sur l'appareil BeyaBear’s (Appels > Réglages du relais vidéo).
-function relayIceServers() {
+// Un serveur TURN à soi peut être enregistré sur l'appareil (Appels > Réglages du relais vidéo) : il s'ajoute à celui de BeyaBear’s.
+function ownTurn() {
   const own = store.get('turn', null);
-  return [
-    { urls: 'stun:stun.l.google.com:19302' },
-    {
-      urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
-      username: 'peerjs',
-      credential: 'peerjsp',
-    },
-    ...(own?.urls ? [{ urls: own.urls.split(',').map((u) => u.trim()).filter(Boolean), username: own.username || '', credential: own.credential || '' }] : []),
-  ];
+  return own?.urls ? [{ urls: own.urls.split(',').map((u) => u.trim()).filter(Boolean), username: own.username || '', credential: own.credential || '' }] : [];
 }
 // Diagnostic de l'appel en cours, affiché dans le panneau pour comprendre un blocage.
 const diag = { relay: false, peer: false, ice: '', kinds: new Set(), path: '' };
@@ -1497,7 +1542,7 @@ function diagText() {
   const video = { '': 'pas encore commencée', new: 'en préparation', checking: 'recherche d’un chemin…', connected: 'établie', completed: 'établie', disconnected: 'interrompue', failed: 'impossible', closed: 'fermée' }[diag.ice] || diag.ice;
   const path = { host: 'directe (même réseau)', srflx: 'directe (Internet)', prflx: 'directe (Internet)', relay: 'par le serveur de secours' }[diag.path];
   return [
-    `Relais de mise en relation : ${diag.relay ? 'connecté' : 'non connecté'}`,
+    `Ligne BeyaBear’s : ${diag.relay ? 'connectée' : 'non connectée'}`,
     `${guestMode ? 'BeyaBear’s' : 'Votre proche'} : ${diag.peer ? 'présent' : 'pas encore là'}`,
     `Liaison vidéo : ${video}${path ? ' · ' + path : ''}`,
     `Serveur de secours : ${diag.kinds.has('relay') ? 'disponible' : 'non disponible'}`,
@@ -1507,22 +1552,20 @@ let diagTimer = 0;
 function diagChanged() {
   clearTimeout(diagTimer);
   diagTimer = setTimeout(() => {
-    if (!call.peer) return;
+    if (!call.line) return;
     if (diag.ice === 'failed' && !call.connected)
       call.status = 'Les deux réseaux n’arrivent pas à se joindre. Nouvel essai…';
     if (state.screen === 'call') renderCall();
   }, 200);
 }
 // Suit l'état de la liaison vidéo d'une tentative d'appel.
-function watchLink(media) {
-  const pc = media.peerConnection;
-  if (!pc) return;
+function watchLink(pc) {
   pc.addEventListener('icecandidate', (event) => {
     const kind = event.candidate?.type || event.candidate?.candidate.match(/ typ (\w+)/)?.[1];
     if (kind && !diag.kinds.has(kind)) (diag.kinds.add(kind), diagChanged());
   });
   pc.addEventListener('iceconnectionstatechange', async () => {
-    if (call.media !== media) return;
+    if (pc !== call.pc) return;
     diag.ice = pc.iceConnectionState;
     if (['connected', 'completed'].includes(diag.ice)) {
       try {
@@ -1541,179 +1584,11 @@ function watchLink(media) {
     diagChanged();
   });
 }
-function loadRelayLibrary() {
-  return (loadRelayLibrary.loading ??= new Promise((resolve, reject) => {
-    const script = Object.assign(document.createElement('script'), { src: 'peerjs.min.js', onload: resolve, onerror: reject });
-    document.head.append(script);
-  }));
-}
-async function startRelayCall(role, callId, run) {
-  const id = role === 'eye' ? RELAY_PREFIX + uuid() : callId;
-  let peer;
-  try {
-    await loadRelayLibrary();
-    if (run !== call.run) return;
-    peer = call.peer = new Peer(role === 'eye' ? id : undefined, { config: { iceServers: relayIceServers() }, ...(window.BOOZZO_PEER || {}) });
-    await new Promise((resolve, reject) => {
-      peer.once('open', resolve);
-      peer.once('error', reject);
-      setTimeout(() => reject(new Error('timeout')), 12000);
-    });
-    if (run !== call.run) return peer.destroy();
-  } catch {
-    if (run !== call.run) return;
-    endCall(false, false);
-    return setCallStatus('Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.');
-  }
-  Object.assign(call, { id, role, busy: false, connected: false, muted: false, ring: '' });
-  resetDiag();
-  // Une liaison qui tombe ne termine pas l'appel : seul un « bye » ou une absence prolongée le fait.
-  // Chaque côté définit dans `dropped` comment il attend ou relance la liaison.
-  let dropped = () => {};
-  const attach = (media) => {
-    call.media = media;
-    media.on('stream', showRemote);
-    watchLink(media);
-    media.on('close', () => {
-      if (call.media !== media || peer !== call.peer) return;
-      call.media = null;
-      call.connected = false;
-      showLocalInEye('Reconnexion…');
-      setCallStatus('La liaison a été interrompue. Reconnexion…');
-      dropped();
-    });
-  };
-  // Canal de messages : seul le « bye » du correspondant en appel compte (un second appareil peut ouvrir le lien).
-  const listen = (conn) => {
-    call.conns.push(conn);
-    conn.on('open', () => ((diag.peer = true), diagChanged()));
-    conn.on('data', (data) => {
-      if (data?.t === 'trad' && conn.peer === call.remote) {
-        call.tradPeer = Boolean(data.on);
-        if (data.on) toast('Votre correspondant écoute votre voix traduite par une IA. Rien n’est enregistré.');
-        return state.screen === 'call' && renderCall();
-      }
-      if (data !== 'bye' || conn.peer !== call.remote) return;
-      endCall(false);
-      toast('L’appel est terminé.');
-    });
-  };
-  // Le téléphone met la page en veille dès qu'on passe sur WhatsApp : le lien avec le relais tombe.
-  // On le rétablit dès que la page revient, et aussitôt qu'il tombe tant que la page est active.
-  diag.relay = true;
-  peer.on('open', () => ((diag.relay = true), diagChanged()));
-  peer.on('disconnected', () => {
-    diag.relay = false;
-    diagChanged();
-    if (peer === call.peer && !peer.destroyed) setTimeout(() => peer === call.peer && !peer.destroyed && peer.disconnected && peer.reconnect(), 500);
-  });
-  if (role === 'eye') {
-    peer.on('connection', listen);
-    // Après une coupure, on laisse trente secondes au proche pour rappeler avant de terminer l'appel.
-    let giveUp = 0;
-    dropped = () => {
-      clearTimeout(giveUp);
-      giveUp = setTimeout(() => {
-        if (peer !== call.peer || call.media) return;
-        endCall(false);
-        setCallStatus('L’appel a été coupé.');
-      }, 30000);
-    };
-    peer.on('call', (media) => {
-      // Un second appareil qui ouvre le même lien ne doit pas casser l'appel en cours.
-      if (call.connected && media.peer !== call.remote) return media.close();
-      clearTimeout(giveUp);
-      // Le proche rappelle tant qu'il n'a pas de réponse : la nouvelle tentative remplace l'ancienne.
-      const previous = call.media;
-      call.media = null;
-      previous?.close();
-      call.remote = media.peer;
-      media.answer(call.local);
-      attach(media);
-    });
-    if (kiosk) screen.innerHTML = qrSvg(callLink());
-    else showLocalInEye('En attente de ton proche');
-    setCallStatus('Appel ouvert. Envoyez le lien, puis revenez sur cette page.');
-  } else {
-    call.remote = id;
-    // BeyaBear’s peut être momentanément en veille : on rappelle pendant deux minutes. Une tentative a vingt
-    // secondes pour aboutir : la relancer plus tôt couperait une connexion en train de s'établir.
-    let deadline = Date.now() + 120000;
-    let failure = 'BeyaBear’s ne répond pas. Demandez un nouveau lien.';
-    let retry = 0;
-    dropped = () => {
-      deadline = Date.now() + 30000;
-      failure = 'L’appel a été coupé.';
-      dial();
-    };
-    const dial = () => {
-      clearTimeout(retry);
-      if (peer !== call.peer || call.connected) return;
-      if (Date.now() > deadline) {
-        endCall(false);
-        return setCallStatus(failure);
-      }
-      const previous = call.media;
-      call.media = null;
-      previous?.close();
-      if (!peer.disconnected) {
-        listen(peer.connect(id));
-        attach(peer.call(id, call.local));
-      }
-      retry = setTimeout(dial, 20000);
-    };
-    peer.on('error', (error) => {
-      if (peer !== call.peer || call.connected || error.type !== 'peer-unavailable') return;
-      setCallStatus('En attente de BeyaBear’s… gardez cette page ouverte.');
-      clearTimeout(retry);
-      retry = setTimeout(dial, 3000);
-    });
-    showLocalInEye('Connexion…');
-    setCallStatus('Connexion…');
-    dial();
-  }
-}
-// Au retour sur la page (après WhatsApp par exemple), rétablir le lien avec le relais sans attendre.
+// Au retour sur la page (après WhatsApp par exemple), garder l'écran allumé pendant l'appel.
 document.addEventListener('visibilitychange', () => {
-  const peer = call.peer;
-  if (!document.hidden && peer && !peer.destroyed && peer.disconnected) peer.reconnect();
   if (!document.hidden && call.role) keepAwake(true);
 });
 
-let polling = false;
-async function pollCall() {
-  if (polling || !call.role) return;
-  polling = true;
-  try {
-    const { messages, cursor } = await api(`api/calls/${call.id}/signal?for=${call.role}&after=${encodeURIComponent(call.cursor)}`);
-    call.cursor = cursor;
-    for (const message of messages) await onSignal(message);
-    if (call.pc || !call.role) return;
-    call.polls++;
-    // Tant que ça sonne : s'arrêter si le proche refuse ou ne répond pas.
-    if (call.ring && call.polls % 3 === 0) {
-      const contact = await api(`api/contacts/${call.ring}`);
-      if (!call.role || contact.ring?.call === call.id) return;
-      const name = call.name;
-      const theirs = contact.ring && contact.ring.from !== myRingSide ? contact.ring.call : '';
-      endCall(true);
-      // L'autre côté appelait en même temps : rejoindre son appel au lieu de sonner dans le vide.
-      if (theirs) {
-        state.handled = theirs;
-        return startCall('guest', { callId: theirs, contact: { name } });
-      }
-      setCallStatus(`${name || 'Votre proche'} n’a pas répondu.`);
-    } else if (call.role === 'guest' && call.polls > 15) {
-      const name = peerLabel();
-      endCall(true);
-      setCallStatus(`${name === 'ton proche' ? 'Votre proche' : name} n’est plus en ligne.`);
-    }
-  } catch (error) {
-    if (error.status === 404) endCall(false);
-  } finally {
-    polling = false;
-  }
-}
 // Empêche l'écran de se mettre en veille pendant un appel (la veille coupe la caméra et la liaison).
 let wakeLock = null;
 async function keepAwake(on) {
@@ -1742,17 +1617,35 @@ function showRemote(stream) {
 }
 function newPeer() {
   call.pc?.close();
-  const pc = (call.pc = new RTCPeerConnection({ iceServers: state.iceServers }));
+  const pc = (call.pc = new RTCPeerConnection({ iceServers: call.ice || state.iceServers }));
   call.local.getTracks().forEach((track) => pc.addTrack(track, call.local));
   pc.ontrack = (event) => {
     if (pc === call.pc) showRemote(event.streams[0]);
   };
+  // Une liaison qui tombe ne termine pas l'appel : on laisse trente secondes pour la rétablir.
   pc.onconnectionstatechange = () => {
     if (pc !== call.pc) return;
-    if (pc.connectionState === 'failed') setCallStatus('La connexion a échoué. Raccrochez et réessayez.');
-    if (pc.connectionState === 'disconnected') setCallStatus('Connexion instable…');
-    if (pc.connectionState === 'connected') setCallStatus('En appel');
+    const s = pc.connectionState;
+    if (s === 'connected') {
+      clearTimeout(call.giveUp);
+      setCallStatus('En appel');
+    }
+    if (s === 'disconnected') setCallStatus('Connexion instable…');
+    if (s === 'failed') {
+      call.connected = false;
+      setCallStatus('La liaison a été interrompue. Reconnexion…');
+      if (call.role === 'guest') Object.assign(call, { deadline: Date.now() + 30000, failure: 'L’appel a été coupé.', offerAt: 0 });
+      else {
+        clearTimeout(call.giveUp);
+        call.giveUp = setTimeout(() => {
+          if (pc !== call.pc) return;
+          endCall(false);
+          setCallStatus('L’appel a été coupé.');
+        }, 30000);
+      }
+    }
   };
+  watchLink(pc);
   return pc;
 }
 // Attend la fin de la collecte des adresses réseau pour envoyer une description complète.
@@ -1766,24 +1659,49 @@ function iceComplete(pc) {
   });
 }
 async function onSignal({ type, sdp }) {
+  // Messages du serveur : le proche a décroché (« pris ») ou refusé.
+  if (type === 'pris') {
+    if (!call.ring) return;
+    clearTimeout(call.ringTimer);
+    call.ring = '';
+    return setCallStatus('Connexion…');
+  }
+  if (type === 'refuse') {
+    if (!call.ring) return;
+    call.ring = '';
+    endCall(false);
+    return setCallStatus('Appel refusé.');
+  }
+  if (!diag.peer) (diag.peer = true), diagChanged();
   if (type === 'bye') {
     endCall(false);
     return toast('L’appel est terminé.');
   }
+  if (type === 'trad') {
+    // Le correspondant prévient qu'une IA traduit notre voix.
+    call.tradPeer = Boolean(sdp);
+    if (sdp) toast('Votre correspondant écoute votre voix traduite par une IA. Rien n’est enregistré.');
+    return state.screen === 'call' && renderCall();
+  }
   if (call.role === 'eye' && type === 'join') {
-    // Un second appareil qui ouvre le même lien ne doit pas casser l'appel en cours.
-    if (call.pc && ['connecting', 'connected'].includes(call.pc.connectionState)) return;
+    clearTimeout(call.ringTimer);
+    call.ring = '';
+    // Un second appareil qui ouvre le même lien, ou une demande répétée, ne doit pas casser l'appel en cours.
+    const etat = call.pc?.connectionState;
+    if (call.pc && (['connecting', 'connected'].includes(etat) || (etat === 'new' && Date.now() - call.offerAt < 10000))) return;
     setCallStatus('Connexion…');
+    call.offerAt = Date.now();
     const pc = newPeer();
     await pc.setLocalDescription(await pc.createOffer());
     await iceComplete(pc);
-    await signal('offer', pc.localDescription.sdp);
+    if (pc === call.pc) await signal('offer', pc.localDescription.sdp);
   } else if (call.role === 'guest' && type === 'offer') {
+    call.offerAt = Date.now();
     const pc = newPeer();
     await pc.setRemoteDescription({ type: 'offer', sdp });
     await pc.setLocalDescription(await pc.createAnswer());
     await iceComplete(pc);
-    await signal('answer', pc.localDescription.sdp);
+    if (pc === call.pc) await signal('answer', pc.localDescription.sdp);
   } else if (call.role === 'eye' && type === 'answer' && call.pc?.signalingState === 'have-local-offer') {
     await call.pc.setRemoteDescription({ type: 'answer', sdp });
   }
@@ -1793,25 +1711,21 @@ function endCall(sendBye = true, show = true) {
   const active = Boolean(call.role);
   if (!active && !call.busy && !call.local) return;
   clearInterval(call.timer);
-  if (call.peer) {
-    const peer = call.peer;
-    try {
-      if (active && sendBye) call.conns.forEach((conn) => conn.open && conn.send('bye'));
-    } catch {}
-    setTimeout(() => peer.destroy(), 300); // laisse partir le « bye »
-  } else if (active && sendBye)
-    fetch(`api/calls/${call.id}/signal`, {
-      method: 'POST',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: call.role, type: 'bye' }),
-    }).catch(() => {});
+  clearTimeout(call.ringTimer);
+  clearTimeout(call.giveUp);
+  if (call.line) {
+    const line = call.line;
+    if (active && sendBye) line.envoyer('bye');
+    setTimeout(() => line.fermer(), 300); // laisse partir le « bye »
+  }
+  // Si ça sonnait encore, la sonnerie s'arrête chez le proche ; sinon l'appel ouvert par cet appareil est refermé.
   if (call.ring) clearRing(call.ring, call.id);
+  else if (call.role === 'eye' && call.id) LIGNE.fermerAppel(call.id);
   call.pc?.close();
   call.local?.getTracks().forEach((track) => track.stop());
   TRAD.arreter();
   call.tradPeer = false;
-  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', peer: null, conns: [], remote: '', media: null, wa: null, status: 'Appel terminé.' });
+  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, wa: null, status: 'Appel terminé.' });
   screen.replaceChildren();
   keepAwake(false);
   if (show && state.screen === 'call') renderCall();
@@ -1874,19 +1788,60 @@ function stopDeviceTest() {
 // Le numéro WhatsApp reste sur cet appareil : il n'est pas envoyé au serveur.
 async function addContact(name, phone = '') {
   try {
-    const contact = await api('api/contacts', { device: deviceId, name });
-    store.set('contacts', [...contacts(), { id: contact.id, name: contact.name, phone }]);
-    state.newContact = contact;
-  } catch {
-    toast(state.server ? 'Impossible d’ajouter ce proche pour l’instant.' : DEMO_ONLY);
+    const contact = await COMPTE.ajouterProche(name);
+    if (phone) store.set('phones', { ...phones(), [contact.id]: phone });
+    state.newContact = { id: contact.id, name: contact.prenom, jeton: contact.jeton };
+  } catch (error) {
+    toast(error.message);
+  }
+  loadFamily();
+}
+async function forgetContact(id) {
+  if (state.newContact?.id === id) state.newContact = null;
+  const { [id]: _gone, ...kept } = phones();
+  store.set('phones', kept);
+  await COMPTE.retirerProche(id).catch((error) => toast(error.message));
+  loadFamily();
+}
+async function renameContact(id, name) {
+  state.renaming = '';
+  try {
+    await COMPTE.renommerProche(id, name);
+    if (state.newContact?.id === id) state.newContact.name = name;
+  } catch (error) {
+    toast(error.message);
+  }
+  loadFamily();
+}
+// Un nouveau lien remplace l'ancien, qui cesse de fonctionner.
+async function newLink(id) {
+  state.relink = '';
+  try {
+    const contact = await COMPTE.nouveauLien(id);
+    state.newContact = { id: contact.id, name: contact.prenom, jeton: contact.jeton };
+  } catch (error) {
+    toast(error.message);
   }
   renderCall();
 }
-function forgetContact(id) {
-  store.set('contacts', contacts().filter((c) => c.id !== id));
-  if (state.newContact?.id === id) state.newContact = null;
-  api(`api/contacts/${id}/remove`, { device: deviceId }).catch(() => {});
-  renderCall();
+// Cet appareil devient la peluche : il reçoit son propre accès, réduit, et la session du parent se ferme ici.
+async function becomePlush() {
+  state.asPlush = false;
+  try {
+    const plush = await COMPTE.designerPeluche(deviceId, 'BeyaBear’s');
+    store.set('peluche', { id: plush.id, secret: plush.secret });
+    await COMPTE.deconnecter();
+    state.newContact = null;
+    toast('Cet appareil est maintenant la peluche.');
+  } catch (error) {
+    toast(error.message);
+  }
+  await loadFamily();
+  LIGNE.surSonnerie(onRing).catch(() => {});
+}
+async function removePlush(id) {
+  await COMPTE.retirerPeluche(id).catch((error) => toast(error.message));
+  loadFamily();
 }
 
 // Un seul contexte audio, débloqué au premier toucher : les navigateurs refusent le son sans geste.
@@ -1953,40 +1908,62 @@ function acceptIncoming() {
   if (!incoming) return;
   state.handled = incoming.call;
   clearIncoming();
+  LIGNE.repondre(incoming.call, true).catch(() => {});
   startCall('guest', { callId: incoming.call, contact: { name: incoming.name } });
 }
 function declineIncoming() {
   const incoming = state.incoming;
   if (!incoming) return;
   state.handled = incoming.call;
-  clearRing(incoming.contact, incoming.call);
+  LIGNE.repondre(incoming.call, false).catch(() => {});
   clearIncoming();
   call.status = 'Appel refusé.';
   renderCall();
 }
-// Surveille les appels entrants : ceux des proches côté BeyaBear’s, ceux de BeyaBear’s côté proche.
-async function watchRings() {
+// Appels entrants, annoncés par la ligne : ceux des proches côté peluche, ceux de BeyaBear’s côté proche.
+function onRing(ring) {
+  if (ring.type !== 'sonne') {
+    // « annule » : l'appelant a renoncé ; « pris » : une autre peluche de la famille a répondu.
+    if (state.incoming?.call === ring.appel) clearIncoming();
+    return;
+  }
+  if (ring.appel === state.handled || ring.appel === state.incoming?.call) return;
+  // Les deux côtés s'appellent en même temps : l'appel au plus petit identifiant reste ouvert, l'autre le rejoint.
+  if (call.role === 'eye' && call.ring && (guestMode || ring.proche === call.ring)) {
+    state.handled = ring.appel;
+    if (call.id < ring.appel) return;
+    const name = call.name;
+    endCall(true, false);
+    LIGNE.repondre(ring.appel, true).catch(() => {});
+    return startCall('guest', { callId: ring.appel, contact: { name } });
+  }
   if (call.role || call.busy) return;
+  showIncoming({ contact: ring.proche || '', name: ring.nom || 'BeyaBear’s', call: ring.appel });
+}
+// Charge ce que cet appareil a le droit de voir : la famille du parent connecté, ou les proches que la peluche peut appeler.
+async function loadFamily() {
+  const me = LIGNE.moi();
   try {
-    let incoming = null;
-    if (contactId) {
-      const me = await api(`api/contacts/${contactId}`);
-      const first = !state.me;
-      state.me = me;
-      if (me.ring?.from === 'eye') incoming = { contact: me.id, name: 'BeyaBear’s', call: me.ring.call };
-      if (first && !incoming) renderCall();
-    } else if (contacts().length) {
-      incoming = (await api(`api/devices/${deviceId}/rings`)).rings[0] || null;
-    }
-    if (call.role || call.busy) return;
-    if (incoming && incoming.call !== state.handled && incoming.call !== state.incoming?.call) showIncoming(incoming);
-    if (!incoming && state.incoming) clearIncoming();
+    if (me.role === 'parent') state.family = await COMPTE.famille();
+    else if (me.role === 'peluche') {
+      const fiche = await LIGNE.etat();
+      state.family = { prenom_enfant: fiche.enfant, proches: fiche.proches, peluches: [] };
+    } else if (me.role === 'proche') {
+      const fiche = await LIGNE.etat();
+      state.me = { id: fiche.id, name: fiche.prenom };
+    } else state.family = null;
   } catch (error) {
-    if (contactId && error.status === 404) {
+    if (error.status === 404 && me.role === 'peluche') {
+      // Le parent a retiré cette peluche : l'appareil redevient un simple visiteur.
+      try { localStorage.removeItem('boozzo.peluche'); } catch {}
+      state.family = null;
+      state.unlinked = true;
+    } else if (error.status === 404 && me.role === 'proche') {
+      state.me = null;
       call.status = 'Ce lien n’est plus valable. Demandez-en un nouveau.';
-      renderCall();
     }
   }
+  if (state.screen === 'call') renderCall();
 }
 
 // ---------- Événements ----------
@@ -2022,7 +1999,12 @@ document.addEventListener('click', (event) => {
   }
   if (data.call) return data.call === 'accept' ? acceptIncoming() : declineIncoming();
   if (data.contact) return startCall('eye', { contact: contacts().find((c) => c.id === data.contact) });
-  if (data.link) return (state.newContact = contacts().find((c) => c.id === data.link)), renderCall();
+  if (data.rename) return (state.renaming = data.rename), (state.relink = ''), renderCall();
+  if (data.relink) return (state.relink = data.relink), (state.renaming = ''), renderCall();
+  if (data.relinkYes) return newLink(data.relinkYes);
+  if ('cancel' in data) return (state.renaming = state.relink = ''), (state.asPlush = false), renderCall();
+  if (data.plush) return data.plush === 'yes' ? becomePlush() : ((state.asPlush = true), renderCall());
+  if (data.unplush) return removePlush(data.unplush);
   if (data.forget) return forgetContact(data.forget);
   if (data.wa) return startCall('eye', { wa: contacts().find((c) => c.id === data.wa) });
   if (data.share) {
@@ -2109,6 +2091,10 @@ document.addEventListener('submit', (event) => {
     const name = form.name.value.trim();
     if (name) enrollFace(name);
   }
+  if (form.id === 'renameForm') {
+    const name = form.name.value.trim();
+    if (name) renameContact(state.renaming, name);
+  }
   if (form.id === 'contactForm') {
     const name = form.name.value.trim();
     if (name) addContact(name, form.phone.value.replace(/\D/g, '').slice(0, 15));
@@ -2167,7 +2153,9 @@ if (guestMode) {
   const wanted = params.get('go');
   go(APPS.some(([id]) => id === wanted) ? wanted : 'menu'); // l'accueil propose la création du compte, sans l'imposer
 }
-if (!guestCallId) {
-  watchRings();
-  setInterval(watchRings, 3000);
-}
+// La famille et les sonneries, une fois la session du parent relue. Un changement de compte recharge la famille.
+COMPTE.pret.then(() => {
+  loadFamily();
+  if (!guestCallId) LIGNE.surSonnerie(onRing).catch(() => {});
+});
+COMPTE.surChangement(() => loadFamily());

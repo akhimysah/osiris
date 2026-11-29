@@ -25,7 +25,7 @@ async function demarrer() {
     serveur = spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1', '-d', path.join(__dirname, '..', 'beyabears')], { stdio: 'ignore' });
     for (let i = 0; i < 50 && !(await repond()); i++) await new Promise((r) => setTimeout(r, 100));
   }
-  const navigateur = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const navigateur = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   return {
     navigateur,
     async fermer() {
@@ -76,6 +76,22 @@ async function connecterParent(page, numero = 1) {
   if (r.status !== 200) throw new Error(`Parent d’essai ${numero} introuvable (${r.status}) : voir essais/LISEZMOI.md`);
   return r.data.access_token;
 }
+// Simule l'envoi du code et sa vérification : le code 123456 ouvre la session donnée, tout autre est refusé.
+async function simulerCode(page, session, { envoi = 200 } = {}) {
+  const etat = { envois: 0 };
+  await page.route('**/auth/v1/otp*', (route) => {
+    etat.envois++;
+    return envoi === 200
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+      : route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' }) });
+  });
+  await page.route('**/auth/v1/verify*', (route) =>
+    route.request().postDataJSON().token === '123456'
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session) })
+      : route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }) }));
+  return etat;
+}
+const sessionParent = async (page, numero = 1) => (await requete(page, '/auth/v1/token?grant_type=password', { corps: { email: EMAILS[numero - 1], password: env.ESSAI_MDP } })).data;
 // Remet la famille du parent à vide sans supprimer son compte.
 async function vider(page, jeton) {
   const { data } = await rpc(page, 'ma_famille', {}, jeton);
@@ -120,4 +136,4 @@ async function attendre(page, canal, type, delai = 6000) {
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = {
-  sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
+  simulerCode, sessionParent, sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
