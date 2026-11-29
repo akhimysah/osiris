@@ -1272,3 +1272,6 @@ audio#msgApercu, .msgLecture audio { background: none; }
 .clubPlus { margin: 12px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .clubPlus li { padding-left: 28px; position: relative; font-weight: 700; }
 .clubPlus li::before { content: '✓'; position: absolute; left: 4px; color: var(--green, #1464e6); font-weight: 900; }
+
+/* Notifications (notifs.js) */
+.notifPas { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; }

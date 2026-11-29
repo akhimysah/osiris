@@ -1337,7 +1337,8 @@ function renderCall() {
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
          <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button></div>
          ${MSG.bloc()}
-         <p class="muted">Gardez cette page ouverte pour recevoir les appels de BeyaBear’s, et touchez-la une fois pour activer la sonnerie. Ajoutez-la à l’écran d’accueil de votre téléphone pour la retrouver.</p>`
+         ${NOTIFS.bloc()}
+         <p class="muted">${NOTIFS.etat === 'actif' ? 'Page ouverte, l’appel sonne ici ; page fermée, vous recevez une notification.' : 'Gardez cette page ouverte pour recevoir les appels de BeyaBear’s, et touchez-la une fois pour activer la sonnerie. Ajoutez-la à l’écran d’accueil de votre téléphone pour la retrouver.'}</p>`
       : `<p>${esc(call.status || 'Connexion à BeyaBear’s…')}</p>`;
   } else if (guestCallId) {
     body = `<p>${esc(call.status || 'Un proche vous appelle depuis sa peluche BeyaBear’s.')}</p>
@@ -1393,6 +1394,7 @@ function renderCall() {
       body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
       ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${MSG.bouton(c)}</li>`).join('')}</ul>` : '<p class="muted">Aucun proche pour l’instant : un parent les ajoute depuis son téléphone.</p>'}
       ${MSG.bloc()}
+      ${NOTIFS.bloc()}
       ${linkCall}${tools}`;
     } else {
       // Sans compte : les appels passent par notre ligne, il faut donc un parent connecté.
@@ -1982,6 +1984,7 @@ async function loadFamily() {
   }
   if (state.screen === 'call') renderCall();
   MSG.charger();
+  NOTIFS.verifier();
 }
 
 // ---------- Événements ----------
