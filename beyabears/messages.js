@@ -7,6 +7,7 @@ const MSG = (() => {
   const DUREE_MAX_S = 60;
   const POIDS_MAX = 8 * 1024 * 1024;
   const TEXTES = {
+    club: 'Les messages font partie du Club BeyaBear’s. Un parent peut l’activer depuis son téléphone.',
     pleine: 'La boîte à messages est pleine. Regardez ou supprimez d’anciens messages.',
     trop: 'Trop de messages aujourd’hui. Réessayez demain.',
     refuse: 'Ce lien n’est plus valable. Demandez-en un nouveau.',
@@ -147,9 +148,12 @@ const MSG = (() => {
     if (message) etat = message;
     if (occupait || message) redessiner();
   }
+  // La famille est-elle membre du Club ? Le serveur le vérifie de toute façon à l'envoi.
+  const membre = () => Boolean(role() === 'proche' ? state.me?.membre : state.family?.membre);
   function ouvrir(procheId) {
     if (call.role || call.busy) return;
     stopLecture();
+    if (!membre()) { etat = TEXTES.club; return redessiner(); }
     etat = '';
     cible = procheId || null;
     mode = 'choix';

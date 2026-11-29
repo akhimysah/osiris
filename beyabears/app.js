@@ -1951,6 +1951,8 @@ function onRing(ring) {
   if (ring.type === 'invalide') return loadFamily();
   // Un message vidéo ou vocal vient d'arriver : la liste est relue sur le serveur.
   if (ring.type === 'message') return MSG.charger();
+  // L'abonnement de la famille au Club vient de changer.
+  if (ring.type === 'club') return loadFamily();
   if (ring.type !== 'sonne') {
     // « annule » : l'appelant a renoncé ; « pris » : une autre peluche de la famille a répondu.
     if (state.pendingRing?.appel === ring.appel) state.pendingRing = null;
@@ -1985,10 +1987,10 @@ async function loadFamily() {
     if (me.role === 'parent') state.family = await COMPTE.famille();
     else if (me.role === 'peluche') {
       const fiche = await LIGNE.etat();
-      state.family = { prenom_enfant: fiche.enfant, proches: fiche.proches, peluches: [] };
+      state.family = { prenom_enfant: fiche.enfant, proches: fiche.proches, peluches: [], membre: fiche.membre };
     } else if (me.role === 'proche') {
       const fiche = await LIGNE.etat();
-      state.me = { id: fiche.id, name: fiche.prenom, enfant: fiche.enfant };
+      state.me = { id: fiche.id, name: fiche.prenom, enfant: fiche.enfant, membre: fiche.membre };
     } else state.family = null;
   } catch (error) {
     if (error.status === 404 && me.role === 'peluche') {

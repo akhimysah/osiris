@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, rpc, vider, sessionParent, ecouter, attendre, evenementStripe, rendreMembre, finClub, clientDe, abonnement, instant } = require('./outils');
+const { demarrer, pageVide, rpc, vider, sessionParent, ecouter, attendre, evenementStripe, rendreMembre, finClub, clientDe, abonnement, instant, envoyerMessage, listerMessages, lireMessage, ouvrirPage } = require('./outils');
 
 let banc, page, moi, famille;
 const etat = async () => (await rpc(page, 'club_etat', {}, moi)).data;
@@ -120,4 +120,58 @@ test('peluche_etat et proche_etat rendent membre ; la peluche reçoit le signal 
   assert.equal((await rpc(page, 'peluche_etat', { p_id: peluche.id, p_secret: peluche.secret })).data.membre, true);
   assert.equal((await rpc(page, 'proche_etat', { p_jeton: mamie.jeton })).data.membre, true);
   await evenementStripe(page, 'customer.subscription.deleted', abonnement(famille, 'canceled'));
+});
+
+// ---------- Ce qui est réservé aux membres ----------
+
+test('famille non membre : envoi refusé (402 club) ; membre : accepté ; l’abonnement s’arrête : les messages restent lisibles', async () => {
+  await vider(page, moi);
+  await finClub(page, moi);
+  const mamie = (await rpc(page, 'ajouter_proche', { p_prenom: 'Mamie' }, moi)).data;
+  const peluche = (await rpc(page, 'designer_peluche', { p_id: crypto.randomUUID(), p_nom: 'BeyaBear’s' }, moi)).data;
+  const L = { peluche: peluche.id, secret: peluche.secret };
+  for (const acces of [{ jeton: mamie.jeton }, L]) {
+    const r = await envoyerMessage(page, acces, { proche: mamie.id });
+    assert.deepEqual([r.status, r.data.erreur], [402, 'club']);
+  }
+  await rendreMembre(page, moi);
+  const envoye = await envoyerMessage(page, { jeton: mamie.jeton });
+  assert.ok(envoye.status < 300, JSON.stringify(envoye));
+  await finClub(page, moi);
+  assert.equal((await listerMessages(page, L)).length, 1);
+  assert.equal((await lireMessage(page, L, envoye.id)).status, 200);
+  assert.equal((await envoyerMessage(page, { jeton: mamie.jeton })).status, 402);
+  assert.equal((await rpc(page, 'peluche_etat', { p_id: peluche.id, p_secret: peluche.secret })).status, 200, 'la peluche reste reliée');
+});
+
+test('non membre : 2e peluche refusée (BB001), redésigner la 1re permis ; membre : 2e acceptée, et gardée après la fin', async () => {
+  await vider(page, moi);
+  await finClub(page, moi);
+  const un = crypto.randomUUID(), deux = crypto.randomUUID();
+  assert.equal((await rpc(page, 'designer_peluche', { p_id: un, p_nom: 'Une' }, moi)).status, 200);
+  assert.equal((await rpc(page, 'designer_peluche', { p_id: deux, p_nom: 'Deux' }, moi)).data.code, 'BB001');
+  assert.equal((await rpc(page, 'designer_peluche', { p_id: un, p_nom: 'Une' }, moi)).status, 200);
+  await rendreMembre(page, moi);
+  const seconde = (await rpc(page, 'designer_peluche', { p_id: deux, p_nom: 'Deux' }, moi)).data;
+  assert.match(seconde.secret, /^[0-9a-f]{64}$/);
+  await finClub(page, moi);
+  assert.equal((await rpc(page, 'peluche_etat', { p_id: deux, p_secret: seconde.secret })).status, 200);
+  assert.equal((await rpc(page, 'ma_famille', {}, moi)).data.peluches.length, 2);
+});
+
+test('à l’écran, proche d’une famille non membre : « Les messages font partie du Club… », aucun enregistrement ; dès que la famille devient membre, il peut enregistrer', async () => {
+  await vider(page, moi);
+  await finClub(page, moi);
+  const mamie = (await rpc(page, 'ajouter_proche', { p_prenom: 'Mamie' }, moi)).data;
+  const b = await ouvrirPage(banc.navigateur, '/?proche=' + mamie.jeton);
+  await b.locator('#panel [data-msg-new]').click();
+  await b.getByText('Les messages font partie du Club BeyaBear’s. Un parent peut l’activer depuis son téléphone.').waitFor();
+  assert.equal(await b.evaluate(() => MSG.occupe), false);
+  assert.equal(await b.locator('#panel [data-msg-sorte]').count(), 0);
+  await rendreMembre(page, moi);
+  await b.evaluate(() => loadFamily());
+  await b.waitForFunction(() => state.me?.membre === true);
+  await b.locator('#panel [data-msg-new]').click();
+  await b.locator('#panel [data-msg-sorte="video"]').waitFor();
+  await b.context().close();
 });

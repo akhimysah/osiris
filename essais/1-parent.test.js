@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, requete, rpc, connecterParent, vider } = require('./outils');
+const { demarrer, pageVide, requete, rpc, connecterParent, vider, rendreMembre } = require('./outils');
 
 let banc, page, moi, autre;
 before(async () => {
@@ -10,6 +10,7 @@ before(async () => {
   autre = await connecterParent(page, 2);
   await vider(page, moi);
   await vider(page, autre);
+  await rendreMembre(page, moi); // plusieurs peluches : réservé aux membres du Club
 });
 after(async () => {
   await vider(page, moi);

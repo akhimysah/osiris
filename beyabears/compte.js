@@ -32,6 +32,7 @@ const COMPTE = (() => {
     '54000': 'La limite est atteinte : 20 proches et 5 peluches par famille.',
     P0002: 'Introuvable. Rechargez la page et réessayez.',
     '28000': 'Connectez-vous d’abord avec votre e-mail de parent.',
+    BB001: 'Relier une autre peluche fait partie du Club BeyaBear’s.',
   };
   function erreurCompte(erreur, pendant) {
     const code = erreur?.code || '', statut = erreur?.status || 0;

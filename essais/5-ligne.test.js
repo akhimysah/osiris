@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, ouvrirPage, rpc, connecterParent, vider, pause, LOCAL } = require('./outils');
+const { demarrer, pageVide, ouvrirPage, rpc, connecterParent, vider, pause, LOCAL, rendreMembre } = require('./outils');
 
 let banc, vide, moi, mamie, papi, peluche;
 const id = () => crypto.randomUUID();
@@ -10,6 +10,7 @@ before(async () => {
   moi = await connecterParent(vide, 1);
   await vider(vide, moi);
   await rpc(vide, 'ma_famille', { p_prenom_enfant: 'Lina' }, moi);
+  await rendreMembre(vide, moi); // une seconde peluche est reliée plus bas
   mamie = (await rpc(vide, 'ajouter_proche', { p_prenom: 'Mamie' }, moi)).data;
   papi = (await rpc(vide, 'ajouter_proche', { p_prenom: 'Papi' }, moi)).data;
   peluche = (await rpc(vide, 'designer_peluche', { p_id: id(), p_nom: 'BeyaBear’s' }, moi)).data;

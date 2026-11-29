@@ -40,6 +40,8 @@
     "Quand deux réseaux ne peuvent pas se joindre directement (4G, certaines box), la vidéo passe par un serveur de secours « TURN ». BeyaBear’s fournit le sien ; vous pouvez en ajouter un ici, il reste sur cet appareil.": ["When two networks cannot reach each other directly (4G, some routers), the video goes through a backup “TURN” server. BeyaBear’s provides its own; you can add one here, it stays on this device.", "Cuando dos redes no pueden conectarse directamente (4G, algunos routers), el vídeo pasa por un servidor de reserva «TURN». BeyaBear’s ofrece el suyo; puedes añadir uno aquí, se queda en este dispositivo."],
     "Demande à un parent de se connecter.": ["Ask a parent to sign in.", "Pide a un padre que inicie sesión."],
     // Messages vidéo et vocaux (messages.js)
+    "Les messages font partie du Club BeyaBear’s. Un parent peut l’activer depuis son téléphone.": ["Messages are part of the BeyaBear’s Club. A parent can turn it on from their phone.", "Los mensajes forman parte del Club BeyaBear’s. Un padre puede activarlo desde su teléfono."],
+    "Relier une autre peluche fait partie du Club BeyaBear’s.": ["Linking another plush is part of the BeyaBear’s Club.", "Vincular otro peluche forma parte del Club BeyaBear’s."],
     "Message": ["Message", "Mensaje"],
     "Vidéo": ["Video", "Vídeo"],
     "Voix": ["Voice", "Voz"],

@@ -34,8 +34,9 @@ async function parent(autorisation: string | null) {
   const { data } = await admin.auth.getUser(jeton);
   return data?.user && !data.user.is_anonymous ? data.user.id : null;
 }
-// Traduit le refus de la base en réponse : accès, valeur hors limites, boîte pleine, trop d'envois.
+// Traduit le refus de la base en réponse : accès, valeur hors limites, boîte pleine, trop d'envois, réservé au Club.
 function refus(code: string | undefined, origine: string | null) {
+  if (code === "BB001") return rep({ erreur: "club" }, 402, origine);
   if (code === "22023") return rep({ erreur: "requete" }, 400, origine);
   if (code === "54000") return rep({ erreur: "pleine" }, 409, origine);
   if (code === "57014") return rep({ erreur: "trop" }, 429, origine);

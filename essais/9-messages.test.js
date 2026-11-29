@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, rpc, vider, sessionParent, ecouter, attendre, canalProche, fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces } = require('./outils');
+const { demarrer, pageVide, rpc, vider, sessionParent, ecouter, attendre, canalProche, fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces, rendreMembre } = require('./outils');
 
 let banc, page, moi, mamie, papi, peluche, M, P, L, PARENT;
 const id = () => crypto.randomUUID();
@@ -9,6 +9,7 @@ before(async () => {
   page = await pageVide(banc.navigateur);
   moi = (await sessionParent(page, 1)).access_token;
   PARENT = { parent: moi };
+  await rendreMembre(page, moi); // laisser un message : réservé aux membres du Club
 });
 beforeEach(async () => {
   await vider(page, moi);

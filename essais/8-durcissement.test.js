@@ -1,7 +1,7 @@
 // Défauts trouvés à la relecture finale : chacun a ici l'essai qui le reproduit.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, ouvrirPage, rpc, vider, pause, sessionParent, ecouter, attendre, canalAppel, URL_SERVEUR, CLE, LOCAL } = require('./outils');
+const { demarrer, pageVide, ouvrirPage, rpc, vider, pause, sessionParent, ecouter, attendre, canalAppel, URL_SERVEUR, CLE, LOCAL, rendreMembre } = require('./outils');
 
 let banc, vide, moi;
 const id = () => crypto.randomUUID();
@@ -9,6 +9,7 @@ before(async () => {
   banc = await demarrer();
   vide = await pageVide(banc.navigateur);
   moi = (await sessionParent(vide, 1)).access_token;
+  await rendreMembre(vide, moi); // plusieurs peluches : réservé aux membres du Club
 });
 beforeEach(async () => {
   await vider(vide, moi);
