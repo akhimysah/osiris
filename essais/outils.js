@@ -44,9 +44,10 @@ async function pageVide(navigateur) {
   await page.goto(LOCAL + '/vide');
   return page;
 }
-async function ouvrirPage(navigateur, chemin = '/?app=1') {
-  const contexte = await navigateur.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 390, height: 800 } });
+async function ouvrirPage(navigateur, chemin = '/?app=1', langue = 'fr-FR') {
+  const contexte = await navigateur.newContext({ locale: langue, permissions: ['camera', 'microphone'], viewport: { width: 390, height: 800 } });
   const page = await contexte.newPage();
+  page.setDefaultTimeout(10000);
   await page.goto(LOCAL + chemin);
   return page;
 }

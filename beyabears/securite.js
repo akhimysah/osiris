@@ -52,6 +52,16 @@ function secAsk(id) {
   secPinPanel('Un parent doit saisir son code pour installer cette application.');
   return true;
 }
+// Le compte du parent : se connecter, se déconnecter, ou tout supprimer (demande une confirmation).
+let secSuppr = false;
+function secCompte() {
+  const moi = COMPTE.parent();
+  if (!moi) return '<h3 class="sub">Mon <em>compte</em></h3><p class="muted">Connectez-vous pour retrouver vos proches sur tous vos appareils.</p><div id="secCompte"></div>';
+  return `<h3 class="sub">Mon <em>compte</em></h3><p class="acct">${esc(moi.email)}</p>
+    <div class="row wrap"><button type="button" class="btn light" data-sec-out>Se déconnecter</button>
+    ${secSuppr ? '<button type="button" class="btn danger" data-sec-del="oui">Oui, tout supprimer</button><button type="button" class="btn light" data-sec-del="non">Annuler</button>' : '<button type="button" class="btn light" data-sec-del="">Supprimer mon compte</button>'}</div>
+    ${secSuppr ? '<p class="notice">Votre compte, la liste de vos proches et leurs liens seront effacés pour de bon.</p>' : ''}`;
+}
 function openSecure() {
   const s = sec();
   if (!s.pin) {
@@ -75,7 +85,11 @@ function openSecure() {
     <ul class="secApps">${mine.map(([id, label]) => `<li>${storeIcon(id)}<b>${label}</b><label class="tog"><input type="checkbox" data-sec-app="${id}" ${s.blocked.includes(id) ? '' : 'checked'} aria-label="${label}"><i></i></label></li>`).join('')}</ul>
     <p class="muted">Appels, Heure et Beya Store restent toujours ouverts : l’enfant peut toujours appeler un parent.</p>
     <div class="row wrap"><button type="button" class="btn" data-sec-lock>Verrouiller maintenant</button><button type="button" class="btn light" data-sec-reset>Changer le code</button></div>
+    ${secCompte()}
     <p class="notice">Démonstration : le code et les réglages restent sur cet appareil. Le navigateur garde le code en clair, ce n’est donc pas encore une vraie protection.</p>`;
+  // Pas encore connecté : le formulaire de compte (e-mail puis code) prend place dans les réglages.
+  const bloc = document.getElementById('secCompte');
+  if (bloc) COMPTE.formulaire(bloc, { surConnecte: () => (toast('Vous êtes connecté.'), openSecure()) });
 }
 document.addEventListener('submit', (event) => {
   const f = event.target;
@@ -96,6 +110,12 @@ document.addEventListener('click', (event) => {
   if (b.dataset.secLimit) return secSave({ limit: Number(b.dataset.secLimit) }), openSecure();
   if ('secLock' in b.dataset) return (secOpenUntil = 0), toast('Réglages verrouillés.'), go('menu');
   if ('secReset' in b.dataset) return secSave({ pin: '' }), openSecure();
+  if ('secOut' in b.dataset) return COMPTE.deconnecter().then(() => (toast('Vous êtes déconnecté.'), openSecure()));
+  if ('secDel' in b.dataset) {
+    if (b.dataset.secDel !== 'oui') return (secSuppr = b.dataset.secDel === ''), openSecure();
+    secSuppr = false;
+    return COMPTE.supprimer().then(() => toast('Votre compte est supprimé.'), (e) => toast(e.message)).then(openSecure);
+  }
 });
 document.addEventListener('change', (event) => {
   const el = event.target;
