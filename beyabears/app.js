@@ -60,7 +60,7 @@ const APPS = [
   ['phone', 'Téléphone', 'c-phone'],
   ['iris', 'Iris', 'c-iris'],
   ...LAB_APPS.slice(1), // Lien, Souvenirs, Nuit, Socle (labo.js)
-  ['esim', 'Forfait', 'c-esim'],
+  ['esim', 'Club', 'c-esim'],
   ['edu', 'Éducation', 'c-masc'], // ecole.js : calcul et couleurs
   ['secure', 'Sécurité', 'c-masc'], // securite.js : contrôle parental
   ['store', 'Beya Store', 'c-store'], // boutique.js : compte et téléchargement des applications
@@ -145,7 +145,7 @@ function sayInEye(text, label = '') {
   // Une histoire en cours garde sa scène animée : seul le texte change (histoires.js).
   if (label === 'Histoire' && typeof storyEye === 'function' && storyEye(text)) return;
   // TikTok et YouTube : en attendant une vidéo, l'œil montre l'iris néon et la mascotte de l'application.
-  const media = { TikTok: 'tiktok', YouTube: 'youtube', Visages: 'face', Forfait: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
+  const media = { TikTok: 'tiktok', YouTube: 'youtube', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
   screen.innerHTML = `<div class="say${text.length > 90 ? ' long' : ''}${label === 'Histoire' ? ' story' : ''}${media ? ' assist media m-' + media : label !== 'Histoire' && state.screen === 'chat' ? ' assist' : ''}"><span>${media ? `<img class="mediaMasc" src="m/${media}.webp" alt="" width="220" height="220">` : ''}${label ? `<small>${esc(L(label))}</small>` : ''}${esc(text)}</span></div>`;
 }
 function applyColor() {
@@ -674,34 +674,10 @@ function enrollFace(name) {
   toast(`Visage de ${name} enregistré sur cet appareil.`);
 }
 
-// ---------- Forfait eSIM : aperçu ----------
-// Cet écran présente l'abonnement mobile de la peluche. Il ne vend rien pour l'instant : la souscription
-// demande un partenaire eSIM, un paiement en ligne et un modem 4G dans la peluche (voir README).
-// Les offres ci-dessous sont des exemples à remplacer par les vraies offres et leurs prix.
-
-const ESIM_OFFERS = [
-  { id: 'decouverte', name: 'Découverte', detail: 'Appels vidéo et assistant, usage occasionnel' },
-  { id: 'famille', name: 'Famille', detail: 'Appels, vidéos et musique au quotidien' },
-  { id: 'voyage', name: 'Voyage', detail: 'Pour emmener BeyaBear’s en vacances, sans Wi-Fi' },
-];
+// ---------- Club ----------
+// L'abonnement de la famille (club.js). Il remplace l'ancien aperçu « Forfait eSIM », qui ne vendait rien.
 function openEsim() {
-  const saved = store.get('esim', {});
-  const who = saved.who === 'adulte' ? 'adulte' : 'enfant';
-  sayInEye(saved.offer ? 'Votre choix est noté.' : 'Pas encore de forfait.', 'Forfait');
-  panel.innerHTML = `${backButton}<h2>Forfait BeyaBear’s</h2>
-    <p>Avec un forfait eSIM, BeyaBear’s se connecte tout seul, partout, sans Wi-Fi. C’est un parent qui souscrit, pour son enfant ou pour lui-même.</p>
-    <p class="notice"><strong>Aperçu.</strong> La souscription n’est pas encore ouverte : rien n’est vendu ni facturé ici. Les offres ci-dessous sont des exemples, leurs prix restent à définir.</p>
-    <p class="muted">Pour qui ?</p>
-    <div class="row">
-      <button class="btn ${who === 'enfant' ? '' : 'light'}" type="button" data-esim-who="enfant" aria-pressed="${who === 'enfant'}">Mon enfant</button>
-      <button class="btn ${who === 'adulte' ? '' : 'light'}" type="button" data-esim-who="adulte" aria-pressed="${who === 'adulte'}">Moi</button>
-    </div>
-    <p class="muted">Offres (exemples)</p>
-    <ul class="favs">${ESIM_OFFERS.map(
-      (offer) => `<li><button class="btn ${saved.offer === offer.id ? '' : 'light'} offer" type="button" data-esim-offer="${offer.id}" aria-pressed="${saved.offer === offer.id}"><span><strong>${offer.name}</strong><small>${offer.detail} · prix à définir</small></span></button></li>`,
-    ).join('')}</ul>
-    ${saved.offer ? `<p>Choix noté sur cet appareil : offre « ${esc(ESIM_OFFERS.find((o) => o.id === saved.offer)?.name || '')} » pour ${who === 'enfant' ? 'votre enfant' : 'vous'}. Vous pourrez souscrire dès l’ouverture du service.</p>` : ''}
-    ${who === 'enfant' ? '<p class="muted">Pour un enfant, le forfait est au nom du parent, qui garde la main sur les proches autorisés et sur les applications.</p>' : ''}`;
+  CLUB.ouvrir();
 }
 
 // ---------- Iris ----------
@@ -1154,7 +1130,7 @@ function command(spoken) {
   if (/quelle heure|\bl.heure\b|\bhorloge\b/.test(text)) return go('clock'), true;
   if (/\b(meteo|quel temps|temps qu.il fait|il fait beau|pleut|nuages)\b/.test(text)) return go('weather', { map: /\b(carte|nuages|radar)\b/.test(text) }), true;
   if (order && /\bassistant\b/.test(text)) return go('chat'), true;
-  if (order && /\b(forfait|abonnement|esim)\b/.test(text)) return go('esim'), true;
+  if (order && /\b(club|forfait|abonnement|esim)\b/.test(text)) return go('esim'), true;
   if (/\b(jeux?|jouer|joue|on joue|miel|calculs?|dessin|dessiner|coloriage)\b/.test(text) && !/you ?tube|musique|video/.test(text)) return go('games', /miel|course|courir/.test(text) ? { game: 'miel' } : /paire|memo/.test(text) ? { game: 'paires' } : /etoile/.test(text) ? { game: 'etoiles' } : /calcul|math|compt/.test(text) ? { game: 'calcul' } : /dessin|colori/.test(text) ? { game: 'dessin' } : {}), true;
   if (/\b(reconnais|qui suis.je|visages?)\b/.test(text)) return go('face'), true;
   if (color && (/\b(iris|œil|oeil|yeux|couleur)\b/.test(text) || /\ben\s/.test(text))) return go('home'), setColor(color[1]), true;
@@ -1952,7 +1928,7 @@ function onRing(ring) {
   // Un message vidéo ou vocal vient d'arriver : la liste est relue sur le serveur.
   if (ring.type === 'message') return MSG.charger();
   // L'abonnement de la famille au Club vient de changer.
-  if (ring.type === 'club') return loadFamily();
+  if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {
     // « annule » : l'appelant a renoncé ; « pris » : une autre peluche de la famille a répondu.
     if (state.pendingRing?.appel === ring.appel) state.pendingRing = null;
@@ -2034,10 +2010,6 @@ document.addEventListener('click', (event) => {
   if (data.clock) return store.set('clock', data.clock), openClock();
   if (data.torch) return (torch.mode = data.torch), renderTorch(), floodLight();
   if (data.unface) return store.set('faces', faces().filter((_, i) => i !== Number(data.unface))), renderFaces();
-  if (data.esimWho || data.esimOffer) {
-    store.set('esim', { ...store.get('esim', {}), ...(data.esimWho ? { who: data.esimWho } : { offer: data.esimOffer }) });
-    return openEsim();
-  }
   if (data.call) return data.call === 'accept' ? acceptIncoming() : declineIncoming();
   if (data.contact) return startCall('eye', { contact: contacts().find((c) => c.id === data.contact) });
   if (data.rename) return (state.renaming = data.rename), (state.relink = ''), renderCall();

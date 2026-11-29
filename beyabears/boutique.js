@@ -9,7 +9,7 @@ const APP_NOTES = {
   emo: 'L’œil exprime ses émotions.', core: 'Le cœur énergétique à recharger en jouant.', link: 'Envoyer un cœur ou un câlin à un proche.',
   memory: 'Les souvenirs gardés par la peluche.', dream: 'Veilleuses et ambiance pour la nuit.', holo: 'Le socle : recharge, lumière et enceinte.',
   locate: 'Savoir où est la peluche.', music: 'Écouter sa musique.', weather: 'La météo du jour dans l’œil.', torch: 'L’œil éclaire comme une lampe.',
-  face: 'Reconnaître les proches et les saluer.', phone: 'Afficher l’écran du téléphone dans l’œil.', iris: 'Changer la couleur de l’iris.', esim: 'Le forfait pour rester connecté partout.',
+  face: 'Reconnaître les proches et les saluer.', phone: 'Afficher l’écran du téléphone dans l’œil.', iris: 'Changer la couleur de l’iris.', esim: 'Le Club : messages, traduction et plusieurs peluches.',
   whatsapp: 'Ouvrir WhatsApp pour appeler ou écrire.', snapchat: 'Ouvrir Snapchat. Réservé aux 13 ans et plus, sous contrôle parental.', facebook: 'Ouvrir Facebook. Réservé aux 13 ans et plus, sous contrôle parental.', instagram: 'Ouvrir Instagram. Réservé aux 13 ans et plus, sous contrôle parental.', edu: 'Calcul et couleurs : apprendre en s’amusant, une étoile par bonne réponse.',
 };
 // Toutes les applications sont là dès le départ, comme dans la démo d'origine. Le Store sert à en retirer ou à en remettre.

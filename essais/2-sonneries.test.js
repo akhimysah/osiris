@@ -38,7 +38,9 @@ test('peluche_etat rend les prénoms des proches, sans jeton ni empreinte', asyn
 
 test('proche_etat rend son prénom et celui de l’enfant, sans le canal de la famille', async () => {
   const r = await rpc(page, 'proche_etat', { p_jeton: mamie.jeton });
-  assert.deepEqual(r.data, { id: mamie.id, prenom: 'Mamie', enfant: 'Lina', sonnerie: null });
+  const { membre, ...fiche } = r.data;
+  assert.equal(typeof membre, 'boolean');
+  assert.deepEqual(fiche, { id: mamie.id, prenom: 'Mamie', enfant: 'Lina', sonnerie: null });
 });
 
 test('peluche_sonner : le proche reçoit « sonne », proche_etat rend la sonnerie, puis null après 45 s', async () => {

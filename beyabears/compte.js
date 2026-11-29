@@ -70,8 +70,18 @@ const COMPTE = (() => {
   const nouveauLien = (id) => appeler('nouveau_lien', { p_id: id });
   const designerPeluche = (id, nom) => appeler('designer_peluche', { p_id: id, p_nom: nom });
   const retirerPeluche = (id) => appeler('retirer_peluche', { p_id: id });
+  // La suppression passe par le serveur du Club, qui résilie d'abord l'abonnement : on ne supprime jamais
+  // un compte qui continuerait d'être débité.
   async function supprimer() {
-    await appeler('supprimer_mon_compte');
+    const r = await fetch(URL + '/functions/v1/club-paiement', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CLE, Authorization: 'Bearer ' + (session?.access_token || CLE) },
+      body: JSON.stringify({ action: 'supprimer' }),
+    }).catch(() => null);
+    if (!r || !r.ok) {
+      const erreur = r ? (await r.json().catch(() => ({}))).erreur : '';
+      throw new Error(erreur === 'stripe' ? 'Suppression impossible pour le moment : l’abonnement n’a pas pu être résilié. Réessayez plus tard.' : MESSAGES.reseau);
+    }
     await deconnecter();
     try { ['account', 'inscription', 'email'].forEach((cle) => localStorage.removeItem('boozzo.' + cle)); } catch {}
   }

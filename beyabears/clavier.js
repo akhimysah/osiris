@@ -79,20 +79,3 @@ new MutationObserver(() => {
   if (kb.input && !kb.input.isConnected) kbClose();
 }).observe(panel, { childList: true, subtree: true });
 
-// Forfait : l'adresse e-mail du parent, saisie au clavier de l'œil. Elle reste sur l'appareil tant qu'aucun serveur de commande n'existe.
-const esimBase = openEsim;
-openEsim = function (options) {
-  esimBase(options);
-  const mail = store.get('email', '');
-  panel.insertAdjacentHTML('beforeend', `<div class="invite"><p><strong>Adresse e-mail du parent</strong><br><span class="muted">${mail ? `Enregistrée : ${esc(mail)}` : 'Pour recevoir la confirmation du forfait.'}</span></p>
-    <form class="line" id="mailForm"><input name="email" type="email" maxlength="80" required placeholder="prenom@exemple.fr" aria-label="Adresse e-mail" autocomplete="email" value="${esc(mail)}"><button class="btn">Enregistrer</button></form></div>`);
-};
-document.addEventListener('submit', (event) => {
-  if (event.target.id !== 'mailForm') return;
-  event.preventDefault();
-  const mail = event.target.email.value.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return toast('Adresse e-mail incomplète.');
-  store.set('email', mail);
-  toast('Adresse enregistrée sur cet appareil.');
-  if (state.screen === 'esim') openEsim();
-});
