@@ -2,7 +2,7 @@
 
 Les essais parlent au vrai projet Supabase `beyabears`, avec trois comptes parents d'essai.
 
-    node --test --test-concurrency=1 essais/
+    node --test --test-concurrency=1 essais/*.test.js
 
 - `essais/.env` (non suivi par git) contient `ESSAI_EMAIL`, `ESSAI_EMAIL_2`, `ESSAI_EMAIL_3` et `ESSAI_MDP`.
 - Les comptes d'essai sont créés en SQL dans `auth.users` (adresses en `.invalid`, aucun e-mail n'est envoyé).

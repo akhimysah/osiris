@@ -1,0 +1,165 @@
+TAP version 13
+# Subtest: moi() reconnaît la peluche, le proche, l’invité et le visiteur
+not ok 1 - moi() reconnaît la peluche, le proche, l’invité et le visiteur
+  ---
+  duration_ms: 3639.161127
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:39:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:13)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:13)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:41:25)
+  ...
+# Subtest: la peluche sonne le proche en moins de 3 s ; annuler lui parvient
+not ok 2 - la peluche sonne le proche en moins de 3 s ; annuler lui parvient
+  ---
+  duration_ms: 655.222176
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:50:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:32)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:32)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    ecouter (/home/user/osiris/essais/5-ligne.test.js:31:32)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:52:9)
+  ...
+# Subtest: page du proche ouverte 5 s après la sonnerie : elle sonne quand même, une seule fois
+not ok 3 - page du proche ouverte 5 s après la sonnerie : elle sonne quand même, une seule fois
+  ---
+  duration_ms: 295.562506
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:61:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:19)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:19)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:63:11)
+  ...
+# Subtest: le proche sonne : deux peluches sonnent ; quand l’une répond, l’autre reçoit « pris »
+not ok 4 - le proche sonne : deux peluches sonnent ; quand l’une répond, l’autre reçoit « pris »
+  ---
+  duration_ms: 1334.583083
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:77:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:32)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:32)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    ecouter (/home/user/osiris/essais/5-ligne.test.js:31:32)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:80:9)
+  ...
+# Subtest: canalAppel : un message envoyé d’un côté arrive de l’autre, pas chez l’émetteur
+not ok 5 - canalAppel : un message envoyé d’un côté arrive de l’autre, pas chez l’émetteur
+  ---
+  duration_ms: 584.070541
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:91:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:56)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:56)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:93:35)
+  ...
+# Subtest: hors ligne puis en ligne : une sonnerie émise pendant la coupure est reçue au retour
+not ok 6 - hors ligne puis en ligne : une sonnerie émise pendant la coupure est reçue au retour
+  ---
+  duration_ms: 3886.148281
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:103:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:32)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:32)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    ecouter (/home/user/osiris/essais/5-ligne.test.js:31:32)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:106:9)
+  ...
+# Subtest: serveursIce rend au moins un serveur pour une peluche, un proche et un invité inconnu
+not ok 7 - serveursIce rend au moins un serveur pour une peluche, un proche et un invité inconnu
+  ---
+  duration_ms: 1148.928864
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:117:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:13)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:13)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:120:27)
+  ...
+# Subtest: lien retiré : etat() rejette avec status 404
+not ok 8 - lien retiré : etat() rejette avec status 404
+  ---
+  duration_ms: 766.441688
+  type: 'test'
+  location: '/home/user/osiris/essais/5-ligne.test.js:126:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: ReferenceError: LIGNE is not defined
+        at eval (eval at evaluate (:311:30), <anonymous>:1:20)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    eval (eval at evaluate (:311:30), <anonymous>:1:20)
+    UtilityScript.evaluate (<anonymous>:313:16)
+    UtilityScript.<anonymous> (<anonymous>:1:44)
+    TestContext.<anonymous> (/home/user/osiris/essais/5-ligne.test.js:129:24)
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 0
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13826.217969

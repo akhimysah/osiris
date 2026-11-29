@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentialité · BeyaBear’s</title>
+<style>
+  body { margin: 0; font: 400 1.02rem/1.6 Lato, system-ui, sans-serif; color: #0d1b3e; background: #f4f8ff; }
+  main { max-width: 680px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 1.7rem; margin: 18px 0 6px; } h2 { font-size: 1.15rem; margin: 28px 0 6px; }
+  a { color: #1464e6; } ul { padding-left: 20px; }
+  .projet { background: #fff7e3; border: 1px solid #f0d48a; border-radius: 14px; padding: 10px 14px; color: #6b4a00; }
+  nav { display: flex; gap: 14px; font-weight: 700; } section { display: none; } section.on { display: block; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./?app=1" id="retour">‹ BeyaBear’s</a><a href="?lang=fr">Français</a><a href="?lang=en">English</a><a href="?lang=es">Español</a></nav>
+
+<section data-lang="fr">
+<h1>Confidentialité</h1>
+<p class="projet">Projet de texte, à faire relire avant l’ouverture au public.</p>
+<h2>Ce que nous gardons</h2>
+<ul><li>L’adresse e-mail et le prénom du parent.</li><li>Le prénom de l’enfant.</li><li>Les prénoms des proches que le parent a ajoutés.</li></ul>
+<p>Rien d’autre. Ces données sont hébergées à Paris, dans l’Union européenne.</p>
+<h2>Ce que nous ne gardons pas</h2>
+<ul><li>L’image et la voix des appels : elles passent d’un appareil à l’autre, chiffrées. Quand les deux réseaux ne peuvent pas se joindre directement, elles traversent un relais qui ne peut pas les lire.</li><li>Aucun historique des appels.</li><li>Les numéros WhatsApp : ils restent sur l’appareil du parent.</li></ul>
+<p>Si vous activez la traduction en direct pendant un appel, la voix de votre correspondant est envoyée à un service d’intelligence artificielle (Google) le temps d’être traduite. Rien n’est enregistré de notre côté.</p>
+<h2>Les liens des proches</h2>
+<p>Chaque proche reçoit un lien personnel et secret : seul ce lien permet d’appeler l’enfant. Le parent peut le remplacer à tout moment (« Nouveau lien ») ou retirer le proche ; l’ancien lien cesse alors de fonctionner.</p>
+<h2>Tout supprimer</h2>
+<p>Dans l’application : Sécurité, puis « Mon compte », puis « Supprimer mon compte ». Le compte, la liste des proches et leurs liens sont effacés tout de suite.</p>
+<h2>Nous écrire</h2>
+<p>Adresse de contact à compléter avant l’ouverture au public.</p>
+</section>
+
+<section data-lang="en">
+<h1>Privacy</h1>
+<p class="projet">Draft text, to be reviewed before opening to the public.</p>
+<h2>What we keep</h2>
+<ul><li>The parent’s e-mail address and first name.</li><li>The child’s first name.</li><li>The first names of the relatives the parent has added.</li></ul>
+<p>Nothing else. This data is hosted in Paris, in the European Union.</p>
+<h2>What we do not keep</h2>
+<ul><li>The picture and sound of calls: they travel from one device to the other, encrypted. When the two networks cannot reach each other directly, they go through a relay that cannot read them.</li><li>No call history.</li><li>WhatsApp numbers: they stay on the parent’s device.</li></ul>
+<p>If you turn on live translation during a call, the other person’s voice is sent to an artificial intelligence service (Google) for as long as it takes to translate it. Nothing is recorded on our side.</p>
+<h2>Relatives’ links</h2>
+<p>Each relative gets a personal, secret link: only that link lets them call the child. The parent can replace it at any time (“New link”) or remove the relative; the old link then stops working.</p>
+<h2>Delete everything</h2>
+<p>In the app: Security, then “My account”, then “Delete my account”. The account, the list of relatives and their links are erased right away.</p>
+<h2>Write to us</h2>
+<p>Contact address to be added before opening to the public.</p>
+</section>
+
+<section data-lang="es">
+<h1>Privacidad</h1>
+<p class="projet">Borrador, pendiente de revisión antes de la apertura al público.</p>
+<h2>Lo que guardamos</h2>
+<ul><li>El correo electrónico y el nombre del padre o la madre.</li><li>El nombre del niño.</li><li>Los nombres de los familiares que el padre ha añadido.</li></ul>
+<p>Nada más. Estos datos se alojan en París, en la Unión Europea.</p>
+<h2>Lo que no guardamos</h2>
+<ul><li>La imagen y la voz de las llamadas: pasan de un dispositivo a otro, cifradas. Cuando las dos redes no pueden conectarse directamente, atraviesan un repetidor que no puede leerlas.</li><li>Ningún historial de llamadas.</li><li>Los números de WhatsApp: se quedan en el dispositivo del padre.</li></ul>
+<p>Si activas la traducción en directo durante una llamada, la voz de la otra persona se envía a un servicio de inteligencia artificial (Google) el tiempo necesario para traducirla. No se graba nada por nuestra parte.</p>
+<h2>Los enlaces de los familiares</h2>
+<p>Cada familiar recibe un enlace personal y secreto: solo ese enlace permite llamar al niño. El padre puede reemplazarlo en cualquier momento («Nuevo enlace») o quitar al familiar; el enlace anterior deja entonces de funcionar.</p>
+<h2>Borrarlo todo</h2>
+<p>En la aplicación: Seguridad, luego «Mi cuenta», luego «Eliminar mi cuenta». La cuenta, la lista de familiares y sus enlaces se borran enseguida.</p>
+<h2>Escríbenos</h2>
+<p>Dirección de contacto pendiente de añadir antes de la apertura al público.</p>
+</section>
+</main>
+<script>
+  // Langue : ?lang=fr|en|es, sinon celle du navigateur, sinon le français.
+  (() => {
+    const voulue = new URLSearchParams(location.search).get('lang') || (navigator.language || 'fr').slice(0, 2);
+    const langue = ['fr', 'en', 'es'].includes(voulue) ? voulue : 'fr';
+    document.documentElement.lang = langue;
+    document.querySelector(`section[data-lang="${langue}"]`).classList.add('on');
+    document.getElementById('retour').href = './?app=1' + (langue === 'fr' ? '' : '&lang=' + langue);
+  })();
+</script>
+</body>
+</html>

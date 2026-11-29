@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: moi() reconnaît la peluche, le proche, l’invité et le visiteur
+ok 1 - moi() reconnaît la peluche, le proche, l’invité et le visiteur
+  ---
+  duration_ms: 3132.68572
+  type: 'test'
+  ...
+# Subtest: la peluche sonne le proche en moins de 3 s ; annuler lui parvient
+ok 2 - la peluche sonne le proche en moins de 3 s ; annuler lui parvient
+  ---
+  duration_ms: 1844.33403
+  type: 'test'
+  ...
+# Subtest: page du proche ouverte 5 s après la sonnerie : elle sonne quand même, une seule fois
+ok 3 - page du proche ouverte 5 s après la sonnerie : elle sonne quand même, une seule fois
+  ---
+  duration_ms: 7730.601728
+  type: 'test'
+  ...
+# Subtest: le proche sonne : deux peluches sonnent ; quand l’une répond, l’autre reçoit « pris »
+ok 4 - le proche sonne : deux peluches sonnent ; quand l’une répond, l’autre reçoit « pris »
+  ---
+  duration_ms: 2842.53239
+  type: 'test'
+  ...
+# Subtest: canalAppel : un message envoyé d’un côté arrive de l’autre, pas chez l’émetteur
+ok 5 - canalAppel : un message envoyé d’un côté arrive de l’autre, pas chez l’émetteur
+  ---
+  duration_ms: 1226.122158
+  type: 'test'
+  ...
+# Subtest: hors ligne puis en ligne : une sonnerie émise pendant la coupure est reçue au retour
+ok 6 - hors ligne puis en ligne : une sonnerie émise pendant la coupure est reçue au retour
+  ---
+  duration_ms: 6011.875902
+  type: 'test'
+  ...
+# Subtest: serveursIce rend au moins un serveur pour une peluche, un proche et un invité inconnu
+ok 7 - serveursIce rend au moins un serveur pour une peluche, un proche et un invité inconnu
+  ---
+  duration_ms: 1892.459496
+  type: 'test'
+  ...
+# Subtest: lien retiré : etat() rejette avec status 404
+ok 8 - lien retiré : etat() rejette avec status 404
+  ---
+  duration_ms: 477.674491
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 25787.499061

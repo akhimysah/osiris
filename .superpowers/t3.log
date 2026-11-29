@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: sans accès → 403
+ok 1 - sans accès → 403
+  ---
+  duration_ms: 4382.458591
+  type: 'test'
+  ...
+# Subtest: avec le jeton d’un proche → 200 et iceServers non vide
+ok 2 - avec le jeton d’un proche → 200 et iceServers non vide
+  ---
+  duration_ms: 388.715512
+  type: 'test'
+  ...
+# Subtest: avec le secret d’une peluche → 200
+ok 3 - avec le secret d’une peluche → 200
+  ---
+  duration_ms: 212.927623
+  type: 'test'
+  ...
+# Subtest: avec la session d’un parent → 200
+ok 4 - avec la session d’un parent → 200
+  ---
+  duration_ms: 484.005007
+  type: 'test'
+  ...
+# Subtest: avec un appel ouvert → 200 ; une fois fermé → 403
+ok 5 - avec un appel ouvert → 200 ; une fois fermé → 403
+  ---
+  duration_ms: 1205.593482
+  type: 'test'
+  ...
+# Subtest: GET → 405
+ok 6 - GET → 405
+  ---
+  duration_ms: 80.545037
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7769.352977

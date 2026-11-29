@@ -90,7 +90,8 @@ const COMPTE = (() => {
         <label><span>Votre e-mail de parent</span><input name="email" type="email" maxlength="80" placeholder="prenom@exemple.fr" aria-label="Adresse e-mail du parent" autocomplete="email" value="${echapper(email)}"></label>
         <button class="btn" type="button" data-compte="envoyer">Recevoir mon code</button>
         <p class="muted" data-compte="message" role="status">${echapper(message)}</p>
-        <p class="muted">Pas de mot de passe : nous vous envoyons un code à six chiffres.</p></div>`;
+        <p class="muted">Pas de mot de passe : nous vous envoyons un code à six chiffres.</p>
+        <p class="muted"><a href="confidentialite.html${typeof DEMO_LANG === 'string' && DEMO_LANG !== 'fr' ? '?lang=' + DEMO_LANG : ''}">Confidentialité</a></p></div>`;
     }
     function etapeCode() {
       element.innerHTML = `<div class="compte">

@@ -40,6 +40,7 @@
     "Demande à un parent de se connecter.": ["Ask a parent to sign in.", "Pide a un padre que inicie sesión."],
     // Compte parent (compte.js) et son bloc dans les réglages
     "Recevoir mon code": ["Send me my code", "Recibir mi código"],
+    "Confidentialité": ["Privacy", "Privacidad"],
     "Pas de mot de passe : nous vous envoyons un code à six chiffres.": ["No password: we send you a six-digit code.", "Sin contraseña: te enviamos un código de seis cifras."],
     "Nous avons envoyé un code à six chiffres à": ["We sent a six-digit code to", "Hemos enviado un código de seis cifras a"],
     "Code reçu par e-mail": ["Code received by e-mail", "Código recibido por correo"],

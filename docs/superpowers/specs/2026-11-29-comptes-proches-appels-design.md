@@ -299,3 +299,19 @@ serveurs de secours actuels et l'e-mail intégré.
   appelant directement le serveur.
 - Un visiteur sans compte peut toujours parcourir toute la démonstration.
 - Aucune requête de l'application ne part vers les serveurs publics de PeerJS.
+
+## 11. Écarts constatés à la réalisation (29 novembre 2026)
+
+- **Page de présentation.** Elle n'est plus affichée : l'adresse du site ouvre directement l'application
+  (`index.html`), et `accueil.js` ne s'exécute plus. La connexion du parent se fait donc dans l'application :
+  écran **Appels** et bloc **Mon compte** des réglages parent. La section 6.1 parlait de l'inscription de la
+  page d'accueil ; il n'y en a pas.
+- **Beya Store.** Il garde son compte local instantané (adresse non vérifiée) pour que les visiteurs puissent
+  le découvrir sans vérifier un e-mail ; un parent connecté y est reconnu sans formulaire. La section 6.1
+  prévoyait d'y mettre la connexion par code. À trancher par le fondateur.
+- **Lien d'un proche.** Il n'est affiché qu'à sa création : le serveur n'en garde que l'empreinte. Pour le
+  revoir, le parent crée un nouveau lien, ce qui coupe l'ancien.
+- **Confirmations.** « Nouveau lien » et « Cet appareil est la peluche » demandent une confirmation.
+- **Peluche désignée par erreur.** Les réglages parent offrent « Ne plus utiliser cet appareil comme peluche ».
+- **Relais vidéo.** La fonction est en place ; tant que la clé Cloudflare n'est pas fournie, seuls les serveurs
+  de secours publics (STUN) sont utilisés, ce qui ne suffit pas entre deux réseaux fermés.

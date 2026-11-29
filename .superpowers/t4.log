@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: réglages parent : e-mail → code à six chiffres → connecté
+ok 1 - réglages parent : e-mail → code à six chiffres → connecté
+  ---
+  duration_ms: 1936.547467
+  type: 'test'
+  ...
+# Subtest: code faux : message clair, puis le bon code passe sans recharger
+ok 2 - code faux : message clair, puis le bon code passe sans recharger
+  ---
+  duration_ms: 1211.305575
+  type: 'test'
+  ...
+# Subtest: envoi refusé (429) : message « Trop d’essais… », le formulaire reste utilisable
+ok 3 - envoi refusé (429) : message « Trop d’essais… », le formulaire reste utilisable
+  ---
+  duration_ms: 393.75228
+  type: 'test'
+  ...
+# Subtest: adresse incomplète : rien n’est envoyé
+ok 4 - adresse incomplète : rien n’est envoyé
+  ---
+  duration_ms: 259.25581
+  type: 'test'
+  ...
+# Subtest: après rechargement la session tient ; l’ancien compte de démonstration ne connecte pas mais préremplit
+ok 5 - après rechargement la session tient ; l’ancien compte de démonstration ne connecte pas mais préremplit
+  ---
+  duration_ms: 841.445034
+  type: 'test'
+  ...
+# Subtest: « Renvoyer le code » est inactif juste après l’envoi
+ok 6 - « Renvoyer le code » est inactif juste après l’envoi
+  ---
+  duration_ms: 641.48705
+  type: 'test'
+  ...
+# Subtest: réglages parent : « Se déconnecter » ferme la session
+ok 7 - réglages parent : « Se déconnecter » ferme la session
+  ---
+  duration_ms: 631.760711
+  type: 'test'
+  ...
+# Subtest: réglages parent : « Supprimer mon compte » demande confirmation puis efface
+ok 8 - réglages parent : « Supprimer mon compte » demande confirmation puis efface
+  ---
+  duration_ms: 1581.078916
+  type: 'test'
+  ...
+# Subtest: Beya Store : un parent connecté n’a pas à recréer de compte ; sans compte, la découverte reste libre
+ok 9 - Beya Store : un parent connecté n’a pas à recréer de compte ; sans compte, la découverte reste libre
+  ---
+  duration_ms: 339.601237
+  type: 'test'
+  ...
+# Subtest: sans compte : Histoires, Jeux et Heure s’ouvrent comme avant
+ok 10 - sans compte : Histoires, Jeux et Heure s’ouvrent comme avant
+  ---
+  duration_ms: 244.069254
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8602.343028

@@ -1,0 +1,45 @@
+TAP version 13
+# Subtest: visiteur sans compte : l’écran Appels propose la connexion, les autres applications s’ouvrent
+not ok 1 - visiteur sans compte : l’écran Appels propose la connexion, les autres applications s’ouvrent
+  ---
+  duration_ms: 12004.683977
+  type: 'test'
+  location: '/home/user/osiris/essais/6-appels.test.js:49:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#callCompte input[name="email"]') to be visible[22m
+    
+  code: 'ERR_TEST_FAILURE'
+  name: 'TimeoutError'
+  stack: |-
+    TestContext.<anonymous> (/home/user/osiris/essais/6-appels.test.js:53:57)
+  ...
+# Subtest: la peluche appelle Mamie : sa page sonne, elle répond, les deux vidéos jouent ; raccrocher termine des deux côtés
+not ok 2 - la peluche appelle Mamie : sa page sonne, elle répond, les deux vidéos jouent ; raccrocher termine des deux côtés
+  ---
+  duration_ms: 11317.955881
+  type: 'test'
+  location: '/home/user/osiris/essais/6-appels.test.js:108:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+    [2m  - waiting for getByRole('button', { name: 'Mamie' }) to be visible[22m
+    
+  code: 'ERR_TEST_FAILURE'
+  name: 'TimeoutError'
+  stack: |-
+    famille (/home/user/osiris/essais/6-appels.test.js:43:50)
+    async TestContext.<anonymous> (/home/user/osiris/essais/6-appels.test.js:109:20)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24580.315717
