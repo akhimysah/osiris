@@ -23,7 +23,7 @@ test('le lien Confidentialité s’ouvre depuis le formulaire de compte et dit c
   await page.goto(new URL(await lien.getAttribute('href'), page.url()).href);
   await page.getByRole('heading', { name: 'Confidentialité' }).waitFor();
   const texte = await page.locator('main').innerText();
-  for (const mot of ['adresse e-mail', 'prénom de l’enfant', 'Paris', 'Supprimer mon compte']) assert.ok(texte.includes(mot), mot);
+  for (const mot of ['adresse e-mail', 'prénom de l’enfant', 'Paris', 'Supprimer mon compte', 'messages vidéo et vocaux', '30 jours']) assert.ok(texte.includes(mot), mot);
   await page.context().close();
 });
 

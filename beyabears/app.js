@@ -1328,6 +1328,7 @@ function tradToggle() {
   renderCall();
 }
 function renderCall() {
+  if (MSG.occupe) return; // un message est en cours d'enregistrement : il occupe le panneau (messages.js)
   const active = Boolean(call.role);
   const busy = call.busy ? 'disabled' : '';
   let body, account = false;
@@ -1358,6 +1359,7 @@ function renderCall() {
     body = state.me
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
          <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button></div>
+         ${MSG.bloc()}
          <p class="muted">Gardez cette page ouverte pour recevoir les appels de BeyaBear’s, et touchez-la une fois pour activer la sonnerie. Ajoutez-la à l’écran d’accueil de votre téléphone pour la retrouver.</p>`
       : `<p>${esc(call.status || 'Connexion à BeyaBear’s…')}</p>`;
   } else if (guestCallId) {
@@ -1400,6 +1402,7 @@ function renderCall() {
       }
       <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du proche (ex. Mamie)" aria-label="Prénom du proche" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
       <p class="muted">Pour appeler votre enfant, ajoutez-vous aussi (« Papa », « Maman ») et gardez votre lien.</p>
+      ${MSG.bloc()}
       <h3 class="sub">La <em>peluche</em></h3>
       ${plushes.length ? `<ul class="favs">${plushes.map((p) => `<li><b class="who">${esc(p.nom)}</b><button class="x" type="button" data-unplush="${p.id}" aria-label="Retirer la peluche ${esc(p.nom)}">×</button></li>`).join('')}</ul>` : ''}
       ${
@@ -1411,7 +1414,8 @@ function renderCall() {
     } else if (me.role === 'peluche') {
       // La peluche : elle appelle et reçoit, sans pouvoir modifier les proches.
       body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
-      ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button></li>`).join('')}</ul>` : '<p class="muted">Aucun proche pour l’instant : un parent les ajoute depuis son téléphone.</p>'}
+      ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${MSG.bouton(c)}</li>`).join('')}</ul>` : '<p class="muted">Aucun proche pour l’instant : un parent les ajoute depuis son téléphone.</p>'}
+      ${MSG.bloc()}
       ${linkCall}${tools}`;
     } else {
       // Sans compte : les appels passent par notre ligne, il faut donc un parent connecté.
@@ -1440,6 +1444,8 @@ const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() =
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
 async function startCall(role, { callId = '', contact = null, wa = null } = {}) {
   if (call.role || call.busy) return;
+  MSG.annuler();
+  MSG.stopLecture();
   stopCamera();
   stopSpeaking();
   stopRecognizer();
@@ -1902,6 +1908,9 @@ function ringStop() {
   document.title = pageTitle;
 }
 function showIncoming(incoming) {
+  // Un enregistrement ou une lecture de message cède la place à l'appel.
+  MSG.annuler();
+  MSG.stopLecture();
   state.incoming = incoming;
   stopCamera();
   stopSpeaking();
@@ -1940,6 +1949,8 @@ function declineIncoming() {
 function onRing(ring) {
   // Le lien de ce proche, ou cette peluche, vient d'être retiré par le parent.
   if (ring.type === 'invalide') return loadFamily();
+  // Un message vidéo ou vocal vient d'arriver : la liste est relue sur le serveur.
+  if (ring.type === 'message') return MSG.charger();
   if (ring.type !== 'sonne') {
     // « annule » : l'appelant a renoncé ; « pris » : une autre peluche de la famille a répondu.
     if (state.pendingRing?.appel === ring.appel) state.pendingRing = null;
@@ -1977,7 +1988,7 @@ async function loadFamily() {
       state.family = { prenom_enfant: fiche.enfant, proches: fiche.proches, peluches: [] };
     } else if (me.role === 'proche') {
       const fiche = await LIGNE.etat();
-      state.me = { id: fiche.id, name: fiche.prenom };
+      state.me = { id: fiche.id, name: fiche.prenom, enfant: fiche.enfant };
     } else state.family = null;
   } catch (error) {
     if (error.status === 404 && me.role === 'peluche') {
@@ -1991,6 +2002,7 @@ async function loadFamily() {
     }
   }
   if (state.screen === 'call') renderCall();
+  MSG.charger();
 }
 
 // ---------- Événements ----------
