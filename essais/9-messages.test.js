@@ -71,7 +71,7 @@ test('le parent liste tout, lit sans marquer lu, supprime ; le fichier disparaî
   assert.equal((await lireMessage(page, PARENT, a.id)).status, 200);
   assert.equal((await listerMessages(page, L)).find((m) => m.id === a.id).lu, false);
   assert.ok((await rpc(page, 'message_supprimer', { p_id: a.id, ...argsAcces(PARENT) }, moi)).status < 300);
-  assert.deepEqual((await listerMessages(page, L)).map((m) => m.id), []);
+  assert.deepEqual((await listerMessages(page, L)).map((m) => m.id), [b.id]);
   assert.equal((await fonctionMessages(page, L, { action: 'lire', id: a.id })).status, 403);
   // Le passage suivant par la fonction efface réellement le fichier : l'ancienne adresse ne répond plus.
   await fonctionMessages(page, PARENT, { action: 'lire', id: b.id });
