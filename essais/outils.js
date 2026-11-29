@@ -82,4 +82,41 @@ async function vider(page, jeton) {
   for (const p of data?.peluches || []) await rpc(page, 'retirer_peluche', { p_id: p.id }, jeton);
 }
 
-module.exports = { URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
+
+// ---------- Canaux en direct ----------
+const crypto = require('node:crypto');
+const sha256hex = (texte) => crypto.createHash('sha256').update(texte, 'utf8').digest('hex');
+const canalProche = (jeton) => 'beya-' + sha256hex('canal:' + sha256hex(jeton));
+const canalAppel = (appel) => 'beya-appel-' + appel;
+// Abonne la page à un canal public et garde les messages reçus ; rend quand l'abonnement est actif.
+async function ecouter(page, canal) {
+  if (!(await page.evaluate(() => typeof supabase !== 'undefined'))) await page.addScriptTag({ path: path.join(__dirname, '..', 'beyabears', 'supabase.js') });
+  await page.evaluate(
+    ({ url, cle, canal }) =>
+      new Promise((resolve, reject) => {
+        window.__sb ??= supabase.createClient(url, cle, { auth: { persistSession: false } });
+        window.__recus ??= {};
+        // Déjà abonné : on repart d'une liste vide, sans s'abonner deux fois.
+        if (window.__recus[canal]) return resolve(void (window.__recus[canal].length = 0));
+        window.__recus[canal] = [];
+        window.__sb
+          .channel(canal)
+          .on('broadcast', { event: '*' }, (m) => window.__recus[canal].push({ type: m.event, ...m.payload }))
+          .subscribe((etat) => (etat === 'SUBSCRIBED' ? resolve() : etat === 'CHANNEL_ERROR' || etat === 'TIMED_OUT' ? reject(new Error(etat)) : null));
+      }),
+    { url: URL_SERVEUR, cle: CLE, canal },
+  );
+}
+// Le premier message de ce type reçu sur le canal, ou null après le délai.
+async function attendre(page, canal, type, delai = 6000) {
+  try {
+    const h = await page.waitForFunction(({ canal, type }) => window.__recus?.[canal]?.find((m) => m.type === type) || null, { canal, type }, { timeout: delai });
+    return await h.jsonValue();
+  } catch {
+    return null;
+  }
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+module.exports = {
+  sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
