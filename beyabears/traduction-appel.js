@@ -95,10 +95,19 @@ const TRAD = (() => {
   }
 
   async function jeton() {
-    const r = await fetch(SERVEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cible: etat.cible, appareil: appareil() }) });
+    // La demande dit de quel appel et de quelle famille il s'agit : la limite dépend du Club (un essai par jour sans abonnement).
+    const moi = typeof LIGNE !== 'undefined' ? LIGNE.moi() : { role: 'visiteur' };
+    const acces = moi.role === 'proche' ? { jeton: moi.jeton } : moi.role === 'peluche' ? { peluche: moi.id, secret: moi.secret } : {};
+    const session = moi.role === 'parent' ? (await COMPTE.client.auth.getSession()).data.session : null;
+    const r = await fetch(SERVEUR, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) },
+      body: JSON.stringify({ v: 2, cible: etat.cible, appareil: appareil(), appel: typeof call !== 'undefined' ? call.id : '', ...acces }),
+    });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.jeton) return j;
-    throw Object.assign(new Error(j.erreur || 'serveur'), { code: j.erreur || 'serveur' });
+    const code = j.erreur === 'quota' && j.membre === false ? 'quota_club' : j.erreur || 'serveur';
+    throw Object.assign(new Error(code), { code });
   }
 
   // Ouvre la liaison avec Google. Deux adresses existent selon le type de jeton : on essaie l'une puis l'autre.
@@ -137,7 +146,7 @@ const TRAD = (() => {
   function echec(erreur) {
     const code = erreur?.code || erreur?.message;
     arreter();
-    dire(code === 'quota' ? 'quota' : code === 'cle_absente' ? 'bientot' : 'erreur');
+    dire(code === 'quota' || code === 'quota_club' ? code : code === 'cle_absente' ? 'bientot' : 'erreur');
   }
 
   function demarrer(remote, element) {

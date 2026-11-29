@@ -41,6 +41,7 @@
     "Demande à un parent de se connecter.": ["Ask a parent to sign in.", "Pide a un padre que inicie sesión."],
     // Club (club.js)
     "Club": ["Club", "Club"],
+    "L’essai de traduction du jour est utilisé. Le Club BeyaBear’s en offre bien davantage.": ["Today’s translation trial is used up. The BeyaBear’s Club gives you much more.", "La prueba de traducción de hoy ya se ha usado. El Club BeyaBear’s ofrece mucho más."],
     "Le Club BeyaBear’s": ["The BeyaBear’s Club", "El Club BeyaBear’s"],
     "Membre du Club": ["Club member", "Miembro del Club"],
     "Le Club : messages, traduction et plusieurs peluches.": ["The Club: messages, translation and several plushes.", "El Club: mensajes, traducción y varios peluches."],

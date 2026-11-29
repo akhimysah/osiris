@@ -41,6 +41,35 @@ async function quota(appareil: string, ip: string) {
   return (await r.json()) as string;
 }
 
+// Version 2 (application avec comptes) : une séance par appel, large pour les membres du Club.
+// L'accès de l'appelant (lien d'un proche, peluche, parent connecté) dit de quelle famille il s'agit.
+async function parentConnecte(autorisation: string | null) {
+  const url = Deno.env.get("SUPABASE_URL"), cle = Deno.env.get("SUPABASE_ANON_KEY");
+  const jeton = autorisation?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!url || !cle || jeton.split(".").length !== 3) return null;
+  const r = await fetch(`${url}/auth/v1/user`, { headers: { apikey: cle, Authorization: `Bearer ${jeton}` } });
+  if (!r.ok) return null;
+  const moi = await r.json().catch(() => null);
+  return typeof moi?.id === "string" && moi.is_anonymous !== true ? (moi.id as string) : null;
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
+const court = (v: unknown) => (typeof v === "string" && v.length > 0 && v.length <= 128 ? v : null);
+async function quotaV2(appareil: string, corps: Record<string, unknown>, autorisation: string | null) {
+  const url = Deno.env.get("SUPABASE_URL"), role = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !role) return { resultat: "indisponible", membre: false };
+  const r = await fetch(`${url}/rest/v1/rpc/prendre_jeton_v2`, {
+    method: "POST",
+    headers: { apikey: role, Authorization: `Bearer ${role}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      p_appareil: appareil, p_appel: uuid(corps.appel), p_jeton: court(corps.jeton), p_peluche: uuid(corps.peluche), p_secret: court(corps.secret),
+      p_parent: await parentConnecte(autorisation), lim_tout: nombre("LIM_TOUT", 80),
+    }),
+  });
+  if (!r.ok) return { resultat: "indisponible", membre: false };
+  return (await r.json()) as { resultat: string; membre: boolean };
+}
+
 // La clé vient des secrets du serveur ou, à défaut, du coffre chiffré de la base.
 let cleGardee = "";
 async function lireCle() {
@@ -88,15 +117,22 @@ Deno.serve(async (req: Request) => {
   if (!origine || !ORIGINES.includes(origine)) return rep({ erreur: "origine" }, 403, origine);
   if (!cle) return rep({ erreur: "cle_absente" }, 503, origine);
 
-  let corps: { cible?: string; appareil?: string } = {};
+  let corps: { cible?: string; appareil?: string; v?: number } & Record<string, unknown> = {};
   try { corps = await req.json(); } catch { return rep({ erreur: "requete" }, 400, origine); }
   const cible = String(corps.cible ?? "");
   const appareil = String(corps.appareil ?? "").slice(0, 80);
   if (!LANGUES.has(cible) || appareil.length < 8) return rep({ erreur: "requete" }, 400, origine);
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "inconnue";
-  const etat = await quota(await hacher(appareil), await hacher(ip));
-  if (etat !== "ok") return rep({ erreur: etat === "indisponible" ? "indisponible" : "quota", detail: etat }, etat === "indisponible" ? 503 : 429, origine);
+  if (corps.v === 2) {
+    // Application avec comptes : la limite dépend de l'abonnement de la famille au Club.
+    const v2 = await quotaV2(await hacher(appareil), corps, req.headers.get("authorization"));
+    if (v2.resultat !== "ok") return rep({ erreur: v2.resultat === "indisponible" ? "indisponible" : "quota", detail: v2.resultat, membre: v2.membre }, v2.resultat === "indisponible" ? 503 : 429, origine);
+  } else {
+    // Version en ligne d'origine : limites par appareil et par adresse, inchangées.
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "inconnue";
+    const etat = await quota(await hacher(appareil), await hacher(ip));
+    if (etat !== "ok") return rep({ erreur: etat === "indisponible" ? "indisponible" : "quota", detail: etat }, etat === "indisponible" ? 503 : 429, origine);
+  }
 
   const j = await creerJeton(cle, cible);
   if ("erreur" in j) {

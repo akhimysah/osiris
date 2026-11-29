@@ -65,6 +65,11 @@ volume. Vérifiez le tarif affiché le jour où vous créez le compte.
 Aujourd'hui les fonctions du serveur n'acceptent que le site `https://akhimysah.github.io`. Si vous passez sur votre
 propre nom de domaine, dites-le-moi : il y a deux lignes à mettre à jour côté serveur.
 
+## 5. Pour le Club et les messages
+
+Le Club (abonnement) et les messages vidéo ont leur propre guide : `docs/guide-stripe.md`. Il vous demande
+notamment de passer Supabase sur son offre payante avant d'ouvrir la vente.
+
 ## Ce qui est déjà fait côté serveur
 
 - Les tables des familles, des proches et des peluches, et les fonctions qui les protègent.

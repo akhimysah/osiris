@@ -1258,6 +1258,7 @@ const TRAD_STATUS = {
   connexion: 'Connexion à la traduction…',
   ecoute: 'Traduction en cours. Parlez chacun votre tour.',
   quota: 'Le temps de traduction du jour est épuisé. Réessayez demain.',
+  quota_club: 'L’essai de traduction du jour est utilisé. Le Club BeyaBear’s en offre bien davantage.',
   bientot: 'La traduction arrive bientôt.',
   erreur: 'La traduction n’a pas pu démarrer. Réessayez dans un instant.',
 };
