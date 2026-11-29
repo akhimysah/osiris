@@ -116,6 +116,10 @@ test('supprimer_mon_compte efface famille, proches, peluches et utilisateur', as
   try { jeton = await connecterParent(page, 3); } catch { return t.skip('compte d’essai n° 3 à recréer en SQL'); }
   await rpc(page, 'ma_famille', { p_prenom_parent: 'Éphémère' }, jeton);
   await rpc(page, 'ajouter_proche', { p_prenom: 'Mamie' }, jeton);
-  assert.ok((await rpc(page, 'supprimer_mon_compte', {}, jeton)).status < 300);
+  // La suppression passe par le serveur du Club, qui résilierait d'abord un abonnement ; l'ancienne porte directe est fermée.
+  const direct = await rpc(page, 'supprimer_mon_compte', {}, jeton);
+  assert.ok([401, 403, 404].includes(direct.status) || direct.data?.code === '42501', JSON.stringify(direct));
+  const r = await requete(page, '/functions/v1/club-paiement', { corps: { action: 'supprimer' }, jeton });
+  assert.deepEqual([r.status, r.data.fait], [200, true]);
   await assert.rejects(connecterParent(page, 3));
 });

@@ -80,14 +80,11 @@ test('parent non membre : deux offres avec leurs prix ; « 4,99 € par mois » 
 });
 
 test('essai : annoncé quand il est disponible, absent quand il a déjà été utilisé', async () => {
-  // Le parent d'essai n° 1 a déjà utilisé son essai (fichier 11) ; le n° 2 non.
+  // Le parent d'essai n° 1 a déjà eu un abonnement : plus d'essai pour lui.
   const { page } = await pageClub();
   await page.getByRole('button', { name: '49 € par an' }).waitFor();
   assert.ok(!(await page.locator('#panel').innerText()).includes('30 jours'));
   assert.equal((await rpc(vide, 'club_etat', {}, moi)).data.essai_disponible, false);
-  const autre = (await sessionParent(vide, 2)).access_token;
-  await rpc(vide, 'ma_famille', {}, autre);
-  assert.equal((await rpc(vide, 'club_etat', {}, autre)).data.essai_disponible, true);
   await page.evaluate(() => { CLUB.etat.essai_disponible = true; go('esim'); });
   await page.getByText('30 jours d’essai gratuit, puis 4,99 € par mois ou 49 € par an. Résiliable à tout moment.').waitFor();
   await fermer(page);

@@ -159,7 +159,7 @@ test('réglages parent : « Se déconnecter » ferme la session', async () => {
 
 test('réglages parent : « Supprimer mon compte » demande confirmation puis efface', async (t) => {
   let s3;
-  try { await connecterParent(vide, 3); s3 = (await requete(vide, '/auth/v1/token?grant_type=password', { corps: { email: EMAILS[2], password: env.ESSAI_MDP } })).data; } catch { return t.skip('compte d’essai n° 3 à recréer en SQL'); }
+  try { await connecterParent(vide, 4); s3 = (await requete(vide, '/auth/v1/token?grant_type=password', { corps: { email: EMAILS[3], password: env.ESSAI_MDP } })).data; } catch { return t.skip('compte d’essai n° 4 à recréer en SQL'); }
   await rpc(vide, 'ma_famille', {}, s3.access_token);
   const page = await ouvrirPage(banc.navigateur, '/?app=1');
   await page.route('**/auth/v1/otp*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -169,10 +169,10 @@ test('réglages parent : « Supprimer mon compte » demande confirmation puis ef
   await connecter(page);
   await page.evaluate(() => { store.set('secure', { pin: '1234' }); secOpenUntil = Date.now() + 60000; go('secure'); });
   await page.getByRole('button', { name: 'Supprimer mon compte' }).click();
-  assert.deepEqual(await parent(page), { email: EMAILS[2] }, 'un seul toucher ne supprime rien');
+  assert.deepEqual(await parent(page), { email: EMAILS[3] }, 'un seul toucher ne supprime rien');
   await page.getByRole('button', { name: 'Oui, tout supprimer' }).click();
   await page.waitForFunction(() => COMPTE.parent() === null);
-  await assert.rejects(connecterParent(vide, 3));
+  await assert.rejects(connecterParent(vide, 4));
   await page.context().close();
 });
 

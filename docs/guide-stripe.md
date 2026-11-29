@@ -34,6 +34,9 @@ C'est la page où vos membres changent de carte, passent à l'année ou résilie
 2. Autorisez : mettre à jour le moyen de paiement, **annuler l'abonnement** (à la fin de la période), et
    changer d'offre entre vos deux tarifs.
 3. Enregistrez.
+4. Toujours dans **Paramètres**, **Facturation**, ouvrez **Abonnements et e-mails** et, à la rubrique des
+   paiements échoués, choisissez **annuler l'abonnement** après les dernières relances. Sans ce réglage, une
+   famille dont la carte ne passe plus resterait membre jusqu'à trente jours après la fin de sa période payée.
 
 ## 4. Brancher les notifications de Stripe (webhook)
 
@@ -74,13 +77,16 @@ de Stripe `4242 4242 4242 4242` (date future quelconque, cryptogramme quelconque
 5. supprimer un compte abonné et constater que l'abonnement est bien résilié chez Stripe.
 
 Ces points n'ont pas pu être vérifiés sans votre compte : seuls les échanges entre le serveur et l'application
-l'ont été, avec des notifications d'essai.
+l'ont été, avec des notifications d'essai. En particulier, trois morceaux de code ne s'exécutent qu'avec une
+vraie clé Stripe et n'ont donc jamais tourné : la création du client et de la page de paiement, la relecture de
+l'abonnement chez Stripe à chaque notification, et la résiliation avant suppression d'un compte. Attendez-vous à
+de petits ajustements lors de ce premier essai.
 
 ## 7. Avant d'ouvrir pour de vrai
 
 - Refaites les étapes 2 à 5 en **mode réel** (les clés commencent alors par `sk_live_`).
-- Dites-moi de **retirer le secret d'essai** du webhook : il sert à mes essais automatiques et ne doit pas
-  rester une fois la vente ouverte.
+- Le **secret d'essai** du webhook, qui sert à mes essais automatiques, est refusé automatiquement dès que la clé
+  Stripe réelle (`sk_live_`) est posée. Dites-moi quand même de le retirer de la base ce jour-là.
 - Passez le projet Supabase sur l'**offre payante** (environ 25 $ par mois) : le stockage gratuit ne tient que
   quelques familles qui s'échangent des messages. Dites-le-moi ensuite, pour relever le plafond de sécurité.
 - Relevez la limite quotidienne de traduction si besoin : secret `LIM_TOUT` (80 par défaut, pour tout le monde).

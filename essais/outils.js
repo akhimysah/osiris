@@ -16,7 +16,7 @@ try {
     if (m) env[m[1]] = m[2];
   }
 } catch {}
-const EMAILS = [env.ESSAI_EMAIL, env.ESSAI_EMAIL_2, env.ESSAI_EMAIL_3];
+const EMAILS = [env.ESSAI_EMAIL, env.ESSAI_EMAIL_2, env.ESSAI_EMAIL_3, env.ESSAI_EMAIL_4, env.ESSAI_EMAIL_5];
 
 let serveur = null;
 async function demarrer() {
@@ -173,7 +173,7 @@ async function lireMessage(page, acces, id) {
 // mécanique d'abonnement sans appeler Stripe.
 // L'ordre des événements suit leur date : chaque événement d'essai est daté à la milliseconde, toujours après le précédent.
 let dernier = 0;
-const instant = () => (dernier = Math.max(dernier + 0.001, Date.now() / 1000));
+const instant = () => (dernier = Math.max(dernier + 2, Date.now())) / 1000;
 const signer = (secret, texte) => crypto.createHmac('sha256', secret).update(texte, 'utf8').digest('hex');
 async function evenementStripe(page, type, objet, { secret = env.ESSAI_WEBHOOK, le = instant(), signature, horodatage, id } = {}) {
   const corps = JSON.stringify({ id: id || 'evt_essai_' + crypto.randomUUID(), type, created: le, data: { object: objet } });

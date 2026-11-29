@@ -37,10 +37,8 @@ test('non membre : 1er appel accepté, renouvellement du même appel accepté, 2
   const second = await demander({ ...acces, appel: crypto.randomUUID() });
   assert.ok(refuseQuota(second), JSON.stringify(second));
   assert.equal(second.data.membre, false);
-  // Sans accès reconnu : même règle que pour une famille non membre.
-  const inconnu = { v: 2, appareil: appareil(), jeton: 'f'.repeat(64) };
-  assert.ok(!refuseQuota(await demander({ ...inconnu, appel: crypto.randomUUID() })));
-  assert.ok(refuseQuota(await demander({ ...inconnu, appel: crypto.randomUUID() })));
+  // Sans accès reconnu : pas de traduction.
+  assert.ok(refuseQuota(await demander({ v: 2, appareil: appareil(), jeton: 'f'.repeat(64), appel: crypto.randomUUID() })));
 });
 
 test('membre : plusieurs appels le même jour sont acceptés, pour un proche comme pour le parent', async () => {

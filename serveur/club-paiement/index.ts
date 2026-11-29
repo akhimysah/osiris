@@ -88,16 +88,28 @@ Deno.serve(async (req: Request) => {
   if (c.action === "payer") {
     if (!PRIX[c.offre]) return rep({ erreur: "requete" }, 400, origine);
     if (dossier.membre) return rep({ erreur: "deja" }, 409, origine);
+    // Le client Stripe est créé et rattaché à la famille AVANT le paiement : deux onglets ouverts en même temps
+    // partagent ainsi le même client, et l'abonnement est toujours reconnu, quel que soit l'ordre des événements.
+    let client = dossier.client as string | null;
+    if (!client) {
+      const cree = await stripe("POST", "customers", { email: dossier.email, "metadata[famille]": dossier.famille });
+      if (!cree?.id) return rep({ erreur: "stripe" }, 502, origine);
+      await admin.rpc("club_lier", { p_famille: dossier.famille, p_client: cree.id });
+      const relu = await admin.rpc("club_dossier", { p_parent: moi });
+      client = relu.data?.client ?? null;
+      if (!client) return rep({ erreur: "indisponible" }, 503, origine);
+    }
     const champs: Record<string, string> = {
       mode: "subscription",
       "line_items[0][price]": PRIX[c.offre],
       "line_items[0][quantity]": "1",
       client_reference_id: dossier.famille,
+      customer: client,
+      "metadata[famille]": dossier.famille,
+      "subscription_data[metadata][famille]": dossier.famille,
       success_url: `${page}?app=1&go=esim&club=merci`,
       cancel_url: `${page}?app=1&go=esim&club=annule`,
     };
-    if (dossier.client) champs.customer = dossier.client;
-    else champs.customer_email = dossier.email;
     if (dossier.essai_disponible) champs["subscription_data[trial_period_days]"] = String(ESSAI_JOURS);
     const session = await stripe("POST", "checkout/sessions", champs);
     return session?.url ? rep({ url: session.url }, 200, origine) : rep({ erreur: "stripe" }, 502, origine);

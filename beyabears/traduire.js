@@ -79,6 +79,7 @@
     // Messages vidéo et vocaux (messages.js)
     "Les messages font partie du Club BeyaBear’s. Un parent peut l’activer depuis son téléphone.": ["Messages are part of the BeyaBear’s Club. A parent can turn it on from their phone.", "Los mensajes forman parte del Club BeyaBear’s. Un padre puede activarlo desde su teléfono."],
     "Relier une autre peluche fait partie du Club BeyaBear’s.": ["Linking another plush is part of the BeyaBear’s Club.", "Vincular otro peluche forma parte del Club BeyaBear’s."],
+    "Ce message n’a pas pu être envoyé. Enregistrez-le de nouveau.": ["This message could not be sent. Record it again.", "No se pudo enviar este mensaje. Grábalo de nuevo."],
     "Message": ["Message", "Mensaje"],
     "Vidéo": ["Video", "Vídeo"],
     "Voix": ["Voice", "Voz"],

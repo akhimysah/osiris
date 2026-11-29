@@ -12,6 +12,7 @@ const MSG = (() => {
     trop: 'Trop de messages aujourd’hui. Réessayez demain.',
     refuse: 'Ce lien n’est plus valable. Demandez-en un nouveau.',
     reseau: 'Envoi impossible. Vérifiez Internet et réessayez.',
+    requete: 'Ce message n’a pas pu être envoyé. Enregistrez-le de nouveau.',
     illisible: 'Ce message ne peut pas être lu sur cet appareil.',
     long: 'Ce message est trop lourd. Enregistrez-en un plus court.',
   };
@@ -22,6 +23,7 @@ const MSG = (() => {
   let cible = null; // côté peluche : le proche à qui le message est destiné
   let sorte = 'video';
   let flux = null, enregistreur = null, morceaux = [], debut = 0, duree = 0, fichier = null, apercu = '', minuteur = 0;
+  let tour = 0; // numéro de l'enregistrement en cours : une ouverture de caméra dépassée est refermée
   let etat = ''; // ligne d'état affichée sous la liste ou sous l'aperçu
   let lecture = null; // lecteur ouvert dans le panneau (proche, parent) : { id, url, sorte }
   let aSupprimer = ''; // message dont on confirme la suppression
@@ -131,6 +133,7 @@ const MSG = (() => {
     flux = null;
   }
   function oublier() {
+    tour++;
     liberer();
     if (apercu) URL.revokeObjectURL(apercu);
     apercu = '';
@@ -164,13 +167,18 @@ const MSG = (() => {
     sorte = choix === 'voix' ? 'voix' : 'video';
     oublier();
     etat = '';
+    // Deux touchers rapides ouvrent deux fois la caméra : seule la dernière demande est gardée, l'autre est refermée.
+    const monTour = ++tour;
+    let ouvert;
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('indisponible');
-      flux = await navigator.mediaDevices.getUserMedia(sorte === 'video' ? { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: true } : { audio: true });
+      ouvert = await navigator.mediaDevices.getUserMedia(sorte === 'video' ? { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: true } : { audio: true });
     } catch (erreur) {
-      return annuler(cameraError(erreur));
+      return monTour === tour ? annuler(cameraError(erreur)) : undefined;
     }
-    if (mode !== 'choix' && mode !== 'apercu') return liberer(); // annulé pendant l'ouverture de la caméra
+    // Dépassée par une autre demande, ou annulée pendant l'ouverture de la caméra.
+    if (monTour !== tour || (mode !== 'choix' && mode !== 'apercu')) return ouvert.getTracks().forEach((piste) => piste.stop());
+    flux = ouvert;
     const mime = type(sorte === 'video' ? ['video/mp4', 'video/webm'] : ['audio/mp4', 'audio/webm']);
     try {
       enregistreur = new MediaRecorder(flux, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 600000, audioBitsPerSecond: 48000 });
@@ -211,10 +219,19 @@ const MSG = (() => {
     mode = 'envoi';
     etat = '';
     dessiner();
-    const echec = (texte) => { if (mode !== 'envoi') return; mode = 'apercu'; etat = texte; dessiner(); };
+    let prepare = '';
+    // Un envoi qui échoue retire sa fiche en attente : elle ne doit pas occuper la boîte.
+    const echec = (texte) => {
+      if (prepare) COMPTE.client.rpc('message_supprimer', { p_id: prepare, ...args() }).then(() => {}, () => {});
+      if (mode !== 'envoi') return;
+      mode = 'apercu';
+      etat = texte;
+      dessiner();
+    };
     try {
       const r = await fonction({ action: 'envoyer', sorte, duree, poids: fichier.size, type: fichier.type, proche: cible });
       if (r.status !== 200) return echec(TEXTES[r.data?.erreur] || TEXTES.reseau);
+      prepare = r.data.id;
       const depot = await fetch(r.data.envoi.url, { method: 'PUT', headers: { 'Content-Type': fichier.type, 'x-upsert': 'false' }, body: fichier });
       if (!depot.ok) return echec(TEXTES.reseau);
       const { error } = await COMPTE.client.rpc('message_confirmer', { p_id: r.data.id, ...args() });

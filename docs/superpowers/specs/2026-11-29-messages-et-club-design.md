@@ -259,3 +259,24 @@ Le développement de la partie A et de la mécanique de la partie B ne dépend p
 - Le site en ligne actuel traduit comme avant.
 - En mode test de Stripe, avec le fondateur : un abonnement mensuel avec essai, puis une résiliation, se
   reflètent dans l'application.
+
+## 12. Écarts et précisions à la réalisation (29 novembre 2026)
+
+- **Notifications de Stripe.** Avec la clé Stripe réelle, chaque notification déclenche une relecture de
+  l'abonnement chez Stripe : l'état écrit est toujours l'état courant, quel que soit l'ordre d'arrivée. Sans clé
+  (essais automatiques), l'état vient de la notification elle-même, datée. Le client Stripe est créé et rattaché
+  à la famille avant le paiement, et la famille est inscrite dans l'abonnement.
+- **Garde-fou de durée.** Une famille cesse d'être membre trente jours après la fin de sa période payée si plus
+  aucune nouvelle de Stripe n'arrive, même en état « à l'essai », « actif » ou « en relance ».
+- **Essai unique.** Refusé aussi à une famille qui a déjà eu un abonnement, quelle que soit son adresse.
+- **Suppression de compte.** Elle passe uniquement par la fonction du Club ; l'ancienne fonction directe est fermée.
+  Si Stripe ne répond pas, la suppression est refusée plutôt que de laisser un abonnement débité.
+- **Traduction.** Le compteur repose sur l'accès vérifié (proche, peluche, parent) et non sur l'appareil. Sans
+  accès reconnu, pas de traduction : un invité par lien ponctuel ne peut donc pas traduire. Les membres ont leur
+  propre budget, distinct du plafond global de l'essai gratuit. La page Confidentialité dit que l'usage de la
+  traduction est noté trente jours.
+- **Messages.** Un envoi jamais terminé ne compte pas dans les limites (cinq en attente au plus, effacés après
+  deux heures). Un ménage nocturne efface les fichiers des messages supprimés et les fichiers restés sans fiche.
+  Un fichier supprimé peut rester lisible quelques instants par une adresse de lecture déjà ouverte (cinq minutes au plus).
+- **Écran « Forfait ».** L'ancienne saisie d'e-mail et les trois offres eSIM d'exemple ont disparu avec lui.
+- **Non vérifié.** Aucun paiement réel n'a été fait : voir `docs/guide-stripe.md`, étape 6.

@@ -45,15 +45,39 @@ function refus(code: string | undefined, origine: string | null) {
   return rep({ erreur: "indisponible" }, 503, origine);
 }
 // Efface du stockage les fichiers des messages supprimés. Au mieux : un échec sera repris au passage suivant.
+// Rend le nombre de fichiers effacés.
 async function menage() {
   try {
     const { data: chemins } = await admin.rpc("fichiers_a_effacer");
-    if (!Array.isArray(chemins) || !chemins.length) return;
+    if (!Array.isArray(chemins) || !chemins.length) return 0;
     const { error } = await admin.storage.from(BUCKET).remove(chemins);
-    if (!error) await admin.rpc("fichiers_effaces", { p_chemins: chemins });
+    if (error) return 0;
+    await admin.rpc("fichiers_effaces", { p_chemins: chemins });
+    return chemins.length;
   } catch (e) {
     console.error("messages : ménage", e);
+    return 0;
   }
+}
+// Le grand ménage, appelé chaque nuit par la base après l'effacement des messages de plus de trente jours :
+// il vide toute la file, puis efface les fichiers restés sans fiche (envoi arrivé après le ménage).
+async function grandMenage() {
+  let faits = 0;
+  for (let i = 0; i < 20; i++) {
+    const n = await menage();
+    faits += n;
+    if (n < 50) break;
+  }
+  try {
+    const { data: orphelins } = await admin.rpc("fichiers_orphelins");
+    if (Array.isArray(orphelins) && orphelins.length) {
+      const { error } = await admin.storage.from(BUCKET).remove(orphelins);
+      if (!error) faits += orphelins.length;
+    }
+  } catch (e) {
+    console.error("messages : orphelins", e);
+  }
+  return faits;
 }
 
 Deno.serve(async (req: Request) => {
@@ -62,6 +86,8 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return rep({ erreur: "methode" }, 405, origine);
   const c = await req.json().catch(() => null);
   if (!c || typeof c !== "object") return rep({ erreur: "requete" }, 400, origine);
+  // Le ménage ne révèle rien et n'efface que ce qui doit l'être : il ne demande aucun accès.
+  if (c.action === "menage") return rep({ fait: await grandMenage() }, 200, origine);
   const acces = { p_jeton: texte(c.jeton, 128), p_peluche: uuid(c.peluche), p_secret: texte(c.secret, 128), p_parent: await parent(req.headers.get("authorization")) };
   await menage();
 
