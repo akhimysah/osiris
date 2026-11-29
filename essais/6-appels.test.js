@@ -40,7 +40,7 @@ async function famille() {
   await a.evaluate((v) => localStorage.setItem('boozzo.peluche', JSON.stringify(v)), peluche);
   await a.goto(LOCAL + '/?app=1&go=call');
   const b = await ouvrirPage(banc.navigateur, '/?proche=' + mamie.jeton);
-  await a.getByRole('button', { name: 'Mamie' }).waitFor();
+  await a.locator('#panel button[data-contact]', { hasText: 'Mamie' }).waitFor();
   await b.getByRole('button', { name: 'Appeler BeyaBear’s' }).waitFor();
   return { mamie, peluche, a, b };
 }
@@ -110,7 +110,7 @@ test('la peluche appelle Mamie : sa page sonne, elle répond, les deux vidéos j
   const { a, b } = await famille();
   const requetes = [];
   for (const p of [a, b]) p.on('request', (r) => requetes.push(r.url()));
-  await a.getByRole('button', { name: 'Mamie' }).click();
+  await a.locator('#panel button[data-contact]', { hasText: 'Mamie' }).click();
   await b.locator('#panel [data-call="accept"]').click();
   await Promise.all([video(a), video(b)]);
   assert.match(await panneau(a).innerText(), /En appel/);
@@ -135,11 +135,11 @@ test('Mamie appelle la peluche : sonnerie avec son prénom, réponse, appel éta
 
 test('Mamie refuse : la peluche affiche « Appel refusé. » ; sans réponse, la sonnerie s’arrête chez Mamie quand la peluche raccroche', async () => {
   const { a, b } = await famille();
-  await a.getByRole('button', { name: 'Mamie' }).click();
+  await a.locator('#panel button[data-contact]', { hasText: 'Mamie' }).click();
   await b.locator('#panel [data-call="decline"]').click();
   await a.getByText('Appel refusé.').waitFor();
   await pause(3100);
-  await a.getByRole('button', { name: 'Mamie' }).click();
+  await a.locator('#panel button[data-contact]', { hasText: 'Mamie' }).click();
   await b.locator('#panel [data-call="accept"]').waitFor();
   await a.locator('#hangup').click();
   await b.locator('#panel [data-call="accept"]').waitFor({ state: 'detached' });
@@ -149,7 +149,7 @@ test('Mamie refuse : la peluche affiche « Appel refusé. » ; sans réponse, la
 test('page de Mamie ouverte après le début de la sonnerie : l’appel entrant s’affiche', async () => {
   const { mamie, a, b } = await famille();
   await fermer(b);
-  await a.getByRole('button', { name: 'Mamie' }).click();
+  await a.locator('#panel button[data-contact]', { hasText: 'Mamie' }).click();
   await pause(4000);
   const b2 = await ouvrirPage(banc.navigateur, '/?proche=' + mamie.jeton);
   await b2.locator('#panel [data-call="accept"]').click();
@@ -159,7 +159,7 @@ test('page de Mamie ouverte après le début de la sonnerie : l’appel entrant 
 
 test('appels croisés : les deux côtés appellent en même temps, un seul appel s’établit', async () => {
   const { a, b } = await famille();
-  await Promise.all([a.getByRole('button', { name: 'Mamie' }).click(), b.getByRole('button', { name: 'Appeler BeyaBear’s' }).click()]);
+  await Promise.all([a.locator('#panel button[data-contact]', { hasText: 'Mamie' }).click(), b.getByRole('button', { name: 'Appeler BeyaBear’s' }).click()]);
   await Promise.all([video(a), video(b)]);
   const roles = [await a.evaluate(() => call.role), await b.evaluate(() => call.role)].sort();
   assert.deepEqual(roles, ['eye', 'guest']);
