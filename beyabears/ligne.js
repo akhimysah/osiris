@@ -42,7 +42,7 @@ const LIGNE = (() => {
 
   // ---------- Sonneries ----------
   const RELECTURE_MS = 30000;
-  let surAppel = null, canalMoi = null, annonce = '', relecture = 0;
+  let surAppel = null, canalMoi = null, nomCanal = '', annonce = '', relecture = 0;
   const dire = (message) => { try { surAppel?.(message); } catch {} };
   function recevoir(type, contenu) {
     if (type === 'sonne') {
@@ -55,28 +55,57 @@ const LIGNE = (() => {
   // (page ouverte après le début de la sonnerie, téléphone en veille, changement de réseau).
   async function relire() {
     let fiche;
-    try { fiche = await etat(); } catch { return null; }
+    try {
+      fiche = await etat();
+    } catch (erreur) {
+      // Le lien ou la peluche a été retiré : on cesse d'écouter et on le dit à l'application.
+      if (erreur.status === 404) (arreter(), dire({ type: 'invalide' }));
+      return null;
+    }
+    // Le canal de la famille change quand une peluche est retirée : la peluche restante suit le nouveau.
+    if (fiche?.canal && nomCanal && fiche.canal !== nomCanal) abonner(fiche.canal);
     const s = fiche?.sonnerie;
     if (s) recevoir('sonne', { appel: s.appel, proche: s.proche, nom: s.nom || 'BeyaBear’s' });
     else if (annonce) recevoir('annule', { appel: annonce });
     return fiche;
   }
-  // fn({ type: 'sonne' | 'annule' | 'pris', appel, proche?, nom? }). Rend quand l'écoute est en place.
-  async function surSonnerie(fn) {
-    surAppel = fn;
-    const m = moi();
-    if (m.role !== 'proche' && m.role !== 'peluche') return;
-    const fiche = await etat();
-    const nom = m.role === 'proche' ? 'beya-' + (await sha256hex('canal:' + (await sha256hex(m.jeton)))) : fiche.canal;
+  function arreter() {
     if (canalMoi) client.removeChannel(canalMoi);
-    await new Promise((resolve) => {
+    canalMoi = null;
+    nomCanal = '';
+    annonce = '';
+  }
+  // Un message en direct n'est qu'un signal : n'importe qui connaissant le canal pourrait en publier un.
+  // Une sonnerie n'est donc annoncée qu'une fois confirmée par le serveur (relire).
+  function entendre(type, contenu) {
+    if (type === 'sonne' || type === 'change') return relire();
+    recevoir(type, contenu);
+  }
+  function abonner(nom) {
+    if (canalMoi) client.removeChannel(canalMoi);
+    nomCanal = nom;
+    return new Promise((resolve) => {
       canalMoi = client
         .channel(nom)
-        .on('broadcast', { event: '*' }, (message) => recevoir(message.event, message.payload || {}))
+        .on('broadcast', { event: '*' }, (message) => entendre(message.event, message.payload || {}))
         // À chaque (ré)abonnement, la sonnerie en attente est relue : rien ne se perd pendant une coupure.
         .subscribe((statut) => { if (statut === 'SUBSCRIBED') relire().then(resolve, resolve); });
       setTimeout(resolve, 8000);
     });
+  }
+  // fn({ type: 'sonne' | 'annule' | 'pris' | 'invalide', appel, proche?, nom? }). Rend quand l'écoute est en place.
+  async function surSonnerie(fn) {
+    surAppel = fn;
+    const m = moi();
+    if (m.role !== 'proche' && m.role !== 'peluche') return;
+    let fiche;
+    try {
+      fiche = await etat();
+    } catch (erreur) {
+      if (erreur.status === 404) dire({ type: 'invalide' });
+      return;
+    }
+    await abonner(m.role === 'proche' ? 'beya-' + (await sha256hex('canal:' + (await sha256hex(m.jeton)))) : fiche.canal);
     if (!relecture) {
       relecture = setInterval(relire, RELECTURE_MS);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) relire(); });
@@ -149,5 +178,5 @@ const LIGNE = (() => {
     }
   }
 
-  return { moi, etat, relire, surSonnerie, sonner, annuler, repondre, ouvrirAppel, fermerAppel, canalAppel, serveursIce };
+  return { moi, etat, relire, arreter, surSonnerie, sonner, annuler, repondre, ouvrirAppel, fermerAppel, canalAppel, serveursIce };
 })();

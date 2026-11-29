@@ -130,6 +130,7 @@ const state = {
   relink: '', // proche dont on confirme le nouveau lien
   asPlush: false, // confirmation « cet appareil est la peluche »
   unlinked: false, // la peluche a été retirée par le parent
+  pendingRing: null, // sonnerie arrivée pendant l'ouverture d'un appel
   menuPage: 0, // proche dont on affiche le lien
 };
 
@@ -1466,7 +1467,8 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
     if (run !== call.run) return;
     call.busy = false;
     sayInEye(cameraError(error), 'Appel');
-    return setCallStatus(cameraError(error));
+    setCallStatus(cameraError(error));
+    return replayRing();
   }
   if (run !== call.run) return stream.getTracks().forEach((track) => track.stop());
   call.local = stream;
@@ -1488,17 +1490,22 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
       await LIGNE.sonner(contact.id, id);
       if (run !== call.run) return;
       call.ringTimer = setTimeout(noAnswer, 45000);
+      // L'autre côté a pu nous appeler pendant qu'on ouvrait la caméra : départager maintenant.
+      replayRing();
     } else await LIGNE.ouvrirAppel(id);
     if (run !== call.run) return;
+    state.pendingRing = null;
   } catch (error) {
     if (run !== call.run) return;
     call.ring = '';
     endCall(false, false);
-    return setCallStatus(
+    setCallStatus(
       error.status === 404 ? (guestMode ? 'Ce lien n’est plus valable. Demandez-en un nouveau.' : 'Ce proche n’est plus dans la liste.')
+      : error.code === '55006' ? 'BeyaBear’s est déjà en ligne. Réessayez dans un instant.'
       : error.code === '57014' ? 'Patientez quelques secondes avant de rappeler.'
       : 'Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.',
     );
+    return replayRing();
   }
   const waiting = role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}…` : 'En attente de ton proche';
   if (role === 'eye' && kiosk && !call.ring) screen.innerHTML = qrSvg(callLink());
@@ -1664,6 +1671,14 @@ async function onSignal({ type, sdp }) {
     if (!call.ring) return;
     clearTimeout(call.ringTimer);
     call.ring = '';
+    // Le proche a décroché : s'il n'arrive pas (caméra refusée, page fermée), l'appel ne doit pas rester en attente.
+    const name = call.name;
+    clearTimeout(call.giveUp);
+    call.giveUp = setTimeout(() => {
+      if (call.pc && ['connecting', 'connected'].includes(call.pc.connectionState)) return;
+      endCall(true);
+      setCallStatus(`${name || 'Votre proche'} n’a pas pu se connecter.`);
+    }, 30000);
     return setCallStatus('Connexion…');
   }
   if (type === 'refuse') {
@@ -1685,6 +1700,7 @@ async function onSignal({ type, sdp }) {
   }
   if (call.role === 'eye' && type === 'join') {
     clearTimeout(call.ringTimer);
+    clearTimeout(call.giveUp);
     call.ring = '';
     // Un second appareil qui ouvre le même lien, ou une demande répétée, ne doit pas casser l'appel en cours.
     const etat = call.pc?.connectionState;
@@ -1922,8 +1938,11 @@ function declineIncoming() {
 }
 // Appels entrants, annoncés par la ligne : ceux des proches côté peluche, ceux de BeyaBear’s côté proche.
 function onRing(ring) {
+  // Le lien de ce proche, ou cette peluche, vient d'être retiré par le parent.
+  if (ring.type === 'invalide') return loadFamily();
   if (ring.type !== 'sonne') {
     // « annule » : l'appelant a renoncé ; « pris » : une autre peluche de la famille a répondu.
+    if (state.pendingRing?.appel === ring.appel) state.pendingRing = null;
     if (state.incoming?.call === ring.appel) clearIncoming();
     return;
   }
@@ -1937,8 +1956,16 @@ function onRing(ring) {
     LIGNE.repondre(ring.appel, true).catch(() => {});
     return startCall('guest', { callId: ring.appel, contact: { name } });
   }
-  if (call.role || call.busy) return;
+  // Cet appareil est en train d'ouvrir son propre appel (caméra, ligne) : la sonnerie attend qu'il ait fini.
+  if (call.busy) return void (state.pendingRing = ring);
+  if (call.role) return;
   showIncoming({ contact: ring.proche || '', name: ring.nom || 'BeyaBear’s', call: ring.appel });
+}
+// Traite la sonnerie arrivée pendant l'ouverture d'un appel : appels croisés, ou appel entrant si l'ouverture a échoué.
+function replayRing() {
+  const ring = state.pendingRing;
+  state.pendingRing = null;
+  if (ring) onRing(ring);
 }
 // Charge ce que cet appareil a le droit de voir : la famille du parent connecté, ou les proches que la peluche peut appeler.
 async function loadFamily() {

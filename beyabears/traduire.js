@@ -27,6 +27,7 @@
     "Cette peluche n’est plus reliée. Un parent doit la reconnecter.": ["This plush is no longer linked. A parent must reconnect it.", "Este peluche ya no está vinculado. Un padre debe volver a conectarlo."],
     "Les appels vidéo relient votre enfant aux proches que vous avez choisis.": ["Video calls connect your child to the relatives you have chosen.", "Las videollamadas conectan a tu hijo con los familiares que has elegido."],
     "Connectez-vous avec votre e-mail de parent pour ajouter vos proches. C’est gratuit.": ["Sign in with your parent e-mail to add your relatives. It’s free.", "Inicia sesión con tu correo de padre para añadir a tus familiares. Es gratis."],
+    "BeyaBear’s est déjà en ligne. Réessayez dans un instant.": ["BeyaBear’s is already on a call. Try again in a moment.", "BeyaBear’s ya está en una llamada. Inténtalo de nuevo en un momento."],
     "Ce proche n’est plus dans la liste.": ["This relative is no longer in the list.", "Este familiar ya no está en la lista."],
     "Patientez quelques secondes avant de rappeler.": ["Wait a few seconds before calling again.", "Espera unos segundos antes de volver a llamar."],
     "Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.": ["Could not open the call. Check the Internet connection and try again.", "No se pudo abrir la llamada. Comprueba la conexión a Internet e inténtalo de nuevo."],
@@ -441,6 +442,7 @@
   // Textes qui contiennent une valeur variable
   const days = { en: 'en-GB', es: 'es-ES' }[lang];
   const RULES = [
+    [/^(.+) n’a pas pu se connecter\.$/, (m) => { const qui = m[1] === 'Votre proche'; return [`${qui ? 'Your relative' : m[1]} could not connect.`, `${qui ? 'Tu familiar' : m[1]} no pudo conectarse.`][col]; }],
     [/^Renommer (.+)$/, (m) => [`Rename ${m[1]}`, `Renombrar a ${m[1]}`][col]],
     [/^Nouveau lien pour (.+)$/, (m) => [`New link for ${m[1]}`, `Nuevo enlace para ${m[1]}`][col]],
     [/^Retirer la peluche (.+)$/, (m) => [`Remove the plush ${m[1]}`, `Quitar el peluche ${m[1]}`][col]],

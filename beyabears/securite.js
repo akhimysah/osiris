@@ -112,7 +112,7 @@ document.addEventListener('click', (event) => {
   if (b.dataset.secLimit) return secSave({ limit: Number(b.dataset.secLimit) }), openSecure();
   if ('secLock' in b.dataset) return (secOpenUntil = 0), toast('Réglages verrouillés.'), go('menu');
   if ('secReset' in b.dataset) return secSave({ pin: '' }), openSecure();
-  if ('secUnplush' in b.dataset) { try { localStorage.removeItem('boozzo.peluche'); } catch {} loadFamily(); toast('Cet appareil n’est plus une peluche.'); return openSecure(); }
+  if ('secUnplush' in b.dataset) { try { localStorage.removeItem('boozzo.peluche'); } catch {} LIGNE.arreter(); loadFamily(); toast('Cet appareil n’est plus une peluche.'); return openSecure(); }
   if ('secOut' in b.dataset) return COMPTE.deconnecter().then(() => (toast('Vous êtes déconnecté.'), openSecure()));
   if ('secDel' in b.dataset) {
     if (b.dataset.secDel !== 'oui') return (secSuppr = b.dataset.secDel === ''), openSecure();
