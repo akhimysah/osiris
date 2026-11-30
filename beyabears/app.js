@@ -25,7 +25,7 @@ const svg = (body, filled) =>
 const ICON = {
   store: svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M12 11.5v5M9.5 14h5"/>'),
   call: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
-  youtube: svg('<path d="M8 5v14l11-7z"/>', true),
+  videos: svg('<path d="M8 5v14l11-7z"/>', true),
   photo: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   games: svg('<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="13" r="1.3"/>'),
@@ -33,7 +33,6 @@ const ICON = {
   iris: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   home: svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),
   music: svg('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
-  tiktok: svg('<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 9v6l4.5-3z"/>'),
   phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
   next: svg('<path d="M9 6l6 6-6 6"/>'),
   face: svg('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M9 10v1M15 10v1M9 15c1.8 1.4 4.2 1.4 6 0"/>'),
@@ -49,13 +48,12 @@ const APPS = [
   ['call', 'Appels', 'c-call'],
   ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
   ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
-  ['youtube', 'YouTube', 'c-yt'],
+  ['videos', 'Vidéos', 'c-yt'], // videos.js : les vidéos de la famille et de BeyaBear's
   ['games', 'Jeux', 'c-games'],
   LAB_APPS[0], // Émotions : l'œil vivant, en première page du menu
   ['photo', 'Photo', 'c-photo'],
   ['story', 'Histoires', 'c-story'],
   ['chat', 'Assistant', 'c-chat'],
-  ['tiktok', 'TikTok', 'c-tiktok'],
   ['clock', 'Heure', 'c-clock'],
   ['weather', 'Météo', 'c-weather'],
   ['torch', 'Torche', 'c-torch'],
@@ -73,7 +71,7 @@ const APPS = [
 const EXTERNAL = [];
 // Les mascottes remplacent les pictogrammes : une image ronde par application.
 // Toutes les mascottes tiennent dans une seule image : un seul chargement, donc jamais d'icône vide isolée.
-const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'tiktok', 'torch', 'weather', 'messages', 'youtube'];
+const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'videos', 'torch', 'weather', 'messages', '_libre'];
 MASCOTS.forEach((id, n) => { ICON['m_' + id] = `<span class="masc" style="background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 25}%"></span>`; });
 ICON.mic = ICON.m_mic; // le bouton « Parler » porte la mascotte au micro
 APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_' + app[0]]; app[2] = 'c-masc'; } });
@@ -109,10 +107,9 @@ const stage = $('#stage');
 
 const DEMO_ONLY = 'Démonstration : cette fonction demande la version complète, avec son serveur.';
 const state = {
-  screen: 'home', // home (iris) | menu | call | youtube | tiktok | photo | chat | iris | phone
+  screen: 'home', // home (iris) | menu | call | videos | photo | chat | iris | phone
   color: COLORS[store.get('color')] ? store.get('color') : 'Azur',
   assistant: false,
-  youtube: false, // la recherche YouTube est-elle disponible sur ce serveur ?
   server: true, // faux quand la page est servie seule, sans le serveur BeyaBear’s (démonstration)
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
   talk: [], // conversation avec l'assistant : { role, content }
@@ -142,8 +139,8 @@ function toast(message) {
 function sayInEye(text, label = '') {
   // Une histoire en cours garde sa scène animée : seul le texte change (histoires.js).
   if (label === 'Histoire' && typeof storyEye === 'function' && storyEye(text)) return;
-  // TikTok et YouTube : en attendant une vidéo, l'œil montre l'iris néon et la mascotte de l'application.
-  const media = { TikTok: 'tiktok', YouTube: 'youtube', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
+  // En attendant, l'œil montre l'iris néon et la mascotte de l'application.
+  const media = { Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
   screen.innerHTML = `<div class="say${text.length > 90 ? ' long' : ''}${label === 'Histoire' ? ' story' : ''}${media ? ' assist media m-' + media : label !== 'Histoire' && state.screen === 'chat' ? ' assist' : ''}"><span>${media ? `<img class="mediaMasc" src="m/${media}.webp" alt="" width="220" height="220">` : ''}${label ? `<small>${esc(L(label))}</small>` : ''}${esc(text)}</span></div>`;
 }
 function applyColor() {
@@ -202,6 +199,7 @@ function go(name, options = {}) {
   if (state.screen === 'torch') keepAwake(false);
   if (state.screen === 'fil') FIL.annuler(); // une publication en préparation libère la caméra
   if (state.screen === 'ecrits' && name !== 'ecrits') ECRITS.fermer();
+  if (state.screen === 'videos' && name !== 'videos') VIDEOS.fermer();
   $('.flood')?.remove();
   endCall(true, false);
   stopCamera();
@@ -209,7 +207,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -240,7 +238,7 @@ function renderHome() {
     ${
       SpeechRecognition
         ? `<label class="check"><input type="checkbox" id="wake" ${state.wake ? 'checked' : ''}> Écouter en continu le mot « Beya »</label>
-           <p class="muted">Exemples : « Beya, mets YouTube », « Beya, appelle », « Beya, raconte une histoire ».</p>`
+           <p class="muted">Exemples : « Beya, mets une vidéo », « Beya, appelle », « Beya, raconte une histoire ».</p>`
         : '<p class="muted">La reconnaissance vocale n’est pas disponible dans ce navigateur. Utilisez Chrome ou Safari, ou écrivez à l’assistant.</p>'
     }`;
 }
@@ -695,156 +693,6 @@ function setColor(name) {
   if (state.screen === 'iris') openIris();
 }
 
-// ---------- Vidéos dans l'œil : YouTube et TikTok ----------
-// Les deux se lisent dans l'œil avec leur lecteur officiel intégré. Ni YouTube ni TikTok ne laissent
-// intégrer leur page d'accueil ou leur fil : il faut le lien d'une vidéo (ou d'une playlist YouTube).
-
-const VIDEO = {
-  youtube: {
-    label: 'YouTube',
-    hint: 'Collez le lien d’une vidéo ou d’une playlist YouTube.',
-    placeholder: 'https://youtu.be/…',
-    error: 'Lien YouTube non reconnu. Collez le lien complet de la vidéo ou de la playlist.',
-    // Renvoie l'identifiant de la vidéo, ou « list:… » pour une playlist.
-    parse(url, host) {
-      if (host !== 'youtu.be' && host !== 'youtube.com' && host !== 'youtube-nocookie.com') return '';
-      const video = host === 'youtu.be' ? url.pathname.slice(1) : url.searchParams.get('v') || url.pathname.match(/\/(?:shorts|embed|live)\/([\w-]+)/)?.[1];
-      if (/^[\w-]{11}$/.test(video || '')) return video;
-      const list = url.searchParams.get('list');
-      return /^[\w-]{12,64}$/.test(list || '') ? 'list:' + list : '';
-    },
-    src: (id) =>
-      id.startsWith('list:')
-        ? `https://www.youtube-nocookie.com/embed/videoseries?list=${id.slice(5)}&autoplay=1&playsinline=1&rel=0&fs=0`
-        : `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&fs=0`,
-    // Exemples proposés tant qu'aucun favori n'est enregistré.
-    starters: [
-      { id: 'XqZsoesa55w', name: 'Baby Shark' },
-      { id: 'aqz-KE-bpKQ', name: 'Big Buck Bunny' },
-    ],
-  },
-  tiktok: {
-    label: 'TikTok',
-    hint: 'Collez le lien complet d’une vidéo TikTok (tiktok.com/@compte/video/…).',
-    placeholder: 'https://www.tiktok.com/@…/video/…',
-    error: 'Lien TikTok non reconnu. Dans TikTok : Partager, Copier le lien, puis ouvrez-le une fois pour obtenir le lien complet.',
-    parse(url, host) {
-      const id = host === 'tiktok.com' ? url.pathname.match(/\/(?:video|player\/v1)\/(\d{10,25})/)?.[1] : '';
-      return id || '';
-    },
-    src: (id) => `https://www.tiktok.com/player/v1/${id}?autoplay=1&description=0&music_info=0&rel=0`,
-    starters: [],
-    // Sélection : liens courts de partage. Ils s'ouvrent dans TikTok ; pour les lire dans l'œil il faut le lien complet de la vidéo.
-    links: [
-      { url: 'https://vt.tiktok.com/ZSsMLyCgS/', name: 'Le coup de cœur de Noah' },
-      { url: 'https://vt.tiktok.com/ZSsML6rSK/', name: 'La pépite de Zoé' },
-      { url: 'https://vt.tiktok.com/ZSsMLhhNt/', name: 'Le choix de Léo' },
-    ],
-  },
-};
-// Sélection TikTok : un lien court de partage ne contient pas le numéro de la vidéo. On le demande à TikTok
-// (service oEmbed public) pour lire la vidéo dans l'œil ; si TikTok ne répond pas, le deuxième appui ouvre le lien.
-document.addEventListener('click', async (event) => {
-  const link = event.target.closest('.favs.picks a');
-  if (!link || link.dataset.direct) return;
-  event.preventDefault();
-  const known = store.get('tiktokIds', {});
-  let id = known[link.href];
-  if (!id) {
-    sayInEye('Chargement…', 'TikTok');
-    try {
-      const reply = await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(link.href));
-      const data = await reply.json();
-      id = String(data.embed_product_id || (data.html || '').match(/data-video-id="(\d+)"/)?.[1] || '');
-    } catch {
-      id = '';
-    }
-  }
-  if (/^\d{10,25}$/.test(id || '')) {
-    store.set('tiktokIds', { ...known, [link.href]: id });
-    return playVideo('tiktok', id);
-  }
-  link.dataset.direct = '1';
-  link.querySelector('small').textContent = 'Ouvrir dans TikTok';
-  sayInEye('Touche encore pour l’ouvrir dans TikTok.', 'TikTok');
-});
-const videoKey = (app) => (app === 'youtube' ? 'videos' : 'videos.' + app);
-function videoId(app, link) {
-  try {
-    const url = new URL(link.trim());
-    return VIDEO[app].parse(url, url.hostname.toLowerCase().replace(/^(www\.|m\.|music\.)/, ''));
-  } catch {
-    return '';
-  }
-}
-function playVideo(app, id) {
-  if (!/^(list:)?[\w-]{10,64}$/.test(id)) return;
-  // Lecture dans l'œil : pas de plein écran, et l'œil s'agrandit pour regarder.
-  screen.innerHTML = `<iframe title="${VIDEO[app].label}" allow="autoplay; encrypted-media" playsinline src="${VIDEO[app].src(id)}"></iframe>`;
-  focusEye();
-}
-// Recherche YouTube : par le serveur BeyaBear’s, qui détient la clé de l'API YouTube.
-const search = { q: '', videos: [], message: '' };
-function searchResultsHtml() {
-  if (search.message) return `<p class="muted">${esc(search.message)}${search.q ? ` <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(search.q)}" target="_blank" rel="noopener">Ouvrir la recherche sur YouTube</a>, puis copiez le lien de la vidéo.` : ''}</p>`;
-  if (!search.videos.length) return '';
-  return `<p class="muted">Résultats pour « ${esc(search.q)} »</p><ul class="favs">${search.videos.map((v) => `<li><button class="btn light" type="button" data-video="${esc(v.id)}">${ICON.youtube}<span>${esc(v.title)}</span></button></li>`).join('')}</ul>`;
-}
-// Cherche des vidéos et lance la première dans l'œil.
-async function searchYoutube(q) {
-  Object.assign(search, { q, videos: [], message: 'Recherche…' });
-  const show = () => $('#searchResults') && ($('#searchResults').innerHTML = searchResultsHtml());
-  show();
-  await serverReady;
-  if (!state.youtube) {
-    search.message = state.server ? 'La recherche demande une clé YouTube sur le serveur.' : 'La recherche demande la version complète, avec son serveur.';
-    sayInEye('La recherche YouTube n’est pas encore branchée.', 'YouTube');
-    return show();
-  }
-  try {
-    const { videos } = await api('api/youtube?q=' + encodeURIComponent(q));
-    Object.assign(search, { videos, message: videos.length ? '' : 'Aucune vidéo trouvée.' });
-    if (state.screen !== 'youtube') return;
-    show();
-    if (videos.length) playVideo('youtube', videos[0].id);
-  } catch (error) {
-    search.message = error.message === 'youtube_quota' ? 'Le nombre de recherches du jour est atteint.' : 'La recherche n’a pas abouti.';
-    show();
-  }
-}
-// Mots à retirer d'une phrase comme « Beya, mets des comptines sur YouTube » pour garder la recherche.
-const SEARCH_NOISE = /\b(beya ?bears?|bea ?bears?|beya|bea|baya|mets?|mettre|lance|ouvre|montre|affiche|joue|cherche|trouve|moi|nous|sur|dans|you ?tube|videos?|une?|des|du|de la|de|les?|la|l|s il te plait|stp)\b/g;
-function openVideo(app, { spoken = '' } = {}) {
-  const { label, hint, placeholder, starters } = VIDEO[app];
-  const favorites = store.get(videoKey(app), []);
-  const item = (v, removable, i) =>
-    `<li><button class="btn light" type="button" data-video="${esc(v.id)}">${ICON[app]}${esc(v.name)}</button>${removable ? `<button class="x" type="button" data-unfav="${i}" aria-label="Retirer ${esc(v.name)}">×</button>` : ''}</li>`;
-  panel.innerHTML = `${backButton}<h2>${label} dans l’œil</h2>
-    <p class="muted">${hint} Donnez-lui un nom pour la retrouver et la lancer à la voix.</p>
-    <form class="stack" id="videoForm"><input name="link" type="url" required placeholder="${placeholder}" aria-label="Lien de la vidéo"><input name="name" maxlength="40" placeholder="Nom du favori (facultatif)" aria-label="Nom du favori"><button class="btn">Lire dans l’œil</button></form>
-    <p class="error" id="videoError"></p>
-    ${
-      app === 'youtube'
-        ? `<form class="line" id="searchForm"><input name="q" maxlength="80" required placeholder="Chercher une vidéo (ex. comptines)" aria-label="Chercher sur YouTube" autocomplete="off"><button class="btn light">Chercher</button></form>
-           <div id="searchResults">${searchResultsHtml()}</div>`
-        : ''
-    }
-    ${favorites.length ? `<p class="muted">Mes favoris</p><ul class="favs">${favorites.map((v, i) => item(v, true, i)).join('')}</ul>` : ''}
-    ${(VIDEO[app].links || []).length ? `<p class="muted">Notre sélection ${label}</p><ul class="favs picks">${VIDEO[app].links.map((v) => `<li><a class="btn light" href="${esc(v.url)}" target="_blank" rel="noopener">${ICON[app]}<span>${esc(v.name)}</span><small>Lire dans l’œil</small></a></li>`).join('')}</ul>` : ''}
-    ${starters.length ? `<p class="muted">Exemples</p><ul class="favs">${starters.map((v) => item(v, false)).join('')}</ul>` : ''}
-    <p class="muted">Le fil d’accueil de ${label} ne peut pas s’afficher dans une page web : ${label} ne l’autorise que dans sa propre application. Sur la peluche, il s’affichera dans l’œil par la recopie du téléphone.</p>`;
-  // L'œil ne reste pas vide : on lance le favori demandé, sinon le premier favori ou le premier exemple.
-  const text = spoken.toLowerCase();
-  const named = text && favorites.find((v) => text.includes(v.name.toLowerCase()));
-  // « Mets des comptines sur YouTube » : ce qui reste de la phrase devient une recherche.
-  const query = app === 'youtube' && !named ? plain(spoken).replace(/[’']/g, ' ').replace(SEARCH_NOISE, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() : '';
-  if (query.length > 1) return searchYoutube(query);
-  // Sans favori ni demande à la voix, l'œil accueille avec la mascotte au lieu de lancer un exemple d'office.
-  const pick = named || favorites[0] || (spoken ? starters[0] : null);
-  if (pick) playVideo(app, pick.id);
-  else sayInEye('Choisis une vidéo', label);
-}
-
 // ---------- Photo ----------
 
 // Affiche un flux caméra dans une vidéo muette et lance la lecture : sans cela, certains
@@ -1120,8 +968,7 @@ function command(spoken) {
   if (/\braccroche[rz]?\b|termine l.appel/.test(text)) return call.role || call.busy ? (endCall(), true) : false;
   if (/\b(arr[êe]te|stop|ferme|accueil|silence|tais-toi)\b/.test(text)) return go('home'), true;
   if (state.screen === 'photo' && state.camera && /\b(prends|prendre|clic|ouistiti|cheese)\b/.test(text)) return snap(), true;
-  if (/you ?tube/.test(text) || (order && /\bvid[ée]o\b/.test(text))) return go('youtube', { spoken }), true;
-  if (/tik ?tok/.test(text)) return go('tiktok', { spoken }), true;
+  if (/you ?tube|tik ?tok/.test(text) || (order && /\bvid[ée]os?\b/.test(text))) return go('videos', { spoken }), true;
   const external = EXTERNAL.find(([id]) => text.replace(/\s/g, '').includes(id));
   if (external) return go('home'), offerExternal(external), true;
   if (order && /\b(t[ée]l[ée]phone|portable|iphone)\b/.test(text) && !/\btelephone a\b/.test(text)) return go('phone'), true;
@@ -1961,6 +1808,8 @@ function onRing(ring) {
   if (ring.type === 'ecrit') return ECRITS.prevenir();
   // Quelqu'un est en train de m'écrire.
   if (ring.type === 'saisie') return ECRITS.saisie(ring);
+  // Les vidéos du cercle ont changé (ajout, retrait, temps par jour).
+  if (ring.type === 'videos') return VIDEOS.prevenir();
   // L'abonnement de la famille au Club vient de changer.
   if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {
@@ -2021,6 +1870,7 @@ async function loadFamily() {
   MSG.charger();
   FIL.charger();
   ECRITS.charger();
+  if (state.screen === 'videos') VIDEOS.charger();
   NOTIFS.verifier();
 }
 
@@ -2068,11 +1918,6 @@ document.addEventListener('click', (event) => {
       () => toast('Lien copié.'),
       () => toast(data.share),
     );
-  }
-  if (data.video) return playVideo(state.screen, data.video);
-  if (data.unfav) {
-    store.set(videoKey(state.screen), store.get(videoKey(state.screen), []).filter((_, i) => i !== Number(data.unfav)));
-    return openVideo(state.screen);
   }
   if (data.shot) return showShot(store.get('shots', [])[Number(data.shot)]), renderPhoto();
   switch (button?.id) {
@@ -2138,10 +1983,6 @@ document.addEventListener('submit', (event) => {
     const city = form.city.value.trim();
     if (city) setPlace(city);
   }
-  if (form.id === 'searchForm') {
-    const q = form.q.value.trim();
-    if (q) searchYoutube(q);
-  }
   if (form.id === 'faceForm') {
     const name = form.name.value.trim();
     if (name) enrollFace(name);
@@ -2153,15 +1994,6 @@ document.addEventListener('submit', (event) => {
   if (form.id === 'contactForm') {
     const name = form.name.value.trim();
     if (name) addContact(name);
-  }
-  if (form.id === 'videoForm' && VIDEO[state.screen]) {
-    const app = state.screen;
-    const id = videoId(app, form.link.value);
-    if (!id) return ($('#videoError').textContent = VIDEO[app].error);
-    const name = form.name.value.trim();
-    if (name) store.set(videoKey(app), [{ id, name }, ...store.get(videoKey(app), []).filter((v) => v.id !== id)].slice(0, 12));
-    openVideo(app);
-    playVideo(app, id);
   }
 });
 document.addEventListener('change', (event) => {
@@ -2185,7 +2017,6 @@ window.addEventListener('pagehide', () => {
 const serverReady = api('api/config')
   .then((config) => {
     state.assistant = Boolean(config.assistant);
-    state.youtube = Boolean(config.youtube);
     if (Array.isArray(config.iceServers)) state.iceServers = config.iceServers;
     if (state.screen === 'chat') renderChat();
   })

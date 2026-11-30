@@ -178,7 +178,7 @@
   // Les applications les plus parlantes, à ouvrir d'un toucher depuis la page d'accueil.
   const box = land.querySelector('#lApps');
   if (box && typeof APPS !== 'undefined') {
-    const pick = ['emo', 'youtube', 'call', 'games', 'story', 'core', 'chat', 'dream'];
+    const pick = ['emo', 'videos', 'call', 'games', 'story', 'core', 'chat', 'dream'];
     box.innerHTML = pick.map((id) => APPS.find((x) => x[0] === id)).filter(Boolean)
       .map(([id, label, color]) => `<a href="./?app=1&go=${id}${lang !== 'fr' ? '&lang=' + lang : ''}"><i class="${color}">${ICON[id]}</i>${label}</a>`).join('')
       + EXTERNAL.map((app) => externalTile(app)).join('');

@@ -121,7 +121,7 @@ body.kiosk .flood, body.guest .flood, body.landing .flood { padding-bottom: calc
 .menu .dock svg { width: 58%; height: 58%; }
 .c-call { background: linear-gradient(#5fe07c, #1faf4b); } .c-yt { background: linear-gradient(#ff5a4e, #e02214); }
 .c-photo { background: linear-gradient(#f4f4f4, #b9bcc2); color: #1c1c1e; } .c-chat { background: linear-gradient(#8f7bf5, #5b3fd6); }
-.c-musique { background: linear-gradient(#3ddc6f, #169c46); color: #0b0b0b; } .c-tiktok { background: linear-gradient(#2b2b2f, #050506); }
+.c-musique { background: linear-gradient(#3ddc6f, #169c46); color: #0b0b0b; }
 .c-phone { background: linear-gradient(#7c8a9c, #46505f); }
 .c-games { background: linear-gradient(#5aa9ff, #1f5fd6); }
 .c-esim { background: linear-gradient(#59c7c0, #1f8f8a); }
@@ -1104,15 +1104,11 @@ a.l-bear { display: block; cursor: pointer; text-decoration: none; -webkit-tap-h
 .pin.on .dot { fill: #5cc8ff; animation: pinBlink 1.1s ease-in-out 1.6s infinite; } .pin.on .plus { stroke: #14224f; animation: pinBlink 1.1s ease-in-out 1.6s infinite; } .pin.on .halo { fill: #5cc8ff; }
 .pin.heart.on .halo { fill: #ff5d73; }
 @keyframes pinFlashBg { 0%, 60% { fill: #14224f; } } @keyframes pinFlashTx { 0%, 60% { fill: #fff; } }
-/* Sélection TikTok : liens qui s'ouvrent dans TikTok */
-.favs.picks a.btn { display: flex; align-items: center; gap: 10px; width: 100%; text-decoration: none; } .favs.picks a.btn small { margin-left: auto; font-weight: 600; opacity: .65; font-size: .78rem; }
-/* TikTok / YouTube en attente : iris néon + mascotte de l'application au centre */
+/* En attente : iris néon + mascotte de l'application au centre */
 .say.assist.media::after { background: radial-gradient(circle, #030814f2 0 30%, #03081480 40%, transparent 52%); }
 .say.assist.media > span { max-width: 50cqw; display: grid; justify-items: center; font-size: 4.6cqw; line-height: 1.2; }
 .say.assist.media small { font-size: 3.6cqw; margin: 2cqw 0 .6cqw; }
 .screen img.mediaMasc { position: static; width: 30cqw; height: 30cqw; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 .7cqw #fff3, 0 0 6cqw #2e8bff99; animation: mediaBob 3s ease-in-out infinite; }
-.say.assist.m-tiktok::before { filter: hue-rotate(95deg) saturate(1.3); } .say.assist.m-tiktok .mediaMasc { box-shadow: 0 0 0 .7cqw #fff3, 0 0 6cqw #ff3d8a99; }
-.say.assist.m-youtube::before { filter: hue-rotate(140deg) saturate(1.2); }
 @keyframes mediaBob { 50% { transform: translateY(-1.6cqw); } } @media (prefers-reduced-motion: reduce) { .screen img.mediaMasc { animation: none; } }
 /* Barre d'onglets : icônes bicolores maison (maison, tuiles + œil, sac qui sourit, ourson à un œil), une couleur par onglet quand il est actif */
 .tabbar { padding: 7px 6px 6px; }
@@ -1190,8 +1186,8 @@ body:not(.landing):not(.kiosk):not(.guest) > main { padding-bottom: calc(124px +
 #panel form.line input { border-radius: 18px; } #panel form.stack input:focus, #panel form.line input:focus, #panel form.stack textarea:focus { outline: none; border-color: #2e63e0; background: #fff; }
 #panel form.stack { gap: 10px; } #panel form.stack .btn, #panel form.line .btn { padding: 14px 22px; border-radius: 18px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .skyAsk .sun, .skyAsk .cl { animation: none; } .skyAsk .c1 { left: 8%; } .skyAsk .c2 { left: 60%; } }
-/* Assistant et YouTube : leur mascotte dans l'œil */
-.say.assist.m-chat::before { filter: none; } .say.assist.m-youtube .mediaMasc { box-shadow: 0 0 0 .7cqw #fff3, 0 0 6cqw #ff4d4d99; } .say.assist.m-youtube::before { filter: hue-rotate(150deg) saturate(1.3); }
+/* Assistant : sa mascotte dans l'œil */
+.say.assist.m-chat::before { filter: none; }
 /* L'univers BeyaBear's : la galaxie dans l'œil et le récit */
 .galaxy { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 46%, #2a2f8f, #0a0b33 55%, #03031a); }
 .galaxy .stars { position: absolute; inset: 0; background: radial-gradient(1px 1px at 12% 22%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 78% 16%, #fff 99%, transparent), radial-gradient(1px 1px at 30% 80%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 88% 70%, #ffe9a8 99%, transparent), radial-gradient(1px 1px at 58% 8%, #fff 99%, transparent), radial-gradient(1px 1px at 8% 60%, #bfe3ff 99%, transparent), radial-gradient(1.5px 1.5px at 66% 90%, #fff 99%, transparent), radial-gradient(1px 1px at 42% 34%, #fff 99%, transparent); animation: welTwinkle 3s ease-in-out infinite; transform-origin: center; }
@@ -1402,6 +1398,19 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .screen .eo .eoVideo { transform: scaleX(-1); }
 .eoCamera .eoBas, .eoSur { position: relative; z-index: 1; } .eoCamera .eoBas { grid-row: 3; } .eoCamera .eoBtn { background: #000a; } .eoCamera .eoBtn.fort { background: #e0362c; box-shadow: 0 0 0 1cqw #fff; }
 .eoSur { grid-row: 1; align-self: end; margin: 0 0 -3cqw; padding: 1cqw 3.4cqw; border-radius: 5cqw; background: #000a; font-size: 4.4cqw; }
+/* ---------- Beya Vidéos (videos.js) : dans l'œil, avec les mêmes gros boutons que Messages ---------- */
+.bvRayon b { width: 19cqw; height: 19cqw; font-size: 9cqw; } .bvRayon { width: 24cqw; } .bvRayon span { font-size: 4.2cqw; max-width: 24cqw; }
+.bvGrille { width: 70cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4cqw 2cqw; } .bvGrille p { flex-basis: 100%; font-size: 5.2cqw; margin: 0; }
+.bvGrille button { width: 21cqw; display: grid; justify-items: center; gap: .6cqw; padding: 0; background: none; }
+.screen .bvGrille img, .bvGrille i { width: 17cqw; height: 17cqw; border-radius: 50%; object-fit: cover; background: #ffffff26; box-shadow: 0 0 0 .6cqw #ffffff33; display: grid; place-items: center; font-style: normal; font-size: 7cqw; }
+.bvGrille span { max-width: 21cqw; max-height: 7.4cqw; overflow: hidden; font-size: 3.1cqw; line-height: 1.18; overflow-wrap: anywhere; }
+.screen .eo .bvVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; transform: none; }
+.bvTitre { max-width: 52cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bvLecture .eoBtn.fort { background: #2e8bff; box-shadow: 0 0 0 1cqw #fff; } .eoBtn.aime { color: #ff5d7a; }
+.bvFini .eoBas { margin-top: 2cqw; } .screen .eo img.bvDodo { width: 30cqw; height: 30cqw; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 .7cqw #ffffff33; }
+.bvTitre { margin-bottom: -7cqw; }
+.bvFavs li { flex-wrap: wrap; } .bvFavs .btn small { font-weight: 500; opacity: .75; } .bvMasquer { flex: 0 0 auto; padding: 8px 12px; font-size: .85rem; }
+.bvOui { display: flex; gap: 6px; flex-basis: 100%; flex-wrap: wrap; } .bvAjout input[type="file"] { padding: 10px; border: 1px dashed var(--line); border-radius: 14px; background: var(--tile); max-width: 100%; }
+.bvAjout select, .bvTemps select { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; } .bvTemps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 @keyframes eoPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes eoCoucou { from { transform: rotate(-7deg) translateY(1cqw); } to { transform: rotate(7deg) translateY(-1cqw); } }
 @keyframes eoOnde { from { box-shadow: 0 0 0 0 #2e8bffb0; } to { box-shadow: 0 0 0 9cqw #2e8bff00; } }

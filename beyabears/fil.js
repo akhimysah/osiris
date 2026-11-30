@@ -129,7 +129,7 @@ const FIL = (() => {
   function entete() {
     if (!fil) return '';
     if (fil.publier === 'oui') {
-      return `<div class="row"><button class="btn" type="button" data-fil-nouveau="photo">${ICON.photo}Photo</button><button class="btn light" type="button" data-fil-nouveau="video">${ICON.youtube}Vidéo</button></div>
+      return `<div class="row"><button class="btn" type="button" data-fil-nouveau="photo">${ICON.photo}Photo</button><button class="btn light" type="button" data-fil-nouveau="video">${ICON.videos}Vidéo</button></div>
         <input type="file" id="filPhoto" accept="image/*" hidden>`;
     }
     if (fil.publier === 'organisateur') return `<p class="muted">${TEXTES.organisateur}</p>`;

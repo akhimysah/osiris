@@ -7,7 +7,7 @@ const PREINSTALLED = ['call', 'fil', 'ecrits', 'chat', 'clock', 'story', 'photo'
 const APP_NOTES = {
   fil: 'Le Fil : photos et vidéos de votre cercle, en privé.',
   ecrits: 'Messages : écrivez aux personnes de votre cercle ; la peluche lit à voix haute pour l’enfant.',
-  youtube: 'Vidéos et dessins animés choisis par les parents.', tiktok: 'Vidéos courtes, sous contrôle parental.', games: 'Cinq jeux à toucher dans l’œil.',
+  videos: 'Les vidéos de la famille et de BeyaBear’s, choisies par les parents.', games: 'Cinq jeux à toucher dans l’œil.',
   emo: 'L’œil exprime ses émotions.', core: 'Le cœur énergétique à recharger en jouant.', link: 'Envoyer un cœur ou un câlin à un proche.',
   memory: 'Les souvenirs gardés par la peluche.', dream: 'Veilleuses et ambiance pour la nuit.', holo: 'Le socle : recharge, lumière et enceinte.',
   locate: 'Savoir où est la peluche.', music: 'Écouter sa musique.', weather: 'La météo du jour dans l’œil.', torch: 'L’œil éclaire comme une lampe.',
@@ -22,10 +22,10 @@ const account = () => { const reel = COMPTE.parent(); const me = store.get('acco
 const storeIcon = (id) => { const a = APPS.find(([x]) => x === id), e = EXTERNAL.find(([x]) => x === id); return a ? `<i class="${a[2]}">${ICON[id]}</i>` : e ? `<i class="${e[2]}">${ICON[e[3]]}</i>` : `<i class="c-store">${ICON.store}</i>`; };
 
 function storeEye(html) { screen.innerHTML = `<div class="storeEye">${html}</div>`; }
-const APP_SHOTS = { edu: 3, music: 2, youtube: 1 }; // aperçus illustrés (dossier shots/)
+const APP_SHOTS = { edu: 3, music: 2, videos: 1 }; // aperçus illustrés (dossier shots/)
 const STORE_CATS = [['tous', 'Tout'], ['apprendre', 'Apprendre'], ['jouer', 'Jouer'], ['voir', 'Regarder'], ['lien', 'Partager'], ['nuit', 'Nuit'], ['outil', 'Outils']];
-const APP_CAT = { edu: 'apprendre', games: 'jouer', emo: 'jouer', core: 'jouer', youtube: 'voir', tiktok: 'voir', phone: 'voir', music: 'voir', link: 'lien', face: 'lien', memory: 'lien', dream: 'nuit', holo: 'nuit', torch: 'nuit', weather: 'outil', iris: 'outil', esim: 'outil', locate: 'outil' };
-const STORE_STARS = [['edu', 'Apprendre en s’amusant', '#ff9d3d', '#e0631a'], ['games', 'Cinq jeux, zéro ennui', '#ff8a3d', '#ff4d6d'], ['dream', 'Des nuits toutes douces', '#5b62c9', '#14224f'], ['youtube', 'Tes dessins animés préférés', '#ff5d5d', '#b3123a'], ['emo', 'Un œil plein d’émotions', '#ffb62e', '#ff6b8b']];
+const APP_CAT = { edu: 'apprendre', games: 'jouer', emo: 'jouer', core: 'jouer', videos: 'voir', phone: 'voir', music: 'voir', link: 'lien', face: 'lien', memory: 'lien', dream: 'nuit', holo: 'nuit', torch: 'nuit', weather: 'outil', iris: 'outil', esim: 'outil', locate: 'outil' };
+const STORE_STARS = [['edu', 'Apprendre en s’amusant', '#ff9d3d', '#e0631a'], ['games', 'Cinq jeux, zéro ennui', '#ff8a3d', '#ff4d6d'], ['dream', 'Des nuits toutes douces', '#5b62c9', '#14224f'], ['videos', 'Tes vidéos préférées', '#ff5d5d', '#b3123a'], ['emo', 'Un œil plein d’émotions', '#ffb62e', '#ff6b8b']];
 const storeApps = () => [...APPS, ...EXTERNAL].map(([id, label]) => [id, label]).filter(([id]) => !PREINSTALLED.includes(id));
 
 // Petit « pop » joué au toucher (le navigateur l'autorise après un geste).

@@ -111,6 +111,14 @@ async function vider(page, jeton) {
     if (!fil?.messages?.length) break;
     for (const m of fil.messages) await rpc(page, 'ecrit_supprimer', { p_id: m.id }, jeton);
   }
+  // Beya Vidéos : les vidéos de famille, les masques, les cœurs et le temps par jour.
+  const videos = (await requete(page, '/functions/v1/videos', { corps: { action: 'liste' }, jeton })).data?.videos || [];
+  for (const v of videos) {
+    if (v.famille) await requete(page, '/functions/v1/videos', { corps: { action: 'retirer', id: v.id }, jeton });
+    if (v.masquee) await rpc(page, 'video_masquer', { p_id: v.id, p_masquer: false }, jeton);
+    if (v.coeur) await rpc(page, 'video_coeur', { p_id: v.id, p_oui: false, p_jeton: null, p_peluche: null, p_secret: null }, jeton);
+  }
+  await rpc(page, 'videos_regler', { p_minutes: null }, jeton);
 }
 
 
@@ -168,6 +176,23 @@ async function envoyerPhoto(page, acces, vers, proche = null, { type = 'image/jp
   if (pose >= 300) return { status: pose, data: null };
   if (!confirmer) return { status: 200, id: depot.data.id };
   const fin = await rpc(page, 'ecrit_photo_confirmer', { p_id: depot.data.id, ...argsAcces(acces) }, acces.parent || null);
+  return { ...fin, id: depot.data.id };
+}
+// La fonction « videos » du serveur (Beya Vidéos).
+const fonctionVideos = (page, acces, corps) => requete(page, '/functions/v1/videos', { corps: { ...corps, ...corpsAcces(acces) }, jeton: acces.parent || null });
+// Dépose un vrai clip (pris dans le site), sa vignette, puis confirme. Rend la réponse de la première étape qui échoue, ou { status, id }.
+async function envoyerVideo(page, parent, { titre = 'Vidéo d’essai', duree = 15, catalogue = false, rayon = null, type = 'video/mp4', confirmer = true } = {}) {
+  const depot = await fonctionVideos(page, { parent }, { action: 'deposer', titre, duree, poids: 900000, type, catalogue, rayon });
+  if (depot.status !== 200) return depot;
+  const pose = await page.evaluate(async ({ envoi, vignette, type, site }) => {
+    const clip = await (await fetch(site + '/clips/ballon.mp4')).blob(), image = await (await fetch(site + '/clips/ballon.jpg')).blob();
+    const a = await fetch(envoi, { method: 'PUT', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: clip });
+    const b = await fetch(vignette, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: image });
+    return Math.max(a.status, b.status);
+  }, { envoi: depot.data.envoi, vignette: depot.data.vignette, type, site: LOCAL });
+  if (pose >= 300) return { status: pose, data: null };
+  if (!confirmer) return { status: 200, id: depot.data.id };
+  const fin = await rpc(page, 'video_confirmer', { p_id: depot.data.id }, parent);
   return { ...fin, id: depot.data.id };
 }
 const fonctionMessages = (page, acces, corps) => requete(page, '/functions/v1/messages', { corps: { ...corps, ...corpsAcces(acces) }, jeton: acces.parent || null });
@@ -255,5 +280,5 @@ async function finClub(page, jetonParent) {
 module.exports = {
   publier, lireFil, filRpc,
   evenementStripe, rendreMembre, finClub, clientDe, abonnement, instant,
-  fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces, fonctionEcrits, envoyerPhoto,
+  fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces, fonctionEcrits, envoyerPhoto, fonctionVideos, envoyerVideo,
   simulerCode, sessionParent, sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
