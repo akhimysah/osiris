@@ -1345,7 +1345,8 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .ecritsAutos[hidden] { display: none; }
 .ecritsAutos button { padding: 0; border: 0; background: none; border-radius: 14px; overflow: hidden; aspect-ratio: 1; } .ecritsAutoChoix { display: block; width: 100%; height: 100%; object-fit: contain; background: #eaf1ff; }
 .ecritsForm .ecritsAutosBtn { padding: 10px 12px; font-size: 1.15rem; line-height: 1; }
-.ecritsForm { flex-wrap: wrap; } .ecritsForm input[name="texte"] { flex: 1 1 140px; }
+/* Le champ et « Envoyer » sur une ligne ; les trois outils (autocollants, photo, programmer) en dessous. */
+.ecritsForm { flex-wrap: wrap; } .ecritsForm input[name="texte"] { order: 1; flex: 1 1 calc(100% - 130px); } .ecritsForm .ecritsEnvoyer { order: 2; } .ecritsForm .ecritsAutosBtn { order: 3; }
 .ecritsPhotoVoir { display: block; padding: 0; border: 0; background: none; border-radius: 14px; overflow: hidden; } .ecritsPhoto { display: block; width: min(240px, 100%); max-height: 300px; object-fit: cover; }
 .ecritsVoir { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; border: 0; background: #000d; } .ecritsVoir img { max-width: 100%; max-height: 100%; border-radius: 12px; }
 .ecritsCite { margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid currentColor; border-radius: 4px; background: #0000000f; font-size: .82rem; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

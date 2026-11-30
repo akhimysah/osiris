@@ -65,3 +65,17 @@ Tout est gratuit sauf la traduction (Club) ; pas de groupes ; l'organisateur rel
 ## Laissé au constructeur
 
 Mise en page de l'œil, choix des douze autocollants parmi les images existantes, textes exacts, animations.
+
+## Ce qui a été construit, et les écarts
+
+- Les trois étapes sont construites. Essais : `essais/21-ecrits.test.js` (serveur), `22-ecrits-ecran.test.js` (panneau),
+  `23-ecrits-oeil.test.js` (œil). Images des écrans de l'œil : `docs/images/messages-dans-loeil.png`.
+- En plus de la proposition : l'enfant peut se prendre en photo dans l'œil et l'envoyer (caméra de la peluche).
+- Un écrit programmé vit dans une table à part (`beya.ecrits_prevus`) jusqu'à son heure ; une tâche le remet chaque minute.
+- Les heures calmes se comptent dans le fuseau de l'organisateur (celui de son navigateur au moment du réglage).
+- Traduction : proposée seulement quand un écrit semble d'une autre langue (alphabet non latin, ou mots courants d'une
+  autre langue) ; sur la peluche d'un cercle au Club, un tel écrit est lu traduit. Le modèle est choisi parmi ceux que
+  la clé Google permet (fonction `ecrits`), pour ne pas dépendre d'un nom de modèle.
+- L'organisateur est visé, pour ses notifications, par l'identifiant de sa famille passé à la place de celui d'un
+  membre : cela évite de redéployer la fonction `notifier`.
+- Pas fait : groupes (décision) ; choisir une photo de la galerie depuis la peluche ; citation d'une réponse dans l'œil.
