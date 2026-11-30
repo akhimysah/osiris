@@ -1275,3 +1275,25 @@ audio#msgApercu, .msgLecture audio { background: none; }
 
 /* Notifications (notifs.js) */
 .notifPas { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; }
+
+/* Le Fil du cercle (fil.js) */
+.c-fil { background: linear-gradient(#ff9d6c, #e0527a); }
+.fil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin: 14px 0; }
+.filCarte { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 20px; background: #fff; }
+.filCarte header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.filCarte header small { color: var(--muted); }
+.filMedia { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 14px; background: #0c1220; }
+.filLegende { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.filGestes { margin: 0; } .filGestes .btn { padding: 9px 14px; font-size: .92rem; }
+.filCoeur.on { color: #e0362c; border-color: #e0362c; }
+.filAiment { margin: 0; }
+.filComs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.filComs li { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; } .filComs li span { flex: 1; min-width: 0; }
+.filComs .x { color: var(--muted); padding: 4px 10px; font-weight: 700; }
+.filCom { display: flex; gap: 8px; min-width: 0; } .filCom .btn { flex: 0 0 auto; padding: 10px 14px; } .filCom input, #filLegende { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; }
+#filLegende { width: 100%; margin: 8px 0; }
+.filSignale { outline: 2px solid #e0a52c; outline-offset: 2px; border-radius: 14px; }
+.filReglage label { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-weight: 600; }
+.filOeil { object-fit: cover; }
+body.aFil .app[data-go="fil"], body.aFil .filEntree { position: relative; }
+body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: ''; position: absolute; top: 6px; right: 14%; width: 11px; height: 11px; border-radius: 50%; background: #e0362c; border: 2px solid #fff; }

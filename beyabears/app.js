@@ -40,12 +40,14 @@ const ICON = {
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
   weather: svg('<circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7"/><path d="M8.5 20h8a3.5 3.5 0 0 0 .6-6.9 5 5 0 0 0-9.5 1.3A2.8 2.8 0 0 0 8.5 20z"/>'),
   torch: svg('<path d="M8 3h8l-1.5 5v12a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V8z"/><path d="M9.5 8h5M12 12v3"/>'),
+  fil: svg('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 16l4.5-4 3.5 3 3-2.5 5 4.5"/>'),
   esim: svg('<path d="M7 3h7l4 4v14H7z"/><rect x="10" y="11" width="5" height="6" rx="1"/>'),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
 };
 Object.entries(LAB_ICONS).forEach(([id, body]) => (ICON[id] = svg(body)));
 const APPS = [
   ['call', 'Appels', 'c-call'],
+  ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
   ['youtube', 'YouTube', 'c-yt'],
   ['games', 'Jeux', 'c-games'],
   LAB_APPS[0], // Émotions : l'œil vivant, en première page du menu
@@ -202,6 +204,7 @@ function go(name, options = {}) {
   if (name === 'call' && (call.role || call.busy || state.incoming)) return renderCall();
   if (state.incoming) declineIncoming();
   if (state.screen === 'torch') keepAwake(false);
+  if (state.screen === 'fil') FIL.annuler(); // une publication en préparation libère la caméra
   $('.flood')?.remove();
   endCall(true, false);
   stopCamera();
@@ -209,7 +212,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo })[name](options);
+  ({ home: openHome, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -1335,7 +1338,7 @@ function renderCall() {
   } else if (contactId) {
     body = state.me
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
-         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button></div>
+         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.fil}Le Fil</button></div>
          ${MSG.bloc()}
          ${NOTIFS.bloc()}
          <p class="muted">${NOTIFS.etat === 'actif' ? 'Page ouverte, l’appel sonne ici ; page fermée, vous recevez une notification.' : 'Gardez cette page ouverte pour recevoir les appels de BeyaBear’s, et touchez-la une fois pour activer la sonnerie. Ajoutez-la à l’écran d’accueil de votre téléphone pour la retrouver.'}</p>`
@@ -1890,6 +1893,7 @@ function showIncoming(incoming) {
   // Un enregistrement ou une lecture de message cède la place à l'appel.
   MSG.annuler();
   MSG.stopLecture();
+  FIL.annuler();
   state.incoming = incoming;
   stopCamera();
   stopSpeaking();
@@ -1932,6 +1936,8 @@ function onRing(ring) {
   if (ring.type === 'invalide') return loadFamily();
   // Un message vidéo ou vocal vient d'arriver : la liste est relue sur le serveur.
   if (ring.type === 'message') return MSG.charger();
+  // Le Fil du cercle a changé (publication, cœur, commentaire).
+  if (ring.type === 'fil') return FIL.charger();
   // L'abonnement de la famille au Club vient de changer.
   if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {
@@ -1986,6 +1992,7 @@ async function loadFamily() {
   }
   if (state.screen === 'call') renderCall();
   MSG.charger();
+  FIL.charger();
   NOTIFS.verifier();
 }
 
