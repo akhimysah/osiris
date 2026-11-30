@@ -26,6 +26,7 @@ const ICON = {
   store: svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M12 11.5v5M9.5 14h5"/>'),
   call: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
   videos: svg('<path d="M8 5v14l11-7z"/>', true),
+  groupe: svg('<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7.5-3.3"/>'),
   photo: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   games: svg('<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="13" r="1.3"/>'),
@@ -46,6 +47,7 @@ const ICON = {
 Object.entries(LAB_ICONS).forEach(([id, body]) => (ICON[id] = svg(body)));
 const APPS = [
   ['call', 'Appels', 'c-call'],
+  ['groupe', 'Famille', 'c-call'], // groupe.js : l'appel à plusieurs
   ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
   ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
   ['videos', 'Vidéos', 'c-yt'], // videos.js : les vidéos de la famille et de BeyaBear's
@@ -200,6 +202,7 @@ function go(name, options = {}) {
   if (state.screen === 'fil') FIL.annuler(); // une publication en préparation libère la caméra
   if (state.screen === 'ecrits' && name !== 'ecrits') ECRITS.fermer();
   if (state.screen === 'videos' && name !== 'videos') VIDEOS.fermer();
+  if (state.screen === 'groupe' && name !== 'groupe') GROUPE.quitter(); // un appel de groupe en cours est raccroché
   $('.flood')?.remove();
   endCall(true, false);
   stopCamera();
@@ -207,7 +210,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -1182,7 +1185,7 @@ function renderCall() {
   } else if (contactId) {
     body = state.me
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
-         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.filTrait}Le Fil</button><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
+         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.filTrait}Le Fil</button><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>${GROUPE.bloc()}
          ${state.me.membres?.length ? `<h3 class="sub">Votre <em>cercle</em></h3><ul class="favs">${state.me.membres.map((m) => `<li><button class="btn light" type="button" data-membre="${m.id}" ${busy}>${ICON.call}${esc(m.prenom)}</button></li>`).join('')}</ul>` : ''}
          ${MSG.bloc()}
          ${NOTIFS.bloc()}
@@ -1229,7 +1232,7 @@ function renderCall() {
       <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
       <p class="muted">Pour appeler et publier depuis votre téléphone, ajoutez-vous aussi comme membre et gardez votre lien.</p>
       <label class="cercleReglage"><input type="checkbox" id="cercleAppels" ${state.cercle?.appels_membres === false ? '' : 'checked'}> Les membres peuvent s’appeler et s’écrire entre eux</label>
-      <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
+      <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>${GROUPE.bloc()}
       ${NOTIFS.bloc()}
       ${MSG.bloc()}
       <h3 class="sub">La <em>peluche</em></h3>
@@ -1244,7 +1247,7 @@ function renderCall() {
       // La peluche : elle appelle et reçoit, sans pouvoir modifier les proches.
       body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
       ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${MSG.bouton(c)}</li>`).join('')}</ul>` : '<p class="muted">Aucun membre pour l’instant : l’organisateur du cercle les ajoute depuis son téléphone.</p>'}
-      <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
+      <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>${GROUPE.bloc()}
       ${MSG.bloc()}
       ${NOTIFS.bloc()}
       ${linkCall}${tools}`;
@@ -1274,7 +1277,7 @@ const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() =
 
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
 async function startCall(role, { callId = '', contact = null, libre = false } = {}) {
-  if (call.role || call.busy) return;
+  if (call.role || call.busy || GROUPE.actif) return;
   MSG.annuler();
   MSG.stopLecture();
   stopCamera();
@@ -1755,6 +1758,7 @@ function ringStop() {
   document.title = pageTitle;
 }
 function showIncoming(incoming) {
+  if (GROUPE.actif) return; // déjà dans un appel de groupe : l'appel à deux ne s'impose pas par-dessus
   // Un enregistrement ou une lecture de message cède la place à l'appel.
   MSG.annuler();
   MSG.stopLecture();
@@ -1810,6 +1814,8 @@ function onRing(ring) {
   if (ring.type === 'saisie') return ECRITS.saisie(ring);
   // Les vidéos du cercle ont changé (ajout, retrait, temps par jour).
   if (ring.type === 'videos') return VIDEOS.prevenir();
+  // Un appel de groupe commence, change, ou se termine.
+  if (ring.type === 'groupe') return GROUPE.prevenir();
   // L'abonnement de la famille au Club vient de changer.
   if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {
@@ -1871,6 +1877,7 @@ async function loadFamily() {
   FIL.charger();
   ECRITS.charger();
   VIDEOS.oublier(); // la fiche des vidéos d'un autre compte ne reste pas en mémoire
+  GROUPE.prevenir(); // un appel de groupe est peut-être en cours dans le cercle
   if (state.screen === 'videos') VIDEOS.charger();
   NOTIFS.verifier();
 }

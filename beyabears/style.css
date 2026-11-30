@@ -1411,6 +1411,18 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .bvFavs li { flex-wrap: wrap; } .bvFavs .btn small { font-weight: 500; opacity: .75; } .bvMasquer { flex: 0 0 auto; padding: 8px 12px; font-size: .85rem; }
 .bvOui { display: flex; gap: 6px; flex-basis: 100%; flex-wrap: wrap; } .bvAjout input[type="file"] { padding: 10px; border: 1px dashed var(--line); border-radius: 14px; background: var(--tile); max-width: 100%; }
 .bvAjout select, .bvTemps select { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; } .bvTemps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+/* ---------- Famille : l'appel à plusieurs (groupe.js) ---------- */
+.eoBtn.oui { background: #22b455; box-shadow: 0 0 5cqw #22b45599; } .eoBtn.non { background: #e0362c; box-shadow: 0 0 5cqw #e0362c88; } .eoBtn.eteint { opacity: .4; }
+.gpQui.choisi b { background: linear-gradient(140deg, #5fe08a, #22b455); box-shadow: 0 0 0 1cqw #fff; }
+.gp { position: absolute; inset: 0; display: grid; gap: .6cqw; background: #060b1e; color: #fff; }
+.gp-1 { grid-template: 1fr / 1fr; } .gp-2 { grid-template: 1fr / 1fr 1fr; } .gp-3 { grid-template: 1fr 1fr / 1fr 1fr; } .gp-3 .gpTuile:nth-child(3) { grid-column: 1 / -1; }
+.gpTuile { position: relative; overflow: hidden; display: grid; place-items: center; align-content: center; gap: 1.4cqw; background: radial-gradient(circle at 50% 35%, #1c3a8a, #060b1e 80%); font-weight: 600; }
+.screen .gpTuile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.gpTuile span { position: relative; z-index: 1; max-width: 90%; padding: .6cqw 2.4cqw; border-radius: 4cqw; background: #000a; font-size: 3.6cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gpTuile[data-cle] span { position: absolute; left: 50%; bottom: 30cqw; transform: translateX(-50%); } .gp-2 .gpTuile[data-cle] span, .gp-3 .gpTuile[data-cle] span { bottom: auto; top: 20cqw; } .gp-3 .gpTuile:nth-child(3)[data-cle] span { top: 3cqw; }
+.gpTuile.attend b { width: 17cqw; height: 17cqw; border-radius: 50%; display: grid; place-items: center; background: #ffffff26; font-size: 8cqw; animation: eoOnde 1.4s ease-out infinite; }
+.gpBas { position: absolute; left: 0; right: 0; bottom: 9cqw; z-index: 2; display: flex; justify-content: center; align-items: center; gap: 3cqw; } .gpBas .eoBtn { background: #000a; border: 0; color: #fff; cursor: pointer; } .gpBas .eoBtn.non { background: #e0362c; }
+.gpChoisir .btn.choisi { background: var(--green); color: var(--green-ink); border-color: transparent; }
 @keyframes eoPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes eoCoucou { from { transform: rotate(-7deg) translateY(1cqw); } to { transform: rotate(7deg) translateY(-1cqw); } }
 @keyframes eoOnde { from { box-shadow: 0 0 0 0 #2e8bffb0; } to { box-shadow: 0 0 0 9cqw #2e8bff00; } }

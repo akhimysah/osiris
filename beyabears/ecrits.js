@@ -236,7 +236,8 @@ const ECRITS = (() => {
     if (canalDe !== compte) return;
     if (!data) { canalDe = ''; return; }
     canalOrganisateur = COMPTE.client.channel(data).on('broadcast', { event: 'ecrit' }, prevenir)
-      .on('broadcast', { event: 'saisie' }, (m) => saisie(m.payload)).subscribe();
+      .on('broadcast', { event: 'saisie' }, (m) => saisie(m.payload))
+      .on('broadcast', { event: 'groupe' }, () => GROUPE.prevenir()).subscribe();
   }
 
   // ---------- Dessiner ----------
