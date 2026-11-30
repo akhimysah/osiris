@@ -93,8 +93,9 @@ ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
 // Un lien qui lance une application (whatsapp://) s'ouvre sur place : un nouvel onglet resterait vide.
 const newTab = (url) => (/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : '');
-const externalTile = ([, label, color, icon, url], cls = '') =>
-  `<a class="${cls}" href="${url}"${newTab(url)}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
+// WhatsApp a son écran dans l'application (appel vidéo dans l'œil, réservé aux adultes) ; les autres s'ouvrent dehors.
+const externalTile = ([id, label, color, icon, url], cls = '') =>
+  `<a class="${cls}" ${id === 'whatsapp' ? 'href="#" data-go="whatsapp"' : `href="${url}"${newTab(url)}`}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
 // Couleur du bouton et rotation de teinte appliquée à l'image de l'iris.
 const COLORS = { Azur: ['#4aa3df', 30], Émeraude: ['#4fb58a', -25], Ambre: ['#d39a45', 220], Violet: ['#9a7be0', 95] };
 
@@ -217,7 +218,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, whatsapp: openWhatsApp, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -256,6 +257,25 @@ function renderHome() {
 // Une commande vocale ne peut pas ouvrir une autre application toute seule : on affiche un lien à toucher.
 function offerExternal([, label, , , url]) {
   screen.innerHTML = `<div class="say"><a class="open" href="${url}"${newTab(url)}><small>Touchez pour ouvrir</small>${label}</a></div>`;
+}
+
+// ---------- WhatsApp : appel vidéo dans l'œil, par un lien, sans compte ----------
+// Réservé aux adultes : dès qu'un code parent existe, il faut l'avoir saisi. Les appels des enfants passent
+// par « Appels » et le cercle approuvé par un parent.
+function openWhatsApp() {
+  const url = EXTERNAL.find(([id]) => id === 'whatsapp')[4];
+  if (typeof sec === 'function' && sec().pin && !secOpen()) {
+    secNext = { go: 'whatsapp' };
+    secShield('Code parent', 'WhatsApp est réservé aux adultes.');
+    return secPinPanel('WhatsApp est réservé aux adultes. Un parent doit saisir son code.');
+  }
+  sayInEye('Le visage de ton proche arrive ici.', 'WhatsApp');
+  panel.innerHTML = `${backButton}<span class="pill">Réservé aux adultes</span><h2>WhatsApp</h2>
+    <p>Appelez en vidéo dans l’œil de BeyaBear’s, sans compte. L’application ouvre l’appel et prépare un message WhatsApp avec un lien.</p>
+    <div class="row"><button class="btn" id="waCall" type="button">${ICON.call}Appel vidéo par lien WhatsApp</button></div>
+    <p class="muted">Votre proche touche le lien, et son visage apparaît dans l’œil. La traduction en direct et la mascotte sont là pendant l’appel.</p>
+    <div class="row"><a class="btn light" href="${url}"${newTab(url)}>Ouvrir WhatsApp</a></div>
+    <p class="muted">${typeof sec === 'function' && sec().pin ? 'Cet écran est protégé par le code parent.' : 'Si un enfant utilise cette peluche, créez un code parent dans Sécurité : cet écran sera alors verrouillé.'} Pour les enfants, les appels passent par « Appels », avec le cercle approuvé par un parent.</p>`;
 }
 
 // ---------- Téléphone : afficher l'écran du téléphone dans l'œil ----------
@@ -1129,7 +1149,7 @@ function command(spoken) {
   if (/you ?tube/.test(text) || (order && /\bvid[ée]o\b/.test(text))) return go('youtube', { spoken }), true;
   if (/tik ?tok/.test(text)) return go('tiktok', { spoken }), true;
   const external = EXTERNAL.find(([id]) => text.replace(/\s/g, '').includes(id));
-  if (external) return go('home'), offerExternal(external), true;
+  if (external) return external[0] === 'whatsapp' ? go('whatsapp') : (go('home'), offerExternal(external)), true;
   if (order && /\b(t[ée]l[ée]phone|portable|iphone)\b/.test(text) && !/\btelephone a\b/.test(text)) return go('phone'), true;
   if (/(?<![mts]['’])\b(appelle|appeler|appelez)\b|\btelephone a\b/.test(text)) return go('call', { spoken }), true;
   if (/\b(photo|cam[ée]ra)\b/.test(text) && (order || /\bprend/.test(text))) return go('photo'), true;
@@ -1437,7 +1457,7 @@ const signal = (type, sdp) => call.line?.envoyer(type, sdp);
 const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() => {});
 
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
-async function startCall(role, { callId = '', contact = null, wa = null } = {}) {
+async function startCall(role, { callId = '', contact = null, wa = null, libre = false } = {}) {
   if (call.role || call.busy) return;
   MSG.annuler();
   MSG.stopLecture();
@@ -1457,7 +1477,9 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
   // Tout appel passe par la ligne BeyaBear’s (ligne.js) : un canal secret au nom de l'appel pour se mettre en relation,
   // et une sonnerie envoyée par le serveur quand on appelle un proche du carnet.
   const me = LIGNE.moi();
-  if (role === 'eye' && me.role === 'visiteur') {
+  // Sans compte, seul l'appel libre de l'écran WhatsApp est possible : un lien ponctuel, sans carnet ni sonnerie.
+  const free = libre && role === 'eye' && me.role === 'visiteur';
+  if (role === 'eye' && me.role === 'visiteur' && !free) {
     call.busy = false;
     return setCallStatus('Connectez-vous d’abord avec votre e-mail.');
   }
@@ -1475,7 +1497,10 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
   call.local = stream;
   try {
     const id = role === 'eye' ? uuid() : callId;
-    const ice = [...(await LIGNE.serveursIce()), ...ownTurn()];
+    // L'appel libre est d'abord déclaré au serveur : c'est ce qui lui ouvre le relais vidéo.
+    if (free) await LIGNE.ouvrirAppel(id);
+    if (run !== call.run) return;
+    const ice = [...(await LIGNE.serveursIce(free ? id : '')), ...ownTurn()];
     if (run !== call.run) return;
     const line = await LIGNE.canalAppel(id, (message) => call.id === id && onSignal(message));
     if (run !== call.run) return line.fermer();
@@ -1493,7 +1518,7 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
       call.ringTimer = setTimeout(noAnswer, 45000);
       // L'autre côté a pu nous appeler pendant qu'on ouvrait la caméra : départager maintenant.
       replayRing();
-    } else await LIGNE.ouvrirAppel(id);
+    } else if (!free) await LIGNE.ouvrirAppel(id);
     if (run !== call.run) return;
     state.pendingRing = null;
   } catch (error) {
@@ -2036,6 +2061,7 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest('button, a');
   const data = button?.dataset || {};
   // Sur l'écran rond (sans panneau), l'icône Appels ouvre directement l'appel.
+  if (data.go === 'whatsapp') event.preventDefault();
   if (data.go) return go(data.go, data.go === 'call' ? { start: kiosk } : undefined);
   if ('listen' in data) return listen();
   if ('page' in data) return openMenu({ page: state.menuPage + 1 });
@@ -2097,6 +2123,8 @@ document.addEventListener('click', (event) => {
       return stopDeviceTest();
     case 'startCall':
       return startCall('eye');
+    case 'waCall':
+      return startCall('eye', { libre: true });
     case 'answer':
       return startCall('guest', { callId: guestCallId });
     case 'hangup':

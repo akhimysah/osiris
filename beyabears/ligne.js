@@ -138,6 +138,8 @@ const LIGNE = (() => {
   // ---------- Appel par lien ponctuel ----------
   function ouvrirAppel(appel) {
     const m = moi();
+    // Sans compte (écran WhatsApp, réservé aux adultes) : un appel libre, rattaché à aucune famille.
+    if (m.role === 'visiteur') return appeler('ouvrir_appel_libre', { p_appel: appel });
     return appeler('ouvrir_appel', m.role === 'peluche' ? { p_appel: appel, p_peluche: m.id, p_secret: m.secret } : { p_appel: appel });
   }
   const fermerAppel = (appel) => appeler('fermer_appel', { p_appel: appel }).catch(() => {});
@@ -163,10 +165,10 @@ const LIGNE = (() => {
 
   // ---------- Relais vidéo ----------
   const SECOURS = [{ urls: 'stun:stun.l.google.com:19302' }];
-  async function serveursIce() {
+  async function serveursIce(appel = '') {
     try {
       const m = moi();
-      const corps = m.role === 'proche' ? { jeton: m.jeton } : m.role === 'peluche' ? { peluche: m.id, secret: m.secret } : m.role === 'invite' ? { appel: m.appel } : {};
+      const corps = m.role === 'proche' ? { jeton: m.jeton } : m.role === 'peluche' ? { peluche: m.id, secret: m.secret } : m.role === 'invite' ? { appel: m.appel } : appel ? { appel } : {};
       const session = m.role === 'parent' ? (await client.auth.getSession()).data.session : null;
       const r = await fetch(COMPTE.URL + '/functions/v1/relais-jeton', {
         method: 'POST',
