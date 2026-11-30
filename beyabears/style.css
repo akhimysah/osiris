@@ -1298,3 +1298,22 @@ audio#msgApercu, .msgLecture audio { background: none; }
 body.aFil .app[data-go="fil"], body.aFil .filEntree { position: relative; }
 body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: ''; position: absolute; top: 6px; right: 14%; width: 11px; height: 11px; border-radius: 50%; background: #e0362c; border: 2px solid #fff; }
 .cercleReglage { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-weight: 600; }
+
+/* La mascotte s'invite dans l'appel. */
+.mascScene { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; border-radius: 50%; }
+.mascScene img { position: absolute; display: block; height: auto; background: none; object-fit: contain; border-radius: 0; inset: auto; filter: drop-shadow(0 1.5cqw 3cqw rgba(0, 0, 0, .45)); }
+.mascScene-coucou img { width: 50cqw; left: 22cqw; top: 100%; transform-origin: 50% 100%; animation: mascCoucou 3.4s cubic-bezier(.3, 1.3, .5, 1) both; }
+@keyframes mascCoucou { 0% { transform: translateY(0) rotate(0); } 18% { transform: translateY(-70%) rotate(-5deg); } 32% { transform: translateY(-68%) rotate(6deg); } 46% { transform: translateY(-70%) rotate(-6deg); } 60% { transform: translateY(-68%) rotate(6deg); } 76% { transform: translateY(-69%) rotate(0); } 100% { transform: translateY(0) rotate(0); } }
+.mascScene-passe img { width: 46cqw; left: -48cqw; top: 36cqw; animation: mascPasse 5.2s linear both; }
+@keyframes mascPasse { 0% { transform: translate(0, 0) rotate(-4deg); } 12% { transform: translate(18cqw, -3cqw) rotate(4deg); } 25% { transform: translate(37cqw, 0) rotate(-4deg); } 37% { transform: translate(56cqw, -3cqw) rotate(4deg); } 50% { transform: translate(75cqw, 0) rotate(-4deg); } 62% { transform: translate(94cqw, -3cqw) rotate(4deg); } 75% { transform: translate(112cqw, 0) rotate(-4deg); } 87% { transform: translate(131cqw, -3cqw) rotate(4deg); } 100% { transform: translate(152cqw, 0) rotate(-4deg); } }
+.mascScene-reac img { width: 38cqw; left: 54cqw; top: 100%; animation: mascReac 3.2s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes mascReac { 0% { transform: translateY(0) scale(.8); } 16% { transform: translateY(-82%) scale(1.06); } 30% { transform: translateY(-76%) scale(1); } 44% { transform: translateY(-82%) scale(1.05); } 58% { transform: translateY(-76%) scale(1); } 80% { transform: translateY(-79%) scale(1); } 100% { transform: translateY(0) scale(.8); } }
+.mascScene-reac span { position: absolute; left: calc(18cqw + var(--i) * 9cqw); bottom: 34%; font-size: 9cqw; opacity: 0; animation: mascEmoji 2.4s ease-out both; animation-delay: calc(.35s + var(--i) * .12s); }
+@keyframes mascEmoji { 0% { opacity: 0; transform: translateY(0) scale(.4) rotate(0); } 15% { opacity: 1; transform: translateY(-6cqw) scale(1.15) rotate(-8deg); } 100% { opacity: 0; transform: translateY(-46cqw) scale(1) rotate(12deg); } }
+/* Pendant la traduction, elle tient la pancarte des sous-titres. */
+.subs.porte { background: #f6f3ec; color: #14203f; left: 13%; right: 13%; bottom: 12%; box-shadow: 0 1.5cqw 4cqw rgba(0, 0, 0, .4); }
+.subs.porte::before { content: ''; position: absolute; left: 50%; bottom: calc(100% - 1.2cqw); width: 30cqw; aspect-ratio: 370 / 280; transform: translateX(-50%); z-index: -1; background: url(masc-tete.webp) center bottom / contain no-repeat; }
+.subs.porte::after { content: ''; position: absolute; inset: -1cqw -5.5cqw; background: url(masc-main-g.webp) left center / 9cqw auto no-repeat, url(masc-main-d.webp) right center / 9cqw auto no-repeat; }
+.mascBloc .btn { min-height: 44px; } .mascBloc .petitEmoji { font-size: 1.25rem; padding-inline: 16px; }
+.mascChoix { display: flex; gap: 8px; align-items: center; } .mascChoix input { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: reduce) { .mascScene { display: none; } }

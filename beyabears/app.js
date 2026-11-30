@@ -1290,7 +1290,7 @@ function tradPaint() {
   // Sous-titres dans l'œil, par-dessus le visage du correspondant.
   let subs = $('.subs', screen);
   if (!t.actif || !t.sousTitre) return subs?.remove();
-  if (!subs && $('video.remote', screen)) screen.insertAdjacentHTML('beforeend', '<div class="subs" aria-hidden="true"></div>');
+  if (!subs && $('video.remote', screen)) screen.insertAdjacentHTML('beforeend', `<div class="subs${MASC.etat.visible ? ' porte' : ''}" aria-hidden="true"></div>`);
   subs = $('.subs', screen);
   if (subs) subs.textContent = t.sousTitre.length > 110 ? t.sousTitre.slice(-110).replace(/^\S*\s/, '') : t.sousTitre;
 }
@@ -1326,7 +1326,7 @@ function renderCall() {
     body = `<p><strong>${esc(call.status)}</strong></p>
       <div class="row"><video class="self" id="self" autoplay playsinline muted></video></div>
       <div class="row"><button class="btn danger" id="hangup" type="button">Raccrocher</button><button class="btn light" id="mute" type="button">${call.muted ? 'Réactiver le micro' : 'Couper le micro'}</button></div>
-      ${call.connected ? tradBlock() : ''}
+      ${call.connected ? tradBlock() + mascBlock() : ''}
       ${invite}
       ${
         call.line
@@ -1609,6 +1609,7 @@ function showRemote(stream) {
   // Chaque piste (son, image) relance cet appel : ne pas recharger la vidéo pour le même flux.
   if (video.srcObject !== stream) video.srcObject = stream;
   TRAD.suivre(stream, video);
+  MASC.veiller();
   video.play().catch(() => toast('Touchez l’œil pour activer le son.'));
   if (!call.connected) focusEye();
   call.connected = true;
@@ -1685,6 +1686,7 @@ async function onSignal({ type, sdp }) {
     endCall(false);
     return toast('L’appel est terminé.');
   }
+  if (type === 'masc') return MASC.jouer(String(sdp));
   if (type === 'trad') {
     // Le correspondant prévient qu'une IA traduit notre voix.
     call.tradPeer = Boolean(sdp);
@@ -1733,6 +1735,7 @@ function endCall(sendBye = true, show = true) {
   call.pc?.close();
   call.local?.getTracks().forEach((track) => track.stop());
   TRAD.arreter();
+  MASC.arreter();
   call.tradPeer = false;
   Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, wa: null, status: 'Appel terminé.' });
   screen.replaceChildren();

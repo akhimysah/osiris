@@ -243,6 +243,8 @@
     "Téléphone": ["Phone", "Teléfono"], "Iris": ["Iris", "Iris"], "Forfait": ["Plan", "Tarifa"],
     // Appels
     "Appel dans l’œil": ["Call in the eye", "Llamada en el ojo"],
+    "La mascotte s’invite": ["The mascot joins in", "La mascota se apunta"], "Coucou": ["Peekaboo", "Cucú"], "Traverser": ["Walk across", "Cruzar"], "Rire": ["Laugh", "Risa"], "Cœur": ["Heart", "Corazón"], "Bravo": ["Bravo", "Bravo"],
+    "Afficher la mascotte sur mon écran": ["Show the mascot on my screen", "Mostrar la mascota en mi pantalla"], "Votre correspondant la voit en même temps que vous, sauf s’il l’a coupée chez lui.": ["The other person sees it at the same time as you, unless they turned it off.", "La otra persona la ve al mismo tiempo que tú, salvo que la haya desactivado."],
     "Traduction en direct": ["Live translation", "Traducción en directo"], "· votre correspondant l’utilise aussi": ["· the other person is using it too", "· la otra persona también la usa"],
     "J’écoute en": ["I listen in", "Escucho en"], "Langue d’écoute": ["Listening language", "Idioma de escucha"], "Traduire": ["Translate", "Traducir"], "Arrêter la traduction": ["Stop translating", "Detener la traducción"],
     "Connexion à la traduction…": ["Connecting to translation…", "Conectando con la traducción…"], "Traduction en cours. Parlez chacun votre tour.": ["Translating. Take turns to speak.", "Traduciendo. Hablad por turnos."],
