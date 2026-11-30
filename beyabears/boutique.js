@@ -3,9 +3,10 @@
 // Chargé avant app.js : ses fonctions n'utilisent store, screen, panel, APPS… qu'au moment de l'appel.
 // Démonstration : le compte et la liste d'applications restent sur l'appareil, rien n'est envoyé.
 
-const PREINSTALLED = ['call', 'fil', 'chat', 'clock', 'story', 'photo', 'secure', 'store'];
+const PREINSTALLED = ['call', 'fil', 'ecrits', 'chat', 'clock', 'story', 'photo', 'secure', 'store'];
 const APP_NOTES = {
   fil: 'Le Fil : photos et vidéos de votre cercle, en privé.',
+  ecrits: 'Messages : écrivez aux personnes de votre cercle ; la peluche lit à voix haute pour l’enfant.',
   youtube: 'Vidéos et dessins animés choisis par les parents.', tiktok: 'Vidéos courtes, sous contrôle parental.', games: 'Cinq jeux à toucher dans l’œil.',
   emo: 'L’œil exprime ses émotions.', core: 'Le cœur énergétique à recharger en jouant.', link: 'Envoyer un cœur ou un câlin à un proche.',
   memory: 'Les souvenirs gardés par la peluche.', dream: 'Veilleuses et ambiance pour la nuit.', holo: 'Le socle : recharge, lumière et enceinte.',

@@ -48,6 +48,7 @@ Object.entries(LAB_ICONS).forEach(([id, body]) => (ICON[id] = svg(body)));
 const APPS = [
   ['call', 'Appels', 'c-call'],
   ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
+  ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
   ['youtube', 'YouTube', 'c-yt'],
   ['games', 'Jeux', 'c-games'],
   LAB_APPS[0], // Émotions : l'œil vivant, en première page du menu
@@ -82,6 +83,7 @@ ICON.mic = ICON.m_mic; // le bouton « Parler » porte la mascotte au micro
 APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_' + app[0]]; app[2] = 'c-masc'; } });
 ICON.edu = '<img class="mascImg" src="m/edu.webp" alt="">';
 ICON.filTrait = ICON.fil; // le pictogramme au trait reste pour les boutons
+ICON.ecrits = ICON.m_whatsapp; // en attendant sa mascotte : le compagnon au téléphone
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
@@ -206,6 +208,7 @@ function go(name, options = {}) {
   if (state.incoming) declineIncoming();
   if (state.screen === 'torch') keepAwake(false);
   if (state.screen === 'fil') FIL.annuler(); // une publication en préparation libère la caméra
+  if (state.screen === 'ecrits' && name !== 'ecrits') ECRITS.fermer();
   $('.flood')?.remove();
   endCall(true, false);
   stopCamera();
@@ -213,7 +216,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, whatsapp: openWhatsApp, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), whatsapp: openWhatsApp, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -1365,7 +1368,7 @@ function renderCall() {
   } else if (contactId) {
     body = state.me
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
-         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.filTrait}Le Fil</button></div>
+         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.filTrait}Le Fil</button><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
          ${state.me.membres?.length ? `<h3 class="sub">Votre <em>cercle</em></h3><ul class="favs">${state.me.membres.map((m) => `<li><button class="btn light" type="button" data-membre="${m.id}" ${busy}>${ICON.call}${esc(m.prenom)}</button></li>`).join('')}</ul>` : ''}
          ${MSG.bloc()}
          ${NOTIFS.bloc()}
@@ -1411,7 +1414,8 @@ function renderCall() {
       }
       <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
       <p class="muted">Pour appeler et publier depuis votre téléphone, ajoutez-vous aussi comme membre et gardez votre lien.</p>
-      <label class="cercleReglage"><input type="checkbox" id="cercleAppels" ${state.cercle?.appels_membres === false ? '' : 'checked'}> Les membres peuvent s’appeler entre eux</label>
+      <label class="cercleReglage"><input type="checkbox" id="cercleAppels" ${state.cercle?.appels_membres === false ? '' : 'checked'}> Les membres peuvent s’appeler et s’écrire entre eux</label>
+      <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
       ${MSG.bloc()}
       <h3 class="sub">La <em>peluche</em></h3>
       ${plushes.length ? `<ul class="favs">${plushes.map((p) => `<li><b class="who">${esc(p.nom)}</b><button class="x" type="button" data-unplush="${p.id}" aria-label="Retirer la peluche ${esc(p.nom)}">×</button></li>`).join('')}</ul>` : ''}
@@ -1425,6 +1429,7 @@ function renderCall() {
       // La peluche : elle appelle et reçoit, sans pouvoir modifier les proches.
       body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
       ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${MSG.bouton(c)}</li>`).join('')}</ul>` : '<p class="muted">Aucun membre pour l’instant : l’organisateur du cercle les ajoute depuis son téléphone.</p>'}
+      <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
       ${MSG.bloc()}
       ${NOTIFS.bloc()}
       ${linkCall}${tools}`;
@@ -1988,6 +1993,8 @@ function onRing(ring) {
   if (ring.type === 'message') return MSG.charger();
   // Le Fil du cercle a changé (publication, cœur, commentaire).
   if (ring.type === 'fil') return FIL.prevenir();
+  // Quelqu'un vient d'écrire (ou de supprimer un écrit) dans Messages.
+  if (ring.type === 'ecrit') return ECRITS.prevenir();
   // L'abonnement de la famille au Club vient de changer.
   if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {
@@ -2047,6 +2054,7 @@ async function loadFamily() {
   if (state.screen === 'call') renderCall();
   MSG.charger();
   FIL.charger();
+  ECRITS.charger();
   NOTIFS.verifier();
 }
 

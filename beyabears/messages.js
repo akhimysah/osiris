@@ -314,5 +314,7 @@ const MSG = (() => {
     get items() { return items; },
     get occupe() { return Boolean(mode); },
     nonLus, charger, bouton, bloc, annuler, stopLecture,
+    // L'adresse (valable cinq minutes) d'un message, pour le lire ailleurs que dans l'écran Appels.
+    adresse: async (id) => { const r = await fonction({ action: 'lire', id }).catch(() => ({ status: 0, data: {} })); charger(); return r.status === 200 ? r.data.url : null; },
   };
 })();

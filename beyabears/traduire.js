@@ -8,6 +8,24 @@
 
   // texte français : [anglais, espagnol]
   const D = {
+    // Messages, la messagerie du cercle (ecrits.js)
+    "Les membres peuvent s’appeler et s’écrire entre eux": ["Members can call and write to each other", "Los miembros pueden llamarse y escribirse entre sí"],
+    "L’organisateur a coupé les messages entre membres.": ["The organiser has turned off messages between members.", "El organizador ha desactivado los mensajes entre miembros."],
+    "Trop de messages aujourd’hui. Réessayez demain.": ["Too many messages today. Try again tomorrow.", "Demasiados mensajes hoy. Inténtalo de nuevo mañana."],
+    "Cette conversation n’est plus disponible.": ["This conversation is no longer available.", "Esta conversación ya no está disponible."],
+    "Ce message est trop long.": ["This message is too long.", "Este mensaje es demasiado largo."],
+    "Vous :": ["You:", "Tú:"], "Lu": ["Read", "Leído"], "Supprimé par": ["Deleted by", "Eliminado por"],
+    "Messages plus anciens": ["Older messages", "Mensajes anteriores"], "Écouter": ["Listen", "Escuchar"],
+    "Supprimer ce message": ["Delete this message", "Eliminar este mensaje"], "Écrire un message": ["Write a message", "Escribir un mensaje"],
+    "Message vidéo ou vocal": ["Video or voice message", "Mensaje de vídeo o de voz"], "‹ Messages": ["‹ Messages", "‹ Mensajes"],
+    "Conversations de": ["Conversations of", "Conversaciones de"], "L’organisateur": ["The organiser", "El organizador"],
+    "Vous relisez cette conversation. Vous pouvez y supprimer n’importe quel message ; un message supprimé par son auteur vous reste visible 30 jours.": ["You are reviewing this conversation. You can delete any message in it; a message deleted by its author stays visible to you for 30 days.", "Estás revisando esta conversación. Puedes eliminar cualquier mensaje; un mensaje eliminado por su autor sigue visible para ti durante 30 días."],
+    "Écrivez aux personnes de votre cercle : seuls les membres que vous invitez peuvent vous écrire.": ["Write to the people in your circle: only the members you invite can write to you.", "Escribe a las personas de tu círculo: solo los miembros que invitas pueden escribirte."],
+    "Ajoutez un membre à votre cercle pour lui écrire.": ["Add a member to your circle to write to them.", "Añade un miembro a tu círculo para escribirle."],
+    "Personne à qui écrire pour l’instant.": ["No one to write to yet.", "Nadie a quien escribir por ahora."],
+    "Ce message ne peut pas être lu pour l’instant.": ["This message can’t be played right now.", "Este mensaje no se puede reproducir por ahora."],
+    "Voici tes messages.": ["Here are your messages.", "Aquí están tus mensajes."],
+    "Messages : écrivez aux personnes de votre cercle ; la peluche lit à voix haute pour l’enfant.": ["Messages: write to the people in your circle; the plush reads aloud for the child.", "Mensajes: escribe a las personas de tu círculo; el peluche lee en voz alta para el niño."],
     // Le Fil du cercle (fil.js)
     "Ce membre n’est plus dans le cercle.": ["This member is no longer in the circle.", "Este miembro ya no está en el círculo."],
     "Les appels entre membres sont coupés dans ce cercle.": ["Calls between members are turned off in this circle.", "Las llamadas entre miembros están desactivadas en este círculo."],
@@ -596,6 +614,9 @@
     [/^(.+) est déjà en ligne\. Réessayez dans un instant\.$/, (m) => [`${m[1]} is already on a call. Try again in a moment.`, `${m[1]} ya está en una llamada. Inténtalo de nuevo en un momento.`][col]],
     [/^(\d+) contenus signalés attendent votre décision\.$/, (m) => [`${m[1]} reported items are waiting for your decision.`, `${m[1]} contenidos denunciados esperan tu decisión.`][col]],
     [/^(.+) a publié dans le Fil$/, (m) => [`${m[1]} posted in the Feed`, `${m[1]} publicó en el Hilo`][col]],
+    [/^▶ Message vidéo · (.+)$/, (m) => [`▶ Video message · ${m[1]}`, `▶ Mensaje de vídeo · ${m[1]}`][col]],
+    [/^▶ Message vocal · (.+)$/, (m) => [`▶ Voice message · ${m[1]}`, `▶ Mensaje de voz · ${m[1]}`][col]],
+    [/^(\d+) non lus$/, (m) => [`${m[1]} unread`, `${m[1]} sin leer`][col]],
     [/^Nouveau message de (.+)$/, (m) => [`New message from ${m[1]}`, `Nuevo mensaje de ${m[1]}`][col]],
     [/^Message de (.+)$/, (m) => [`Message from ${m[1]}`, `Mensaje de ${m[1]}`][col]],
     [/^De ([^ ,.:]+(?: [^ ,.:]+)?)$/, (m) => [`From ${m[1]}`, `De ${m[1]}`][col]],
@@ -642,6 +663,8 @@
   };
   function text(node) {
     const v = node.nodeValue; if (!v || !/[A-Za-zÀ-ÿ]{2}/.test(v)) return;
+    // Ce que quelqu'un a écrit (message, prénom) reste tel quel : il porte l'attribut data-brut.
+    if (node.parentElement?.closest('[data-brut]')) return;
     const t = tr(v); if (!t) return;
     const lead = /^\s*/.exec(v)[0], tail = /\s*$/.exec(v)[0], next = lead + t + tail;
     if (next !== v) node.nodeValue = next;

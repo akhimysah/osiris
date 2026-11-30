@@ -1313,3 +1313,28 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .mascBloc .btn { min-height: 44px; } .mascBloc .petitEmoji { font-size: 1.25rem; padding-inline: 16px; }
 .mascChoix { display: flex; gap: 8px; align-items: center; } .mascChoix input { width: 20px; height: 20px; }
 @media (prefers-reduced-motion: reduce) { .mascScene { display: none; } }
+
+/* ---------- Messages : la messagerie du cercle (ecrits.js) ---------- */
+.ecritsListe { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.ecritsLigne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "rond qui non" "rond qui heure"; align-items: center; gap: 2px 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-align: left; }
+.ecritsRond { grid-area: rond; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: var(--green-ink); font-weight: 900; font-size: 1.1rem; }
+.ecritsQui { grid-area: qui; display: grid; min-width: 0; } .ecritsQui small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ecritsQui i { font-style: normal; }
+.ecritsNon { grid-area: non; justify-self: end; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #e0362c; color: #fff; font-style: normal; font-weight: 800; font-size: .8rem; display: grid; place-items: center; }
+.ecritsLigne time { grid-area: heure; justify-self: end; color: var(--muted); font-size: .75rem; white-space: nowrap; }
+.ecritsTitre { margin-bottom: 0; }
+.ecritsFil { display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; padding: 10px 8px; margin: 8px 0; }
+.ecritsBulle { position: relative; align-self: flex-start; max-width: 84%; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: var(--tile); border: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
+.ecritsBulle.moi { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: var(--green); color: var(--green-ink); border-color: transparent; }
+.ecritsBulle p { margin: 0; white-space: pre-wrap; }
+.ecritsBulle small { display: block; margin-top: 4px; font-size: .72rem; opacity: .75; }
+.ecritsBulle > b { display: block; font-size: .78rem; margin-bottom: 2px; opacity: .8; }
+.ecritsBulle .x { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: var(--muted); border: 1px solid var(--line); font-weight: 700; line-height: 1; }
+.ecritsBulle.supprime { opacity: .6; } .ecritsBulle.supprime p { text-decoration: line-through; }
+.ecritsOui { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ecritsEcouter { margin-top: 8px; }
+.ecritsMedia { display: block; max-width: 100%; border-radius: 12px; }
+.ecritsForm { display: flex; gap: 8px; min-width: 0; margin: 8px 0; } .ecritsForm .btn { flex: 0 0 auto; padding: 10px 16px; }
+.ecritsForm input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+.ecritsMots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; } .ecritsMots .btn { justify-content: center; padding: 14px 8px; font-size: 1.05rem; }
+body.aEcrits .app[data-go="ecrits"], body.aEcrits .ecritsEntree { position: relative; }
+body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { content: ''; position: absolute; top: 6px; right: 14%; width: 11px; height: 11px; border-radius: 50%; background: #e0362c; border: 2px solid #fff; }

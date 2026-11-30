@@ -1,0 +1,350 @@
+// Messages : la messagerie du cercle. Une conversation par personne ; on s'y écrit, et l'on y retrouve les messages
+// vidéo et vocaux échangés avec l'enfant. La peluche n'a pas de clavier : elle lit à voix haute ce qu'on écrit à
+// l'enfant, qui répond d'un mot tout prêt. L'organisateur voit les conversations de l'enfant et peut y supprimer.
+// Chargé après messages.js ; app.js ouvre l'écran par go('ecrits') et tous les gestes passent par des attributs
+// data-ecrits-…. Ce que les gens écrivent porte l'attribut data-brut : le traducteur de l'application n'y touche pas.
+
+const ECRITS = (() => {
+  const TEXTES = {
+    coupe: 'L’organisateur a coupé les messages entre membres.',
+    trop: 'Trop de messages aujourd’hui. Réessayez demain.',
+    refuse: 'Ce lien n’est plus valable. Demandez-en un nouveau.',
+    parti: 'Cette conversation n’est plus disponible.',
+    reseau: 'Connexion impossible. Vérifiez Internet et réessayez.',
+    long: 'Ce message est trop long.',
+  };
+  // Les mots tout prêts de la peluche, dans la langue de l'application : ils partent tels quels.
+  const MOTS = {
+    fr: ['Je t’aime ❤️', 'Bisou 😘', 'Oui 👍', 'Non', 'Merci', 'Bonne nuit 🌙'],
+    en: ['I love you ❤️', 'Kiss 😘', 'Yes 👍', 'No', 'Thank you', 'Good night 🌙'],
+    es: ['Te quiero ❤️', 'Beso 😘', 'Sí 👍', 'No', 'Gracias', 'Buenas noches 🌙'],
+  };
+  const DIT = { fr: (nom) => `${nom} te dit :`, en: (nom) => `${nom} says:`, es: (nom) => `${nom} te dice:` };
+  const RELECTURE_MS = 15000;
+
+  let liste = null; // { moi, conversations, enfant } lu sur le serveur
+  let ouverte = null; // conversation affichée : { avec, proche, enfant } (enfant : l'organisateur relit celle de l'enfant)
+  let fil = null; // { messages (du plus récent au plus ancien), suite }
+  let etat = '';
+  let aSupprimer = '';
+  let envoi = false;
+  let minuteur = 0;
+  let canalOrganisateur = null;
+  let lecteur = null; // message vidéo ou vocal en cours de lecture : { id, sorte, url }
+  let dessine = ''; // dernier fil dessiné : on ne retouche la page que s'il a changé
+
+  const role = () => LIGNE.moi().role;
+  const langue = () => (typeof DEMO_LANG === 'string' && MOTS[DEMO_LANG] ? DEMO_LANG : 'fr');
+  const args = () => { const m = LIGNE.moi(); return { p_jeton: m.role === 'proche' ? m.jeton : null, p_peluche: m.role === 'peluche' ? m.id : null, p_secret: m.role === 'peluche' ? m.secret : null }; };
+  const membre = () => ['parent', 'peluche', 'proche'].includes(role());
+  const ouvert = () => typeof state !== 'undefined' && state.screen === 'ecrits';
+  const occupe = () => typeof call !== 'undefined' && Boolean(call.role || call.busy || state.incoming);
+  // Les deux fonctions de l'organisateur ne prennent que sa session ; les autres portent l'accès de l'appareil.
+  const ORGANISATEUR = ['ecrits_enfant', 'ecrits_canal'];
+  // Rend toujours une vraie promesse, même en cas de panne de réseau : { data, error }.
+  const appeler = async (nom, plus = {}) => { try { return await COMPTE.client.rpc(nom, ORGANISATEUR.includes(nom) ? plus : { ...plus, ...args() }); } catch { return { error: {} }; } };
+  const message = (erreur) => ({ '42501': TEXTES.coupe, '57014': TEXTES.trop, '22023': TEXTES.long, P0002: role() === 'proche' && !ouverte?.proche ? TEXTES.refuse : TEXTES.parti })[erreur?.code] || TEXTES.reseau;
+
+  // ---------- Qui est qui ----------
+  const nomDe = (c) => c.prenom || (c.avec === 'parent' ? 'L’organisateur' : 'BeyaBear’s');
+  const cle = (c) => (c.enfant ? 'enfant:' : '') + c.avec + ':' + (c.proche || '');
+  const trouver = (k) => {
+    const [a, b, c] = k.split(':');
+    if (a === 'enfant') { const e = liste?.enfant.find((x) => x.proche === c); return e ? { avec: 'proche', proche: e.proche, prenom: e.prenom, enfant: true } : null; }
+    return liste?.conversations.find((x) => x.avec === a && (x.proche || '') === b) || null;
+  };
+  const nomEnfant = () => (typeof state !== 'undefined' && (state.family?.prenom_enfant || state.me?.enfant)) || 'BeyaBear’s';
+  const nonLus = () => (liste?.conversations || []).reduce((n, c) => n + c.non_lus, 0);
+  const marquer = () => document.body.classList.toggle('aEcrits', nonLus() > 0 && !(ouvert() && ouverte));
+
+  // ---------- Lire ----------
+  async function charger() {
+    if (!membre()) { liste = null; fil = null; ouverte = null; marquer(); return ouvert() && dessiner(); }
+    ecouterOrganisateur();
+    const avant = liste ? new Map(liste.conversations.map((c) => [cle(c), c.non_lus])) : null;
+    const { data, error } = await appeler('ecrits_conversations').catch(() => ({ error: {} }));
+    if (error || !data?.conversations) {
+      if (ouvert() && !liste) { etat = error?.code === 'P0002' ? TEXTES.refuse : TEXTES.reseau; dessiner(); }
+      return;
+    }
+    liste = data;
+    // La conversation ouverte a disparu (membre retiré, messages entre membres coupés) : retour à la liste.
+    if (ouverte && !trouver(cle(ouverte))) { ouverte = null; fil = null; etat = TEXTES.parti; }
+    if (ouvert() && ouverte) await lireFil();
+    marquer();
+    annoncer(avant);
+    if (ouvert()) dessiner();
+  }
+  async function lireFil(avant = null) {
+    const c = ouverte;
+    if (!c) return;
+    const r = c.enfant ? await appeler('ecrits_enfant', { p_proche: c.proche, p_avant: avant }).catch(() => ({ error: {} }))
+      : await appeler('ecrits_lire', { p_avec: c.avec, p_avec_proche: c.proche || null, p_avant: avant }).catch(() => ({ error: {} }));
+    if (c !== ouverte) return;
+    if (r.error || !r.data?.messages) { etat = message(r.error); return; }
+    if (avant) {
+      const connus = new Set(fil.messages.map((m) => m.id));
+      fil = { messages: [...fil.messages, ...r.data.messages.filter((m) => !connus.has(m.id))], suite: r.data.suite };
+      return;
+    }
+    // Les pages plus anciennes déjà affichées restent en place : seule la première page est relue.
+    let anciennes = [];
+    if (fil && r.data.messages.length === 50) {
+      const borne = r.data.messages.at(-1).cree_le, vues = new Set(r.data.messages.map((m) => m.id));
+      anciennes = fil.messages.filter((m) => m.cree_le < borne && !vues.has(m.id));
+    }
+    fil = { messages: [...r.data.messages, ...anciennes], suite: anciennes.length ? fil.suite : r.data.suite };
+    // Ouvrir le fil marque lus les écrits reçus (sauf sur la peluche, où l'enfant les écoute un par un).
+    if (role() !== 'peluche' && !c.enfant) { const l = trouver(cle(c)); if (l) l.non_lus = 0; }
+  }
+  // Un nouvel écrit est arrivé pendant qu'on regardait ailleurs : on le dit, et la peluche l'annonce dans l'œil.
+  function annoncer(avant) {
+    if (!avant || !liste) return;
+    const nouvelle = liste.conversations.find((c) => c.non_lus > (avant.get(cle(c)) ?? 0));
+    if (!nouvelle || (ouvert() && ouverte && cle(ouverte) === cle(nouvelle))) return;
+    toast(`Nouveau message de ${nomDe(nouvelle)}`);
+    if (role() !== 'peluche' || occupe() || MSG.occupe || FIL.occupe || state.screen === 'ecrits') return;
+    sayInEye(`Nouveau message de ${nomDe(nouvelle)}`, 'Appels');
+    document.querySelector('#screen .say')?.setAttribute('data-ecrits-annonce', '');
+  }
+  // Un signal en direct : plusieurs signaux rapprochés ne font qu'une relecture.
+  let attente = 0;
+  function prevenir() {
+    clearTimeout(attente);
+    attente = setTimeout(charger, 400);
+  }
+  // L'organisateur n'a pas de ligne d'appel : il écoute son propre canal, dont le nom ne sort que pour sa session.
+  async function ecouterOrganisateur() {
+    if (role() !== 'parent') {
+      if (canalOrganisateur) { COMPTE.client.removeChannel(canalOrganisateur); canalOrganisateur = null; }
+      return;
+    }
+    if (canalOrganisateur) return;
+    canalOrganisateur = {}; // réservé pendant la demande
+    const { data } = await appeler('ecrits_canal').catch(() => ({}));
+    if (!data || role() !== 'parent') { canalOrganisateur = null; return; }
+    canalOrganisateur = COMPTE.client.channel(data).on('broadcast', { event: 'ecrit' }, prevenir).subscribe();
+  }
+
+  // ---------- Dessiner ----------
+  const quand = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  const duree = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const retour = () => (typeof guestMode !== 'undefined' && guestMode ? '<button class="back" data-go="call" type="button">‹ Appels</button>' : backButton);
+  const brut = (texte) => `<span data-brut>${esc(texte)}</span>`;
+  function ligne(c, k) {
+    const d = c.dernier;
+    const apercu = d ? `${d.a_moi ? '<i>Vous :</i> ' : c.enfant ? `<i data-brut>${esc(d.de === 'peluche' ? nomEnfant() : c.prenom)} :</i> ` : ''}${brut(d.texte.length > 60 ? d.texte.slice(0, 60) + '…' : d.texte)}` : '<i>Aucun message pour l’instant.</i>';
+    return `<li><button class="ecritsLigne" type="button" data-ecrits-ouvrir="${esc(k)}">
+      <b class="ecritsRond" data-brut aria-hidden="true">${esc((c.enfant ? c.prenom : nomDe(c)).slice(0, 1).toUpperCase())}</b>
+      <span class="ecritsQui"><b ${c.prenom ? 'data-brut' : ''}>${esc(c.enfant ? c.prenom : nomDe(c))}</b><small>${apercu}</small></span>
+      ${c.non_lus ? `<em class="ecritsNon" aria-label="${c.non_lus} non lus">${c.non_lus}</em>` : ''}
+      ${d ? `<time>${esc(quand(d.cree_le))}</time>` : ''}</button></li>`;
+  }
+  // Les messages vidéo et vocaux échangés entre l'enfant et ce membre prennent leur place dans le fil.
+  function medias() {
+    const c = ouverte, r = role();
+    const avecEnfant = c.enfant || (r === 'proche' && c.avec === 'peluche') || (r === 'peluche' && c.avec === 'proche');
+    if (!avecEnfant || typeof MSG === 'undefined') return [];
+    const borne = fil.suite && fil.messages.length ? fil.messages.at(-1).cree_le : '';
+    return MSG.items.filter((m) => (r === 'proche' || m.proche?.id === c.proche) && m.cree_le > borne)
+      .map((m) => ({ id: m.id, media: m.sorte, duree_s: m.duree_s, cree_le: m.cree_le, de: m.sens === 'vers_enfant' ? 'proche' : 'peluche', a_moi: !c.enfant && m.a_moi }));
+  }
+  function bulle(m) {
+    const c = ouverte, peluche = role() === 'peluche';
+    const aDroite = c.enfant ? m.de === 'peluche' : m.a_moi;
+    const auteur = c.enfant ? `<b data-brut>${esc(m.de === 'peluche' ? nomEnfant() : c.prenom)}</b>` : '';
+    if (m.media) {
+      const titre = `${m.media === 'video' ? 'Message vidéo' : 'Message vocal'}`;
+      const corps = lecteur?.id === m.id
+        ? (lecteur.sorte === 'video' ? `<video class="ecritsMedia" controls autoplay playsinline src="${esc(lecteur.url)}"></video>` : `<audio class="ecritsMedia" controls autoplay src="${esc(lecteur.url)}"></audio>`)
+        : `<button class="btn light" type="button" ${peluche ? `data-msg-play="${m.id}"` : `data-ecrits-media="${m.id}"`}>▶ ${titre} · ${duree(m.duree_s)}</button>`;
+      return `<div class="ecritsBulle${aDroite ? ' moi' : ''}">${auteur}${corps}<small>${esc(quand(m.cree_le))}</small></div>`;
+    }
+    const effacable = !m.supprime && (m.a_moi || c.enfant || (role() === 'parent' && c.avec === 'peluche')) && !peluche;
+    const confirmer = aSupprimer === m.id ? '<span class="ecritsOui"><button class="btn danger" type="button" data-ecrits-del-oui>Oui, supprimer</button><button class="btn light" type="button" data-ecrits-annuler>Annuler</button></span>' : '';
+    return `<div class="ecritsBulle${aDroite ? ' moi' : ''}${m.supprime ? ' supprime' : ''}" data-ecrit="${m.id}">${auteur}
+      <p data-brut>${esc(m.texte)}</p>
+      <small>${esc(quand(m.cree_le))}${m.supprime ? ` · <span>Supprimé par</span> <span data-brut>${esc(m.de === 'peluche' ? nomEnfant() : c.prenom)}</span>` : m.a_moi && m.lu ? ' · <span>Lu</span>' : ''}</small>
+      ${peluche && !m.a_moi ? `<button class="btn ecritsEcouter" type="button" data-ecrits-ecouter="${m.id}">${ICON.mic}Écouter</button>` : ''}
+      ${effacable ? `<button class="x" type="button" data-ecrits-del="${m.id}" aria-label="Supprimer ce message">×</button>` : ''}${confirmer}</div>`;
+  }
+  function bulles() {
+    const tout = [...fil.messages, ...medias()].sort((a, b) => (a.cree_le < b.cree_le ? -1 : a.cree_le > b.cree_le ? 1 : 0));
+    return `${fil.suite ? '<div class="row"><button class="btn light" type="button" data-ecrits-plus>Messages plus anciens</button></div>' : ''}
+      ${tout.length ? tout.map(bulle).join('') : '<p class="muted">Aucun message pour l’instant.</p>'}`;
+  }
+  function pied() {
+    const c = ouverte, r = role();
+    if (c.enfant) return '<p class="muted">Vous relisez cette conversation. Vous pouvez y supprimer n’importe quel message ; un message supprimé par son auteur vous reste visible 30 jours.</p>';
+    const video = (r === 'proche' && c.avec === 'peluche') || (r === 'peluche' && c.avec === 'proche')
+      ? `<div class="row"><button class="btn light" type="button" data-go="call">${ICON.chat}Message vidéo ou vocal</button></div>` : '';
+    if (r === 'peluche') return `<div class="ecritsMots">${MOTS[langue()].map((mot, i) => `<button class="btn" type="button" data-ecrits-mot="${i}" data-brut>${esc(mot)}</button>`).join('')}</div>${video}`;
+    return `<form class="ecritsForm"><input name="texte" maxlength="500" placeholder="Écrire un message" aria-label="Écrire un message" autocomplete="off" enterkeyhint="send"><button class="btn">Envoyer</button></form>${video}`;
+  }
+  function dessiner() {
+    if (!ouvert()) return;
+    if (!membre()) {
+      panel.innerHTML = `${retour()}<h2>Messages</h2><p>Écrivez aux personnes de votre cercle : seuls les membres que vous invitez peuvent vous écrire.</p>
+        <div class="row"><button class="btn" type="button" data-go="call">Me connecter</button></div>`;
+      return;
+    }
+    if (!liste) {
+      panel.innerHTML = `${retour()}<h2>Messages</h2><p class="muted" id="ecritsEtat" role="status">${esc(etat || 'Chargement…')}</p>`;
+      return;
+    }
+    if (!ouverte) {
+      const personnes = liste.conversations.map((c) => ligne(c, cle(c))).join('');
+      const enfant = liste.enfant.length ? `<h3 class="sub"><span>Conversations de</span> <em data-brut>${esc(nomEnfant())}</em></h3>
+        <ul class="ecritsListe">${liste.enfant.map((e) => ligne({ ...e, avec: 'proche', enfant: true, non_lus: 0 }, 'enfant:proche:' + e.proche)).join('')}</ul>` : '';
+      panel.innerHTML = `${retour()}<h2>Messages</h2>
+        ${personnes ? `<ul class="ecritsListe">${personnes}</ul>` : `<p class="muted">${role() === 'parent' ? 'Ajoutez un membre à votre cercle pour lui écrire.' : 'Personne à qui écrire pour l’instant.'}</p>`}
+        ${enfant}<p class="muted" id="ecritsEtat" role="status">${esc(etat)}</p>`;
+      return;
+    }
+    // La conversation : le cadre n'est posé qu'une fois, pour ne pas effacer un message en cours de saisie.
+    const k = cle(ouverte);
+    if (panel.querySelector('#ecritsFil')?.dataset.cle !== k) {
+      panel.innerHTML = `<button class="back" type="button" data-ecrits-retour>‹ Messages</button>
+        <h2 class="ecritsTitre" ${ouverte.prenom ? 'data-brut' : ''}>${esc(ouverte.enfant ? `${nomEnfant()} · ${ouverte.prenom}` : nomDe(ouverte))}</h2>
+        <div class="ecritsFil" id="ecritsFil" data-cle="${esc(k)}"></div>
+        <div id="ecritsPied">${pied()}</div><p class="muted" id="ecritsEtat" role="status"></p>`;
+      dessine = '';
+    }
+    const zone = panel.querySelector('#ecritsFil');
+    const enBas = zone.scrollHeight - zone.scrollTop - zone.clientHeight < 60;
+    const html = fil ? bulles() : '<p class="muted">Chargement…</p>';
+    if (dessine !== k + html) { zone.innerHTML = html; dessine = k + html; if (enBas) zone.scrollTop = zone.scrollHeight; }
+    panel.querySelector('#ecritsEtat').textContent = etat;
+    const bouton = panel.querySelector('.ecritsForm .btn');
+    if (bouton) bouton.disabled = envoi;
+  }
+
+  // ---------- Gestes ----------
+  async function ouvrirConversation(k) {
+    const c = trouver(k);
+    if (!c) return;
+    ouverte = c.enfant ? c : { avec: c.avec, proche: c.proche, prenom: c.prenom };
+    fil = null; etat = ''; aSupprimer = ''; lecteur = null;
+    dessiner();
+    await lireFil();
+    marquer();
+    dessiner();
+    const zone = panel.querySelector('#ecritsFil');
+    if (zone) zone.scrollTop = zone.scrollHeight;
+  }
+  function fermerConversation() {
+    ouverte = null; fil = null; etat = ''; aSupprimer = ''; lecteur = null;
+    dessiner();
+    charger();
+  }
+  async function envoyer(texte) {
+    texte = String(texte || '').trim();
+    if (!texte || envoi || !ouverte || ouverte.enfant) return false;
+    envoi = true; etat = '';
+    dessiner();
+    const { error } = await appeler('ecrit_envoyer', { p_vers: ouverte.avec, p_vers_proche: ouverte.proche || null, p_texte: texte }).catch(() => ({ error: {} }));
+    envoi = false;
+    if (error) { etat = message(error); dessiner(); return false; }
+    await lireFil();
+    dessiner();
+    const zone = panel.querySelector('#ecritsFil');
+    if (zone) zone.scrollTop = zone.scrollHeight;
+    return true;
+  }
+  async function supprimer() {
+    const id = aSupprimer;
+    aSupprimer = '';
+    const { error } = await appeler('ecrit_supprimer', { p_id: id }).catch(() => ({ error: {} }));
+    etat = error && error.code !== 'P0002' ? message(error) : '';
+    await lireFil();
+    dessiner();
+  }
+  // La peluche lit un écrit à voix haute, et le marque lu. Le texte de la personne s'affiche tel quel dans l'œil.
+  async function dire(nom, texte) {
+    const tour = speechRun;
+    for (const phrase of [DIT[langue()](nom), ...splitSentences(texte)]) {
+      if (tour !== speechRun) return false;
+      sayInEye(phrase, 'Appels');
+      // Ni le prénom ni le texte de la personne ne passent par le traducteur.
+      document.querySelector('#screen .say')?.setAttribute('data-brut', '');
+      await sayWithDevice(phrase);
+    }
+    return tour === speechRun;
+  }
+  async function ecouter(id) {
+    const m = fil?.messages.find((x) => x.id === id);
+    if (!m || !ouverte || occupe()) return;
+    stopSpeaking();
+    focusEye();
+    const nom = nomDe(ouverte);
+    if (!m.lu) { m.lu = true; appeler('ecrit_lu', { p_id: id }).then(() => charger(), () => {}); }
+    await dire(nom, m.texte);
+  }
+  // L'œil seul (sans panneau) : toucher l'annonce lit tous les écrits non lus, du plus ancien au plus récent.
+  async function ecouterNonLus() {
+    if (role() !== 'peluche' || occupe()) return;
+    stopSpeaking();
+    focusEye();
+    const tour = speechRun;
+    for (const c of (liste?.conversations || []).filter((x) => x.non_lus > 0)) {
+      const { data } = await appeler('ecrits_lire', { p_avec: c.avec, p_avec_proche: c.proche || null }).catch(() => ({}));
+      for (const m of (data?.messages || []).filter((x) => !x.a_moi && !x.lu).reverse()) {
+        if (tour !== speechRun) return;
+        appeler('ecrit_lu', { p_id: m.id }).then(() => {}, () => {});
+        if (!(await dire(nomDe(c), m.texte))) return;
+      }
+    }
+    charger();
+  }
+  async function jouer(id) {
+    const m = MSG.items.find((x) => x.id === id);
+    if (!m) return;
+    const url = await MSG.adresse(id);
+    if (!url) { etat = 'Ce message ne peut pas être lu pour l’instant.'; return dessiner(); }
+    lecteur = { id, sorte: m.sorte, url };
+    dessiner();
+  }
+
+  function ouvrir(options = {}) {
+    etat = ''; aSupprimer = ''; lecteur = null;
+    if (!options.garder) { ouverte = null; fil = null; }
+    dessiner();
+    marquer();
+    if (role() === 'peluche') sayInEye('Voici tes messages.', 'Appels');
+    clearInterval(minuteur);
+    // Un signal en direct peut se perdre : l'écran ouvert se relit de lui-même.
+    minuteur = setInterval(() => { if (ouvert() && !document.hidden) charger(); else if (!ouvert()) fermer(); }, RELECTURE_MS);
+    charger();
+  }
+  function fermer() {
+    clearInterval(minuteur);
+    minuteur = 0;
+    ouverte = null; fil = null; lecteur = null;
+    marquer();
+  }
+
+  document.addEventListener('click', (evenement) => {
+    if (evenement.target.closest?.('[data-ecrits-annonce]')) return ecouterNonLus();
+    const d = evenement.target.closest?.('button')?.dataset;
+    if (!d) return;
+    if (d.ecritsOuvrir) return ouvrirConversation(d.ecritsOuvrir);
+    if ('ecritsRetour' in d) return fermerConversation();
+    if ('ecritsPlus' in d) return lireFil(fil?.messages.at(-1)?.cree_le).then(dessiner);
+    if (d.ecritsEcouter) return ecouter(d.ecritsEcouter);
+    if (d.ecritsMot) return envoyer(MOTS[langue()][Number(d.ecritsMot)]);
+    if (d.ecritsMedia) return jouer(d.ecritsMedia);
+    if (d.ecritsDel) return (aSupprimer = d.ecritsDel), dessiner();
+    if ('ecritsDelOui' in d) return supprimer();
+    if ('ecritsAnnuler' in d) return (aSupprimer = ''), dessiner();
+  });
+  document.addEventListener('submit', async (evenement) => {
+    const formulaire = evenement.target.closest?.('.ecritsForm');
+    if (!formulaire) return;
+    evenement.preventDefault();
+    const champ = formulaire.elements.texte;
+    if (await envoyer(champ.value)) { champ.value = ''; champ.focus(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && membre()) charger(); });
+
+  return { ouvrir, fermer, charger, prevenir, nonLus, get ouverte() { return ouverte; } };
+})();
