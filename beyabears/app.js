@@ -1501,7 +1501,7 @@ async function startCall(role, { callId = '', contact = null, wa = null, libre =
     // L'appel libre est d'abord déclaré au serveur : c'est ce qui lui ouvre le relais vidéo.
     if (free) await LIGNE.ouvrirAppel(id);
     if (run !== call.run) return;
-    const ice = [...(await LIGNE.serveursIce(free ? id : '')), ...ownTurn()];
+    const ice = withRelay([...(await LIGNE.serveursIce(free ? id : '')), ...ownTurn()]);
     if (run !== call.run) return;
     const line = await LIGNE.canalAppel(id, (message) => call.id === id && onSignal(message));
     if (run !== call.run) return line.fermer();
@@ -1563,6 +1563,14 @@ function noAnswer() {
 // ---------- Relais vidéo et diagnostic de l'appel ----------
 
 // Un serveur TURN à soi peut être enregistré sur l'appareil (Appels > Réglages du relais vidéo) : il s'ajoute à celui de BeyaBear’s.
+// Quand deux réseaux ne peuvent pas se joindre directement (4G ou 5G des deux côtés, certaines box), la vidéo
+// doit passer par un relais « TURN ». Tant que BeyaBear’s n'a pas le sien, on ajoute le relais public PeerJS :
+// un dépannage gratuit, sans garantie, que le relais du serveur remplacera dès qu'il sera configuré.
+function withRelay(servers) {
+  const hasTurn = servers.some((s) => [].concat(s.urls || []).some((u) => /^turns?:/.test(u)));
+  if (hasTurn) return servers;
+  return [...servers, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }];
+}
 function ownTurn() {
   const own = store.get('turn', null);
   return own?.urls ? [{ urls: own.urls.split(',').map((u) => u.trim()).filter(Boolean), username: own.username || '', credential: own.credential || '' }] : [];
