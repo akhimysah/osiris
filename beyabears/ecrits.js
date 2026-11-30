@@ -104,7 +104,7 @@ const ECRITS = (() => {
     if (!nouvelle || (ouvert() && ouverte && cle(ouverte) === cle(nouvelle))) return;
     toast(`Nouveau message de ${nomDe(nouvelle)}`);
     if (role() !== 'peluche' || occupe() || MSG.occupe || FIL.occupe || state.screen === 'ecrits') return;
-    sayInEye(`Nouveau message de ${nomDe(nouvelle)}`, 'Appels');
+    sayInEye(`Nouveau message de ${nomDe(nouvelle)}`, 'Messages');
     document.querySelector('#screen .say')?.setAttribute('data-ecrits-annonce', '');
   }
   // Un signal en direct : plusieurs signaux rapprochés ne font qu'une relecture.
@@ -264,7 +264,7 @@ const ECRITS = (() => {
     const tour = speechRun;
     for (const phrase of [DIT[langue()](nom), ...splitSentences(texte)]) {
       if (tour !== speechRun) return false;
-      sayInEye(phrase, 'Appels');
+      sayInEye(phrase, 'Messages');
       // Ni le prénom ni le texte de la personne ne passent par le traducteur.
       document.querySelector('#screen .say')?.setAttribute('data-brut', '');
       await sayWithDevice(phrase);
@@ -310,7 +310,7 @@ const ECRITS = (() => {
     if (!options.garder) { ouverte = null; fil = null; }
     dessiner();
     marquer();
-    if (role() === 'peluche') sayInEye('Voici tes messages.', 'Appels');
+    if (role() === 'peluche') sayInEye('Voici tes messages.', 'Messages');
     clearInterval(minuteur);
     // Un signal en direct peut se perdre : l'écran ouvert se relit de lui-même.
     minuteur = setInterval(() => { if (ouvert() && !document.hidden) charger(); else if (!ouvert()) fermer(); }, RELECTURE_MS);

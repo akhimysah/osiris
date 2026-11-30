@@ -137,8 +137,9 @@ direct.
 pour un membre). L'organisateur reçoit un canal à lui, dont le nom n'est donné qu'à sa session. Comme un signal
 peut se perdre, une conversation ouverte se relit aussi toutes les 15 secondes et au retour sur la page.
 
-**Notifications.** Nouveau type `ecrit` (« Mamie vous a écrit », prénom seul), pour les membres et la peluche,
-avec une étiquette par expéditeur pour qu'une rafale ne donne qu'une notification. Dernière étape :
+**Notifications.** La notification déjà en service « Nouveau message de Mamie » (prénom seul), pour les membres
+et la peluche ; une rafale au même destinataire, dans les deux minutes, n'en donne qu'une (décidé à la
+construction : aucun nouveau type, donc la fonction d'envoi en ligne n'est pas touchée). Dernière étape :
 l'organisateur peut s'abonner lui aussi (`abonnements_push` et `push_abonner` s'ouvrent à lui), pour les écrits
 seulement.
 
@@ -158,7 +159,8 @@ seulement.
   `?oeil` (l'œil seul) : là, toucher l'annonce dans l'œil lit à voix haute les messages non lus, du plus ancien
   au plus récent. Pour l'enfant, un message est « lu » quand il a été écouté, pas quand le fil s'ouvre
   *(choix de l'auteur)*.
-- Écran Appels : inchangé, plus un bouton « Écrire » à côté de chaque personne, qui ouvre sa conversation.
+- Écran Appels : inchangé, plus un bouton « Messages » qui ouvre l'application (un bouton par personne
+  chargeait trop les listes : choix fait à la construction).
 - Organisateur : une rubrique « Conversations de (prénom de l'enfant) », en lecture, avec suppression.
 
 **Texte des gens et traduction.** Ce que quelqu'un a écrit (message, et au passage commentaires et légendes du
