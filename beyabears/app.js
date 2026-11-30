@@ -70,8 +70,9 @@ const APPS = [
 // Applications officielles : BeyaBear’s ne les intègre pas, il les ouvre. Sur un appareil Android,
 // le lien lance l'application installée ; ailleurs, il ouvre son site dans un nouvel onglet.
 const EXTERNAL = [
-  // WhatsApp Web gère les appels audio et vidéo depuis 2026 ; sur téléphone, le lien ouvre l'application.
-  ['whatsapp', 'WhatsApp', 'c-wa', 'chat', /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://wa.me/' : 'https://web.whatsapp.com/'],
+  // WhatsApp Web gère les appels audio et vidéo depuis 2026. Sur téléphone, on ouvre l'application elle-même :
+  // « wa.me » sans numéro lui fait afficher « Ce lien n'a pas pu être ouvert ».
+  ['whatsapp', 'WhatsApp', 'c-wa', 'chat', /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'whatsapp://' : 'https://web.whatsapp.com/'],
   // Réseaux sociaux : ouverts dans leur application ou leur site, jamais intégrés. Réservés aux 13 ans et plus par leurs éditeurs.
   ['snapchat', 'Snapchat', 'c-masc', 'm_snapchat', 'https://www.snapchat.com/'],
   ['facebook', 'Facebook', 'c-masc', 'm_facebook', 'https://www.facebook.com/'],
@@ -90,8 +91,10 @@ ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => 
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
+// Un lien qui lance une application (whatsapp://) s'ouvre sur place : un nouvel onglet resterait vide.
+const newTab = (url) => (/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : '');
 const externalTile = ([, label, color, icon, url], cls = '') =>
-  `<a class="${cls}" href="${url}" target="_blank" rel="noopener"><i class="${color}">${ICON[icon]}</i>${label}</a>`;
+  `<a class="${cls}" href="${url}"${newTab(url)}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
 // Couleur du bouton et rotation de teinte appliquée à l'image de l'iris.
 const COLORS = { Azur: ['#4aa3df', 30], Émeraude: ['#4fb58a', -25], Ambre: ['#d39a45', 220], Violet: ['#9a7be0', 95] };
 
@@ -252,7 +255,7 @@ function renderHome() {
 
 // Une commande vocale ne peut pas ouvrir une autre application toute seule : on affiche un lien à toucher.
 function offerExternal([, label, , , url]) {
-  screen.innerHTML = `<div class="say"><a class="open" href="${url}" target="_blank" rel="noopener"><small>Touchez pour ouvrir</small>${label}</a></div>`;
+  screen.innerHTML = `<div class="say"><a class="open" href="${url}"${newTab(url)}><small>Touchez pour ouvrir</small>${label}</a></div>`;
 }
 
 // ---------- Téléphone : afficher l'écran du téléphone dans l'œil ----------
@@ -1244,6 +1247,12 @@ const contactLink = (id) => `${pageUrl}?proche=${id}`;
 // Les proches viennent du serveur (famille du parent connecté, ou proches que la peluche peut appeler).
 // Les numéros WhatsApp, eux, restent sur l'appareil.
 const phones = () => store.get('phones', {});
+// WhatsApp n'ouvre un lien que si le numéro est complet : indicatif du pays, sans « + » ni zéro devant.
+// Un numéro local (06…) ferait échouer le lien : on l'écarte, et WhatsApp propose alors de choisir le contact.
+const waNumber = (raw) => {
+  const digits = String(raw || '').replace(/\D/g, '').replace(/^00/, '');
+  return /^[1-9]\d{8,14}$/.test(digits) ? digits : '';
+};
 const contacts = () => (state.family?.proches || []).map((p) => ({ id: p.id, name: p.prenom, phone: phones()[p.id] || '' }));
 const myRingSide = guestMode ? 'guest' : 'eye';
 const peerLabel = () => call.name || (guestMode ? 'BeyaBear’s' : 'ton proche');
@@ -1319,7 +1328,7 @@ function renderCall() {
     const message = encodeURIComponent(`Appel vidéo BeyaBear’s : touche ce lien pour me rejoindre. ${callLink()}`);
     const invite =
       !guestMode && !call.ring && call.role === 'eye' && !call.connected
-        ? `<div class="row"><a class="btn" href="https://wa.me/${call.wa?.phone || ''}?text=${message}" target="_blank" rel="noopener">${ICON.chat}Envoyer${call.wa ? ' à ' + esc(call.wa.name) : ''} par WhatsApp</a>
+        ? `<div class="row"><a class="btn" href="https://wa.me/${waNumber(call.wa?.phone)}?text=${message}" target="_blank" rel="noopener">${ICON.chat}Envoyer${call.wa ? ' à ' + esc(call.wa.name) : ''} par WhatsApp</a>
            <button class="btn light" data-share="${esc(callLink())}" type="button">Autre envoi</button></div>
            <p class="muted"><strong>Après l’envoi, revenez sur cette page</strong> : c’est ici que l’appel arrive. Dès que votre proche touche le lien, son visage apparaît dans l’œil. Il peut aussi scanner ce code.</p>${qrSvg(callLink())}`
         : '';
