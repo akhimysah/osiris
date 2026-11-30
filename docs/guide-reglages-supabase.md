@@ -5,9 +5,14 @@ Comptez une vingtaine de minutes en tout. Rien ici ne demande de savoir programm
 
 Tant qu'ils ne sont pas faits, la nouvelle version reste sur sa branche de travail et le site en ligne ne change pas.
 
-## 1. Faire arriver un code à six chiffres dans l'e-mail (obligatoire)
+## 1. Faire arriver un code à six chiffres dans l'e-mail (facultatif)
 
-Sans ce réglage, l'e-mail de connexion contient un lien au lieu du code que l'application demande.
+Sans ce réglage, l'e-mail de connexion contient un lien à toucher : l'application l'accepte et connecte le parent
+sur l'appareil où il ouvre l'e-mail. Avec ce réglage, l'e-mail contient un code à six chiffres à saisir, ce qui
+permet de se connecter sur un autre appareil que celui où l'on lit ses e-mails.
+
+**À faire après le point 2.** Supabase n'autorise la modification des modèles d'e-mail qu'une fois un vrai service
+d'envoi branché (constaté le 29 novembre 2026, offre gratuite).
 
 1. Ouvrez https://supabase.com/dashboard et choisissez le projet **beyabears**.
 2. Dans le menu de gauche : **Authentication**, puis **Emails** (ou **Email Templates**).

@@ -133,7 +133,7 @@ test('après rechargement la session tient ; l’ancien compte de démonstration
   await page.context().close();
 });
 
-test('« Renvoyer le code » est inactif juste après l’envoi', async () => {
+test('« Renvoyer l’e-mail » est inactif juste après l’envoi', async () => {
   const page = await ouvrirPage(banc.navigateur, '/?app=1');
   await simuler(page);
   await page.evaluate((mail) => COMPTE.formulaire(document.querySelector('#panel'), { email: mail, direct: true }), EMAILS[0]);

@@ -2192,7 +2192,9 @@ if (guestMode) {
 }
 // La famille et les sonneries, une fois la session du parent relue. Un changement de compte recharge la famille.
 COMPTE.pret.then(() => {
-  loadFamily();
+  // Ouverture directe sur les Appels (?go=call, ou retour par le lien de l'e-mail) : l'œil a parlé avant de savoir
+  // qui est connecté ; il le redit une fois la famille lue.
+  loadFamily().then(() => { if (state.screen === 'call' && !guestMode && !call.role && !call.busy && !state.incoming) openCall(); });
   if (!guestCallId) LIGNE.surSonnerie(onRing).catch(() => {});
 });
 COMPTE.surChangement(() => loadFamily());

@@ -1,11 +1,23 @@
-// Compte parent : connexion par un code à six chiffres reçu par e-mail, sans mot de passe,
-// et gestion de la famille (proches, peluches) sur le serveur BeyaBear's (Supabase).
+// Compte parent : connexion sans mot de passe, par l'e-mail que nous envoyons (un lien à toucher, ou un code
+// à six chiffres selon le modèle d'e-mail réglé sur le serveur), et gestion de la famille (proches, peluches)
+// sur le serveur BeyaBear's (Supabase).
 // Chargé avant boutique.js et app.js. Les proches et les peluches n'ont pas de compte : voir ligne.js.
 
 const COMPTE = (() => {
   const URL = 'https://bhvnhgyutxtbfydersda.supabase.co';
   const CLE = 'sb_publishable_fQan965S462Bf8FpnAzE1A_AMsAXEfH'; // clé publique, faite pour être dans la page
-  const client = supabase.createClient(URL, CLE, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+
+  // Le lien de l'e-mail ramène sur cette page avec la session dans l'adresse (après le #). On ne l'accepte pas sur
+  // la page d'un proche ou d'un invité, qui n'ont pas de compte. Un lien expiré ou déjà utilisé revient avec une
+  // erreur : on la retire de l'adresse avant de créer le client, pour qu'elle ne ferme pas une session en cours.
+  const adresse = new URLSearchParams(location.search);
+  const pageInvite = adresse.has('proche') || adresse.has('appel');
+  const retour = new URLSearchParams(location.hash.slice(1));
+  const lienRecu = !pageInvite && retour.has('access_token');
+  let lienRefuse = !pageInvite && (retour.has('error_code') || retour.has('error_description'));
+  if (lienRefuse) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
+
+  const client = supabase.createClient(URL, CLE, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: lienRecu } });
 
   const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem('boozzo.' + cle)) ?? defaut; } catch { return defaut; } };
   const ecrire = (cle, valeur) => { try { localStorage.setItem('boozzo.' + cle, JSON.stringify(valeur)); } catch {} };
@@ -14,7 +26,14 @@ const COMPTE = (() => {
 
   let session = null;
   const ecouteurs = new Set();
-  const pret = client.auth.getSession().then(({ data }) => { session = data.session; }, () => {});
+  const pret = client.auth.getSession().then(async ({ data }) => {
+    session = data.session;
+    // Arrivée par le lien de l'e-mail : même suite qu'après un code validé.
+    if (lienRecu) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+      if (parent()) await noterCompte(session.user.email); else lienRefuse = true;
+    }
+  }, () => {});
   client.auth.onAuthStateChange((_evenement, nouvelle) => {
     const avant = session?.user?.id;
     session = nouvelle;
@@ -43,8 +62,13 @@ const COMPTE = (() => {
     return Object.assign(new Error(MESSAGES[sorte]), { sorte });
   }
 
+  // Où le lien de l'e-mail ramène : l'application, écran Appels, dans la langue en cours.
+  function adresseRetour() {
+    const langue = adresse.get('lang');
+    return location.origin + location.pathname + '?app=1&go=call' + (langue ? '&lang=' + encodeURIComponent(langue) : '');
+  }
   async function envoyerCode(email) {
-    const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: adresseRetour() } });
     if (error) throw erreurCompte(error, 'envoi');
   }
   async function verifierCode(email, code) {
@@ -64,6 +88,13 @@ const COMPTE = (() => {
     return data;
   }
   const famille = ({ parent: prenomParent = null, enfant = null } = {}) => appeler('ma_famille', { p_prenom_parent: prenomParent, p_prenom_enfant: enfant });
+  // Après une connexion : crée ou relit la famille, et note le compte local que lisent le Beya Store et le reste
+  // de l'application.
+  async function noterCompte(email, options = {}) {
+    const fiche = await famille({ parent: options.prenom || null, enfant: options.enfant || null }).catch(() => null);
+    ecrire('account', { email, child: fiche?.prenom_enfant || options.enfant || '', parent: fiche?.prenom_parent || options.prenom || '' });
+    return fiche;
+  }
   const ajouterProche = (prenom) => appeler('ajouter_proche', { p_prenom: prenom });
   const renommerProche = (id, prenom) => appeler('renommer_proche', { p_id: id, p_prenom: prenom });
   const retirerProche = (id) => appeler('retirer_proche', { p_id: id });
@@ -97,20 +128,23 @@ const COMPTE = (() => {
 
     function etapeEmail(message = '') {
       clearInterval(minuteur);
+      // Retour par un lien expiré ou déjà utilisé : on le dit une fois, à la place du formulaire vide.
+      if (!message && lienRefuse) { message = 'Ce lien n’est plus valable. Demandez un nouvel e-mail.'; lienRefuse = false; }
       element.innerHTML = `<div class="compte">
         <label><span>Votre e-mail</span><input name="email" type="email" maxlength="80" placeholder="prenom@exemple.fr" aria-label="Votre adresse e-mail" autocomplete="email" value="${echapper(email)}"></label>
-        <button class="btn" type="button" data-compte="envoyer">Recevoir mon code</button>
+        <button class="btn" type="button" data-compte="envoyer">Recevoir mon e-mail</button>
         <p class="muted" data-compte="message" role="status">${echapper(message)}</p>
-        <p class="muted">Pas de mot de passe : nous vous envoyons un code à six chiffres.</p>
+        <p class="muted">Pas de mot de passe : nous vous envoyons un e-mail pour vous connecter.</p>
         <p class="muted"><a href="confidentialite.html${typeof DEMO_LANG === 'string' && DEMO_LANG !== 'fr' ? '?lang=' + DEMO_LANG : ''}">Confidentialité</a></p></div>`;
     }
     function etapeCode() {
       element.innerHTML = `<div class="compte">
-        <p>Nous avons envoyé un code à six chiffres à <strong>${echapper(email)}</strong></p>
+        <p>Nous avons envoyé un e-mail à <strong>${echapper(email)}</strong></p>
+        <p class="muted">Touchez le lien dans l’e-mail pour vous connecter. Si l’e-mail contient un code à six chiffres, saisissez-le ici.</p>
         <label><span>Code reçu par e-mail</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" aria-label="Code à six chiffres" autocomplete="one-time-code"></label>
         <button class="btn" type="button" data-compte="valider">Valider</button>
         <p class="muted" data-compte="message" role="status"></p>
-        <div class="row"><button class="btn light" type="button" data-compte="renvoyer" disabled>Renvoyer le code</button><button class="btn light" type="button" data-compte="retour">Changer d’adresse</button></div></div>`;
+        <div class="row"><button class="btn light" type="button" data-compte="renvoyer" disabled>Renvoyer l’e-mail</button><button class="btn light" type="button" data-compte="retour">Changer d’adresse</button></div></div>`;
       element.querySelector('input[name="code"]')?.focus({ preventScroll: true });
       const debut = Date.now();
       clearInterval(minuteur);
@@ -126,7 +160,7 @@ const COMPTE = (() => {
       if (champ) email = champ.value.trim();
       if (!EMAIL.test(email)) return dire('Adresse e-mail incomplète.');
       occupe = true;
-      dire('Envoi du code…');
+      dire('Envoi de l’e-mail…');
       try {
         await envoyerCode(email);
         ecrire('email', email);
@@ -146,9 +180,7 @@ const COMPTE = (() => {
       dire('Vérification…');
       try {
         await verifierCode(email, code);
-        const fiche = await famille({ parent: options.prenom || null, enfant: options.enfant || null }).catch(() => null);
-        // Le Beya Store et le reste de l'application lisent ce compte local.
-        ecrire('account', { email, child: fiche?.prenom_enfant || options.enfant || '', parent: fiche?.prenom_parent || options.prenom || '' });
+        const fiche = await noterCompte(email, options);
         clearInterval(minuteur);
         if (options.surConnecte) options.surConnecte(fiche);
       } catch (erreur) {
@@ -169,6 +201,12 @@ const COMPTE = (() => {
       if (evenement.target.name === 'code') valider(); else envoyer();
     };
     etapeEmail();
+    // Le formulaire peut s'afficher avant que le lien de l'e-mail ait été contrôlé : s'il est refusé, on le dit ici.
+    pret.then(() => {
+      if (!lienRefuse || occupe || !element.querySelector('input[name="email"]')) return;
+      lienRefuse = false;
+      dire('Ce lien n’est plus valable. Demandez un nouvel e-mail.');
+    });
     if (options.direct && EMAIL.test(email)) envoyer();
   }
 
