@@ -3,9 +3,9 @@
 // requête : le site se charge toujours depuis le réseau, jamais depuis une vieille copie.
 
 const TEXTES = {
-  fr: { appel: (de) => `${de} vous appelle`, appelCorps: 'Touchez pour répondre.', manque: (de) => `Appel manqué de ${de}`, manqueCorps: 'Touchez pour rappeler.', message: (de) => `Nouveau message de ${de}`, messageCorps: 'Touchez pour le regarder.' },
-  en: { appel: (de) => `${de} is calling you`, appelCorps: 'Tap to answer.', manque: (de) => `Missed call from ${de}`, manqueCorps: 'Tap to call back.', message: (de) => `New message from ${de}`, messageCorps: 'Tap to watch it.' },
-  es: { appel: (de) => `${de} te está llamando`, appelCorps: 'Toca para responder.', manque: (de) => `Llamada perdida de ${de}`, manqueCorps: 'Toca para devolver la llamada.', message: (de) => `Nuevo mensaje de ${de}`, messageCorps: 'Toca para verlo.' },
+  fr: { appel: (de) => `${de} vous appelle`, appelCorps: 'Touchez pour répondre.', manque: (de) => `Appel manqué de ${de}`, manqueCorps: 'Touchez pour rappeler.', message: (de) => `Nouveau message de ${de}`, messageCorps: 'Touchez pour le regarder.', fil: (de) => `${de} a publié dans le Fil`, filCorps: 'Touchez pour voir.' },
+  en: { appel: (de) => `${de} is calling you`, appelCorps: 'Tap to answer.', manque: (de) => `Missed call from ${de}`, manqueCorps: 'Tap to call back.', message: (de) => `New message from ${de}`, messageCorps: 'Tap to watch it.', fil: (de) => `${de} posted in the Feed`, filCorps: 'Tap to see it.' },
+  es: { appel: (de) => `${de} te está llamando`, appelCorps: 'Toca para responder.', manque: (de) => `Llamada perdida de ${de}`, manqueCorps: 'Toca para devolver la llamada.', message: (de) => `Nuevo mensaje de ${de}`, messageCorps: 'Toca para verlo.', fil: (de) => `${de} publicó en el Hilo`, filCorps: 'Toca para verlo.' },
 };
 const textes = () => TEXTES[String(self.navigator?.language || 'fr').slice(0, 2)] || TEXTES.fr;
 
@@ -27,6 +27,7 @@ function afficher(charge) {
   // L'appel manqué remplace la notification d'appel, sous la même étiquette.
   if (charge.type === 'manque') return self.registration.showNotification(t.manque(de), { ...commun, body: t.manqueCorps, tag: 'appel', renotify: false });
   if (charge.type === 'message') return self.registration.showNotification(t.message(de), { ...commun, body: t.messageCorps, tag: 'message', renotify: true });
+  if (charge.type === 'fil') return self.registration.showNotification(t.fil(de), { ...commun, body: t.filCorps, tag: 'fil', renotify: true });
   return self.registration.showNotification('BeyaBear’s', { ...commun, tag: 'divers' });
 }
 

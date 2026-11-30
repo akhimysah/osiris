@@ -1,13 +1,14 @@
 // BeyaBear's : messages vidéo et vocaux. Délivre des adresses signées, de courte durée, pour déposer ou lire un fichier.
 // Le stockage est privé : cette fonction vérifie d'abord l'accès (jeton d'un proche, secret d'une peluche,
 // session d'un parent) auprès de la base, qui applique toutes les règles. Elle efface aussi les fichiers des
-// messages supprimés.
+// messages supprimés. Elle sert aussi le Fil du cercle (publier, lister avec les adresses des photos et vidéos).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const ORIGINES = ["https://akhimysah.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
 const BUCKET = "messages";
 const LECTURE_S = 300;
+const FIL_S = 900;
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 function entetes(origine: string | null) {
@@ -107,6 +108,32 @@ Deno.serve(async (req: Request) => {
     const lecture = await admin.storage.from(BUCKET).createSignedUrl(chemin, LECTURE_S);
     if (lecture.error) return refus(undefined, origine);
     return rep({ url: lecture.data.signedUrl }, 200, origine);
+  }
+  // ---------- Le Fil du cercle ----------
+  if (c.action === "fil-publier") {
+    const { data, error } = await admin.rpc("fil_preparer", {
+      p_sorte: texte(c.sorte, 10), p_duree: entier(c.duree), p_poids: entier(c.poids), p_type: texte(c.type, 40),
+      p_legende: typeof c.legende === "string" ? c.legende.slice(0, 400) : "", ...acces,
+    });
+    if (error) return refus(error.code, origine);
+    const depot = await admin.storage.from(BUCKET).createSignedUploadUrl(data.chemin);
+    if (depot.error) return refus(undefined, origine);
+    return rep({ id: data.id, envoi: { url: depot.data.signedUrl, token: depot.data.token, chemin: data.chemin } }, 200, origine);
+  }
+  if (c.action === "fil") {
+    const avant = typeof c.avant === "string" && c.avant.length <= 40 && !Number.isNaN(Date.parse(c.avant)) ? c.avant : null;
+    const { data, error } = await admin.rpc("fil_liste", { p_avant: avant, ...acces });
+    if (error) return refus(error.code, origine);
+    const pubs: Record<string, unknown>[] = Array.isArray(data?.publications) ? data.publications : [];
+    const adresses = new Map<string, string>();
+    if (pubs.length) {
+      const signees = await admin.storage.from(BUCKET).createSignedUrls(pubs.map((p) => String(p.chemin)), FIL_S);
+      if (signees.error) return refus(undefined, origine);
+      for (const s of signees.data ?? []) if (s.path && s.signedUrl) adresses.set(s.path, s.signedUrl);
+    }
+    // Le chemin du fichier ne sort pas du serveur : seule l'adresse signée, de courte durée, est donnée.
+    const publications = pubs.map(({ chemin, ...reste }) => ({ ...reste, url: adresses.get(String(chemin)) ?? null }));
+    return rep({ ...data, publications }, 200, origine);
   }
   return rep({ erreur: "requete" }, 400, origine);
 });

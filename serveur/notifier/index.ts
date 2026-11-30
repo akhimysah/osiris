@@ -1,4 +1,4 @@
-// BeyaBear's : envoie les notifications sur les téléphones (appel entrant, appel manqué, nouveau message).
+// BeyaBear's : envoie les notifications sur les téléphones (appel entrant, appel manqué, nouveau message, publication dans le Fil).
 // Seule la base peut déclencher un envoi : elle présente un secret gardé dans son coffre. La paire de clés du
 // serveur est créée ici au premier usage et gardée dans le coffre ; la clé privée ne quitte jamais le serveur.
 // Le message est chiffré pour le téléphone destinataire : les services de Google ou d'Apple ne peuvent pas le lire.
@@ -9,7 +9,7 @@ import { creerCles, envoyer } from "./webpush.js";
 const ORIGINES = ["https://akhimysah.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
 const SUJET = "https://akhimysah.github.io/osiris/beyabears/";
 // Durée pendant laquelle le service de notification garde le message si le téléphone est éteint.
-const DUREE_S: Record<string, number> = { appel: 45, manque: 6 * 3600, message: 24 * 3600 };
+const DUREE_S: Record<string, number> = { appel: 45, manque: 6 * 3600, message: 24 * 3600, fil: 24 * 3600 };
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 function entetes(origine: string | null) {
@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
     if (!Array.isArray(cibles) || !cibles.length) return rep({ envoyes: 0 }, 200, origine);
     const message = JSON.stringify({ type, de: String(c.charge.de ?? "").slice(0, 40), appel: uuid(c.charge.appel) });
     const paire = await cles();
-    const issues = await Promise.all(cibles.map((cible) => envoyer(cible, message, paire, { sujet: SUJET, dureeS: DUREE_S[type], urgence: type === "message" ? "normal" : "high" })));
+    const issues = await Promise.all(cibles.map((cible) => envoyer(cible, message, paire, { sujet: SUJET, dureeS: DUREE_S[type], urgence: type === "appel" || type === "manque" ? "high" : "normal" })));
     // Les téléphones qui ont retiré leur abonnement sont oubliés.
     const revoques = cibles.filter((_, i) => issues[i] === "revoque" || issues[i] === "refuse").map((cible) => cible.id);
     if (revoques.length) await admin.rpc("push_retirer", { p_ids: revoques });

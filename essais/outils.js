@@ -95,6 +95,13 @@ const sessionParent = async (page, numero = 1) => (await requete(page, '/auth/v1
 // Remet la famille du parent à vide sans supprimer son compte.
 async function vider(page, jeton) {
   const { data } = await rpc(page, 'ma_famille', {}, jeton);
+  // Le Fil : les publications de l'organisateur et de la peluche ne partent pas avec les proches.
+  for (let i = 0; i < 6; i++) {
+    const fil = (await requete(page, '/functions/v1/messages', { corps: { action: 'fil' }, jeton })).data;
+    if (!fil?.publications?.length) break;
+    for (const p of fil.publications) await rpc(page, 'fil_supprimer', { p_id: p.id }, jeton);
+  }
+  await rpc(page, 'fil_regler', { p_publier: 'tous' }, jeton);
   for (const p of data?.proches || []) await rpc(page, 'retirer_proche', { p_id: p.id }, jeton);
   for (const p of data?.peluches || []) await rpc(page, 'retirer_peluche', { p_id: p.id }, jeton);
 }
@@ -156,6 +163,26 @@ async function envoyerMessage(page, acces, { sorte = 'video', duree = 5, type = 
   const c = await rpc(page, 'message_confirmer', { p_id: r.data.id, ...argsAcces(acces) }, acces.parent || null);
   return { ...c, id: r.data.id };
 }
+// ---------- Le Fil ----------
+// Publie une photo (par défaut) ou une vidéo : prépare, dépose, confirme. Rend la première étape qui échoue, ou la confirmation.
+async function publier(page, acces, { sorte = 'photo', duree = sorte === 'video' ? 5 : undefined, type = sorte === 'video' ? 'video/webm' : 'image/jpeg', octets = 1500, poids = null, legende = '', confirmer = true, deposer = true } = {}) {
+  const r = await fonctionMessages(page, acces, { action: 'fil-publier', sorte, duree, poids: poids ?? octets, type, legende });
+  if (r.status !== 200) return r;
+  if (deposer) {
+    const depot = await page.evaluate(async ({ url, type, octets }) => {
+      const corps = new Uint8Array(octets).map((_, i) => (i * 5 + 1) % 251);
+      const reponse = await fetch(url, { method: 'PUT', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: corps });
+      return { status: reponse.status, texte: (await reponse.text()).slice(0, 200) };
+    }, { url: r.data.envoi.url, type, octets });
+    if (depot.status >= 300) return { status: depot.status, data: depot.texte, id: r.data.id };
+  }
+  if (!confirmer) return { ...r, id: r.data.id };
+  const c = await rpc(page, 'fil_confirmer', { p_id: r.data.id, ...argsAcces(acces) }, acces.parent || null);
+  return { ...c, id: r.data.id };
+}
+const lireFil = async (page, acces, avant = undefined) => (await fonctionMessages(page, acces, { action: 'fil', avant })).data;
+const filRpc = (page, nom, acces, args = {}) => rpc(page, nom, { ...args, ...argsAcces(acces) }, acces.parent || null);
+
 const listerMessages = async (page, acces) => (await rpc(page, 'messages_liste', argsAcces(acces), acces.parent || null)).data;
 // Lit un message : rend { status, octets, debut } (taille et premiers octets du fichier), ou le refus du serveur.
 async function lireMessage(page, acces, id) {
@@ -202,6 +229,7 @@ async function finClub(page, jetonParent) {
 }
 
 module.exports = {
+  publier, lireFil, filRpc,
   evenementStripe, rendreMembre, finClub, clientDe, abonnement, instant,
   fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces,
   simulerCode, sessionParent, sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };
