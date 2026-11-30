@@ -32,6 +32,9 @@ const GROUPE = (() => {
   let local = null, canal = null, ice = null, muet = false;
   const pairs = new Map(); // clé d'un participant → { pc, flux }
   let battement = 0, attente = 0, dernierCoucou = 0, dessine = '';
+  let tourRelire = 0, changeLe = 0, echecs = 0; // pour écarter une réponse du serveur arrivée trop tard
+  let sourd = ''; // l'appel dont on a quitté la sonnerie : il ne resonne pas
+  let dernierBloc = ''; // le bouton tel que l'écran Appels l'affiche
 
   const role = () => LIGNE.moi().role;
   const langue = () => (typeof DEMO_LANG === 'string' && T[DEMO_LANG] ? DEMO_LANG : 'fr');
@@ -50,8 +53,16 @@ const GROUPE = (() => {
   // ---------- Le salon, relu sur le serveur ----------
   async function relire() {
     if (!membre()) { if (etape !== 'repos') finir(''); salon = null; return; }
-    const { data, error } = await appeler('salon_etat');
-    if (error) return;
+    const tour = ++tourRelire, debut = Date.now();
+    const { data, error } = await appeler('salon_etat', { p_vivant: etape === 'dedans' });
+    // Une réponse demandée avant que j'entre ou sorte, ou doublée par une plus récente, ne vaut plus rien.
+    if (tour !== tourRelire || debut < changeLe) return;
+    if (error) {
+      // Lien retiré, ou serveur injoignable depuis vingt secondes : on ne reste pas en appel, caméra ouverte, pour rien.
+      if (etape === 'dedans' && (error.code === 'P0002' || ++echecs >= 5)) finir(error.code === 'P0002' ? '' : TEXTES.reseau);
+      return;
+    }
+    echecs = 0;
     salon = data || null;
     const m = fiche();
     if (etape === 'dedans') {
@@ -65,17 +76,18 @@ const GROUPE = (() => {
     }
     if (etape === 'sonne') {
       // Personne n'est plus dedans, ou la sonnerie a assez duré : elle s'arrête. On pourra encore rejoindre l'appel.
-      if (!salon || m?.etat !== 'sonne' || !salon.sonne) { etape = 'repos'; ringStop(); if (ecran()) ouvrir(); else redessinerAppels(); }
+      if (!salon || m?.etat !== 'sonne' || !salon.sonne) { etape = 'repos'; ringStop(); clearInterval(battement); battement = 0; if (ecran()) ouvrir(); else redessinerAppels(); }
       return;
     }
     if (etape === 'repos' || etape === 'choix') {
-      if (salon && m?.etat === 'sonne' && salon.sonne && !prisAilleurs()) return entrant();
+      if (salon && m?.etat === 'sonne' && salon.sonne && salon.id !== sourd && !prisAilleurs()) return entrant();
       if (ecran()) dessiner();
       else redessinerAppels();
     }
   }
   const prevenir = () => { clearTimeout(attente); attente = setTimeout(relire, 300); };
-  const redessinerAppels = () => { if (typeof state !== 'undefined' && state.screen === 'call' && typeof renderCall === 'function') renderCall(); };
+  // L'écran Appels n'est redessiné que si son bouton doit changer : une saisie en cours n'y est pas effacée pour rien.
+  const redessinerAppels = () => { if (typeof state !== 'undefined' && state.screen === 'call' && typeof renderCall === 'function' && blocHtml() !== dernierBloc) renderCall(); };
 
   // ---------- Caméra et micro ----------
   async function prendre() {
@@ -104,7 +116,7 @@ const GROUPE = (() => {
   function liaison(cle) {
     fermerPair(cle);
     const pc = new RTCPeerConnection({ iceServers: ice || state.iceServers });
-    const p = { pc, flux: null };
+    const p = { pc, flux: null, ne: Date.now(), n: '' };
     pairs.set(cle, p);
     local.getTracks().forEach((piste) => pc.addTrack(piste, local));
     pc.ontrack = (e) => { if (pairs.get(cle) !== p) return; p.flux = e.streams[0]; dessiner(); };
@@ -115,30 +127,50 @@ const GROUPE = (() => {
     };
     return p;
   }
+  // Une liaison établie, ou en train de s'établir depuis peu : on n'y touche pas.
+  const saine = (cle) => { const p = pairs.get(cle), e = p?.pc.connectionState; return e === 'connected' || ((e === 'new' || e === 'connecting') && Date.now() - p.ne < 12000); };
+  // Chaque proposition porte un numéro : la réponse à une ancienne proposition ne se pose pas sur une nouvelle liaison.
   async function offrir(cle) {
     const p = liaison(cle);
+    p.n = crypto.randomUUID();
     try {
       await p.pc.setLocalDescription(await p.pc.createOffer());
       await iceComplete(p.pc);
-      if (pairs.get(cle) === p) envoyer({ type: 'offer', vers: cle, sdp: p.pc.localDescription.sdp });
-    } catch { fermerPair(cle); }
+      if (pairs.get(cle) === p) envoyer({ type: 'offer', vers: cle, n: p.n, sdp: p.pc.localDescription.sdp });
+    } catch { if (pairs.get(cle) === p) fermerPair(cle); }
   }
-  async function accepter(cle, sdp) {
+  async function accepter(cle, sdp, n) {
     const p = liaison(cle);
+    p.n = String(n || '');
     try {
       await p.pc.setRemoteDescription({ type: 'offer', sdp });
       await p.pc.setLocalDescription(await p.pc.createAnswer());
       await iceComplete(p.pc);
-      if (pairs.get(cle) === p) envoyer({ type: 'answer', vers: cle, sdp: p.pc.localDescription.sdp });
-    } catch { fermerPair(cle); }
+      if (pairs.get(cle) === p) envoyer({ type: 'answer', vers: cle, n: p.n, sdp: p.pc.localDescription.sdp });
+    } catch { if (pairs.get(cle) === p) fermerPair(cle); }
   }
   // Un message du canal du salon. Seuls ses participants connaissent ce canal ; on n'écoute que ceux de la fiche.
-  function recu(m) {
-    if (etape !== 'dedans' || !m?.de || m.de === moi() || (m.vers && m.vers !== moi()) || !fiche(m.de)) return;
-    if (m.type === 'coucou') return moi() < m.de ? offrir(m.de) : envoyer({ type: 'pret', vers: m.de });
-    if (m.type === 'pret') return moi() < m.de ? offrir(m.de) : null;
-    if (m.type === 'offer' && typeof m.sdp === 'string') return accepter(m.de, m.sdp);
-    if (m.type === 'answer' && typeof m.sdp === 'string') return pairs.get(m.de)?.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
+  // On ne se relie qu'à quelqu'un que le serveur dit « dans l'appel » : un invité qui a refusé, ou un membre retiré,
+  // ne peut pas se faire envoyer l'image en douce. (Entre participants, chacun se fie à la clé annoncée par l'autre.)
+  async function recu(m, relu = false) {
+    if (etape !== 'dedans' || !m?.de || m.de === moi() || (m.vers && m.vers !== moi())) return;
+    const f = fiche(m.de);
+    if (!f) return;
+    if (f.etat !== 'dedans') {
+      // Il vient peut-être d'entrer : on relit la fiche une fois avant de décider.
+      if (relu) return;
+      await relire();
+      return recu(m, true);
+    }
+    if (m.type === 'coucou') return saine(m.de) ? null : moi() < m.de ? offrir(m.de) : envoyer({ type: 'pret', vers: m.de });
+    if (m.type === 'pret') return moi() < m.de && !saine(m.de) ? offrir(m.de) : null;
+    // Seul celui dont la clé vient en premier propose : une proposition venue de l'autre sens est ignorée.
+    if (m.type === 'offer' && typeof m.sdp === 'string') return m.de < moi() ? accepter(m.de, m.sdp, m.n) : null;
+    if (m.type === 'answer' && typeof m.sdp === 'string') {
+      const p = pairs.get(m.de);
+      if (p && p.n === m.n && p.pc.signalingState === 'have-local-offer') p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
+      return;
+    }
     if (m.type === 'bye') { fermerPair(m.de); return dessiner(); }
   }
   // La fiche vient d'être relue : on lâche ceux qui sont partis, on se rappelle à ceux qu'on n'a pas encore joints.
@@ -150,7 +182,7 @@ const GROUPE = (() => {
 
   // ---------- Entrer, sortir ----------
   async function entrer() {
-    etape = 'dedans'; message = '';
+    etape = 'dedans'; message = ''; changeLe = Date.now(); echecs = 0;
     const id = salon.id;
     if (typeof stopRecognizer === 'function') stopRecognizer();
     keepAwake(true);
@@ -179,7 +211,7 @@ const GROUPE = (() => {
   function finir(texte, prevenirServeur = false) {
     const id = salon?.id, etait = etape;
     fermerTout();
-    etape = 'repos'; message = texte;
+    etape = 'repos'; message = texte; changeLe = Date.now();
     if (prevenirServeur && id) appeler('salon_quitter', { p_id: id });
     if (etait === 'dedans' && typeof state !== 'undefined' && state.wake && typeof startWake === 'function') setTimeout(startWake, 800);
     if (ecran()) ouvrir(); else redessinerAppels();
@@ -191,7 +223,8 @@ const GROUPE = (() => {
     dessiner();
     if (!(await prendre())) { etape = 'choix'; return dessiner(); }
     const { data, error } = await appeler('salon_ouvrir', { p_id: crypto.randomUUID(), p_invites: [...choisis] });
-    if (etape !== 'appel') return lacher();
+    // Parti pendant la préparation : l'appel tout juste ouvert est refermé, pour ne faire sonner personne dans le vide.
+    if (etape !== 'appel') { lacher(); if (data?.id) appeler('salon_quitter', { p_id: data.id }); return; }
     if (error || !data) { lacher(); etape = 'choix'; message = erreur(error); if (error?.code === '55P03') relire(); return dessiner(); }
     salon = data;
     entrer();
@@ -203,12 +236,18 @@ const GROUPE = (() => {
     stopCamera(); stopSpeaking();
     if (!ecran()) go('groupe');
     else dessiner();
+    if (etape !== 'sonne') return; // l'écran n'a pas pu s'ouvrir
     ringStart();
+    // Pendant la sonnerie, la fiche est relue souvent : elle s'arrête vite si l'appel s'arrête.
+    clearInterval(battement);
+    battement = setInterval(relire, 5000);
   }
   async function repondre(oui) {
     if (!salon) return;
     const id = salon.id;
     ringStop();
+    clearInterval(battement); battement = 0;
+    changeLe = Date.now();
     NOTIFS.ranger();
     if (!oui) {
       etape = 'repos'; message = '';
@@ -220,7 +259,7 @@ const GROUPE = (() => {
     dessiner();
     if (!(await prendre())) { etape = 'choix'; return dessiner(); }
     const { data, error } = await appeler('salon_repondre', { p_id: id, p_accepte: true });
-    if (etape !== 'appel') return lacher();
+    if (etape !== 'appel') { lacher(); if (data?.id) appeler('salon_quitter', { p_id: id }); return; }
     if (error || !data) { lacher(); etape = 'choix'; message = error?.code === '55P03' ? TEXTES.ailleurs : error?.code === 'P0002' ? TEXTES.fini : TEXTES.reseau; return dessiner(); }
     salon = data;
     entrer();
@@ -325,14 +364,18 @@ const GROUPE = (() => {
   }
   // On quitte l'écran : un appel en cours est raccroché, une sonnerie se tait (l'appel reste rejoignable).
   function quitter() {
-    if (etape === 'dedans' || etape === 'appel') { const id = salon?.id; fermerTout(); if (id) appeler('salon_quitter', { p_id: id }); }
-    else ringStop();
-    etape = 'repos'; message = '';
+    const etait = etape;
+    if (etape === 'dedans') { const id = salon?.id; fermerTout(); if (id) appeler('salon_quitter', { p_id: id }); }
+    else if (etape === 'appel') fermerTout(); // l'appel en préparation sera refermé dès que le serveur aura répondu
+    else { if (etape === 'sonne') sourd = salon?.id || ''; ringStop(); clearInterval(battement); battement = 0; }
+    etape = 'repos'; message = ''; changeLe = Date.now();
+    if (etait === 'dedans' && typeof state !== 'undefined' && state.wake && typeof startWake === 'function') setTimeout(startWake, 800);
   }
   // Le bouton de l'écran Appels.
+  const blocHtml = () => (membre() ? `<div class="row"><button class="btn light" type="button" data-go="groupe">${ICON.call}${rejoignable() ? 'Rejoindre l’appel de groupe' : 'Appel à plusieurs'}</button></div>` : '');
   function bloc() {
-    if (!membre()) return '';
-    return `<div class="row"><button class="btn light" type="button" data-go="groupe">${ICON.call}${rejoignable() ? 'Rejoindre l’appel de groupe' : 'Appel à plusieurs'}</button></div>`;
+    dernierBloc = blocHtml();
+    return dernierBloc;
   }
 
   document.addEventListener('click', (evenement) => {

@@ -183,6 +183,9 @@ const backButton = '<button class="back" data-go="menu" type="button">‹ Accuei
 
 // Écran courant de l'œil ; le style s'en sert pour le bouton de retour de l'écran rond.
 function setScreen(name) {
+  // Quitter l'écran « Famille », par quelque chemin que ce soit (contrôle parental compris), raccroche l'appel de
+  // groupe : la caméra et le micro ne restent jamais ouverts derrière un autre écran.
+  if (state.screen === 'groupe' && name !== 'groupe') GROUPE.quitter();
   state.screen = name;
   document.body.dataset.screen = name;
   // Sur téléphone, l'œil dans la peluche est trop petit pour lire : dès qu'une application s'ouvre, l'œil passe en grand.
@@ -202,7 +205,6 @@ function go(name, options = {}) {
   if (state.screen === 'fil') FIL.annuler(); // une publication en préparation libère la caméra
   if (state.screen === 'ecrits' && name !== 'ecrits') ECRITS.fermer();
   if (state.screen === 'videos' && name !== 'videos') VIDEOS.fermer();
-  if (state.screen === 'groupe' && name !== 'groupe') GROUPE.quitter(); // un appel de groupe en cours est raccroché
   $('.flood')?.remove();
   endCall(true, false);
   stopCamera();
@@ -923,7 +925,7 @@ const CHAT_ERRORS = {
   trop_de_demandes: 'Trop de demandes pour l’instant. Réessayez dans une minute.',
 };
 async function ask(text) {
-  if (call.role || call.busy) return toast('Dites « raccroche » pour terminer l’appel.');
+  if (call.role || call.busy || GROUPE.actif) return toast('Dites « raccroche » pour terminer l’appel.');
   if (state.incoming) return;
   if (state.screen !== 'chat') {
     stopCamera();
@@ -1758,7 +1760,7 @@ function ringStop() {
   document.title = pageTitle;
 }
 function showIncoming(incoming) {
-  if (GROUPE.actif) return; // déjà dans un appel de groupe : l'appel à deux ne s'impose pas par-dessus
+  if (['dedans', 'appel'].includes(GROUPE.etape)) return; // déjà dans un appel de groupe : l'appel à deux ne s'impose pas par-dessus
   // Un enregistrement ou une lecture de message cède la place à l'appel.
   MSG.annuler();
   MSG.stopLecture();

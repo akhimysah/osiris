@@ -49,3 +49,19 @@ passe par un canal en direct au nom du salon, connu de ses seuls membres ; les r
 ## Laissé au constructeur
 
 Mise en page des visages, textes, reprise d'une liaison tombée.
+
+## Ce qui a été construit, et les écarts
+
+- Construit : `beyabears/groupe.js`, migrations `20261130200000_salons.sql` et `20261130210000_salons_relecture.sql`.
+  Essais : `essais/26-groupe.test.js` (dont un vrai appel à trois entre trois navigateurs). Images :
+  `docs/images/appel-de-groupe-dans-loeil.png`.
+- Une tuile « Famille » et un bouton « Appel à plusieurs » sur l'écran Appels. Dans l'œil, six personnes au plus
+  sont proposées (pas de seconde page).
+- L'organisateur peut être invité : il est prévenu par son canal et par la notification d'appel.
+- Limites : quinze secondes entre deux appels de groupe d'un cercle, douze par heure, quarante par jour ; deux heures
+  par appel. Une même personne n'est dans l'appel que sur un appareil à la fois.
+- Quitter l'écran « Famille », par quelque chemin que ce soit, raccroche (caméra et micro rendus). L'appel à
+  plusieurs, comme l'appel à deux, ne compte pas dans le temps d'écran.
+- Entre participants, chacun se fie à la clé annoncée par l'autre sur le canal du salon : un participant malveillant
+  du même appel pourrait perturber une liaison. On ne se relie jamais à quelqu'un que le serveur ne dit pas « dedans ».
+- Pas fait : appel de groupe par la voix (« raccroche »), plus de quatre personnes, traduction, mascotte d'appel.

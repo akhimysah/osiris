@@ -33,3 +33,8 @@ ou attendre le lendemain.
   **Retirer ensuite cette désignation** : ce compte ne doit pas pouvoir toucher au catalogue de tous.
 - Un envoi de vidéo abandonné occupe une place « en cours » pendant deux heures (trois au plus par cercle). Si un essai
   interrompu en laisse, effacer les fiches `public.videos` non prêtes de la famille d'essai.
+
+## Appels de groupe
+
+- `26-groupe.test.js`. Réservé au Club (`ESSAI_CLUB_DEJA=1`, comme pour Beya Vidéos). Un cercle ouvre douze appels de
+  groupe par heure au plus : après plusieurs passages, effacer les lignes `public.salons` de la famille d'essai.

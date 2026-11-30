@@ -74,7 +74,10 @@ test('dans l’œil : « Courtes » joue tout de suite, on passe à la suivante 
   await pl.locator('#screen [data-bv-coeur].aime').waitFor();
   await pl.click('#screen [data-bv-retour]');
   await pl.locator('#screen [data-bv-rayon="preferees"]').waitFor();
-  assert.equal((await liste(L)).videos.filter((v) => v.coeur).length, 1);
+  // Le cœur part vers le serveur pendant que l'enfant continue : on lui laisse le temps d'arriver.
+  let coeurs = 0;
+  for (const fin = Date.now() + 8000; Date.now() < fin && coeurs !== 1; await pause(300)) coeurs = (await liste(L)).videos.filter((v) => v.coeur).length;
+  assert.equal(coeurs, 1);
   await pl.click('#screen [data-bv-rayon="preferees"]');
   assert.equal(await pl.locator('#screen .bvGrille button').count(), 1);
   await photo(pl, 'v3-preferees');

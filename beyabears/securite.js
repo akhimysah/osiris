@@ -2,7 +2,7 @@
 // code demandé avant d'installer. Chargé avant app.js : go() appelle guard() avant d'ouvrir une application.
 // Démonstration : tout reste sur l'appareil. Le code est gardé en clair par le navigateur : ce n'est pas une vraie protection.
 
-const SEC_FREE = ['home', 'menu', 'secure', 'store', 'clock', 'call']; // toujours ouverts : on peut toujours appeler un parent
+const SEC_FREE = ['home', 'menu', 'secure', 'store', 'clock', 'call', 'groupe']; // toujours ouverts : on peut toujours appeler un parent
 const SEC_LIMITS = [[0, 'Sans limite'], [30, '30 min'], [60, '1 h'], [120, '2 h']];
 const sec = () => ({ pin: '', limit: 0, bedtime: false, askInstall: false, blocked: [], ...store.get('secure', {}) });
 const secSave = (patch) => store.set('secure', { ...sec(), ...patch });

@@ -23,7 +23,8 @@ beforeEach(async () => {
   M = { jeton: mamie.jeton };
   P = { jeton: papi.jeton };
   L = { peluche: peluche.id, secret: peluche.secret };
-  // Un salon laissé ouvert par l'essai précédent est fermé : chacun le quitte.
+  // Un salon laissé ouvert par l'essai précédent est fermé : chacun le quitte. (Quinze secondes entre deux appels.)
+  await pause(15500);
   for (const acces of [L, M, P, O]) { const s = (await filRpc(vide, 'salon_etat', acces)).data; if (s) await filRpc(vide, 'salon_quitter', acces, { p_id: s.id }); }
 });
 after(async () => {
@@ -71,6 +72,7 @@ test('un salon : tout le monde sonne, chacun répond, refuse ou rejoint plus tar
   assert.equal((await S('salon_repondre', { jeton: 'f'.repeat(64) }, { p_id: salon.id, p_accepte: true })).data.code, 'P0002');
   assert.equal(etats((await S('salon_repondre', M, { p_id: salon.id, p_accepte: true })).data).Mamie, 'dedans');
   assert.equal((await S('salon_repondre', M, { p_id: salon.id, p_accepte: true })).data.code, '55P03', 'la même personne ne répond pas sur deux appareils à la fois');
+  assert.equal(etats((await S('salon_repondre', M, { p_id: salon.id, p_accepte: false })).data).Mamie, 'dedans', 'un refus venu d’un second appareil ne fait pas sortir le premier');
   assert.equal(etats((await S('salon_repondre', P, { p_id: salon.id, p_accepte: false })).data).Papi, 'refuse');
   // Papi change d'avis : il rejoint l'appel qui dure encore.
   assert.equal(etats((await S('salon_repondre', P, { p_id: salon.id, p_accepte: true })).data).Papi, 'dedans');
@@ -79,6 +81,9 @@ test('un salon : tout le monde sonne, chacun répond, refuse ou rejoint plus tar
   await S('salon_quitter', M, { p_id: salon.id });
   await S('salon_quitter', P, { p_id: salon.id });
   assert.equal(await etat(M), null, 'le dernier parti ferme le salon');
+  // Pas de rafale : il faut quinze secondes entre deux appels de groupe d'un même cercle.
+  assert.equal((await ouvrir(L, [cM()])).data.code, '57014');
+  await pause(15500);
   // Entre membres coupés : un membre n'invite plus un autre membre, mais toujours l'enfant et l'organisateur.
   await rpc(vide, 'cercle_reglages', { p_appels_membres: false }, moi);
   assert.equal((await ouvrir(M, [cP()])).data.code, '42501');
@@ -122,8 +127,12 @@ test('à l’écran : la peluche appelle Mamie et Papi, les trois se voient ; Pa
   await photo('g2-sonne');
   await pm.locator('#screen [data-gp="repondre"]').click({ force: true }); // le bouton de l'œil bat au rythme de la sonnerie
   await visages(pl, 1);
+  const liaisonMamie = await pl.evaluate(() => document.querySelector('#screen .gpTuile[data-cle] video').srcObject.id);
   await pp.click('#panel [data-gp="repondre"]');
   await Promise.all([visages(pl, 2), visages(pm, 2), visages(pp, 2)]);
+  // L'arrivée de Papi ne refait pas la liaison déjà établie avec Mamie.
+  await pause(6000);
+  assert.equal(await pl.evaluate((cle) => document.querySelector(`#screen .gpTuile[data-cle="${cle}"] video`).srcObject.id, cM()), liaisonMamie);
   assert.deepEqual((await pl.locator('#screen .gpTuile[data-cle] span').allTextContents()).sort(), ['Mamie', 'Papi']);
   assert.match(await pm.locator('#gpListe').textContent(), /Lina.*dans l’appel/s);
   assert.equal(await pm.locator('#gpMoi').evaluate((v) => v.videoWidth > 0), true, 'Mamie se voit elle-même');
@@ -132,8 +141,10 @@ test('à l’écran : la peluche appelle Mamie et Papi, les trois se voient ; Pa
   await pp.click('#panel [data-gp="raccrocher"]');
   await Promise.all([visages(pl, 1), visages(pm, 1)]);
   assert.equal(await pp.evaluate(() => GROUPE.etape), 'choix');
-  // La peluche raccroche : Mamie, restée seule, voit l'appel se terminer ; plus aucune caméra ouverte.
-  await pl.click('#screen [data-gp="raccrocher"]');
+  // La peluche est emmenée sur un autre écran sans raccrocher (contrôle parental, par exemple) : l'appel est
+  // raccroché, sa caméra rendue. Mamie, restée seule, voit l'appel se terminer.
+  await pl.evaluate(() => setScreen('secure'));
+  assert.deepEqual(await pl.evaluate(() => [GROUPE.etape, typeof SEC_FREE !== 'undefined' && SEC_FREE.includes('groupe')]), ['repos', true]);
   await pm.locator('#gpEtat', { hasText: 'L’appel est terminé.' }).waitFor({ timeout: 25000 });
   assert.equal(await pm.evaluate(() => GROUPE.actif), false);
   assert.equal((await filRpc(vide, 'salon_etat', M)).data, null);
