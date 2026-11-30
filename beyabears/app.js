@@ -1339,6 +1339,7 @@ function renderCall() {
     body = state.me
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
          <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.fil}Le Fil</button></div>
+         ${state.me.membres?.length ? `<h3 class="sub">Votre <em>cercle</em></h3><ul class="favs">${state.me.membres.map((m) => `<li><button class="btn light" type="button" data-membre="${m.id}" ${busy}>${ICON.call}${esc(m.prenom)}</button></li>`).join('')}</ul>` : ''}
          ${MSG.bloc()}
          ${NOTIFS.bloc()}
          <p class="muted">${NOTIFS.etat === 'actif' ? 'Page ouverte, l’appel sonne ici ; page fermée, vous recevez une notification.' : 'Gardez cette page ouverte pour recevoir les appels de BeyaBear’s, et touchez-la une fois pour activer la sonnerie. Ajoutez-la à l’écran d’accueil de votre téléphone pour la retrouver.'}</p>`
@@ -1489,7 +1490,7 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
     endCall(false, false);
     setCallStatus(
       error.status === 404 ? (guestMode ? 'Ce lien n’est plus valable. Demandez-en un nouveau.' : 'Ce proche n’est plus dans la liste.')
-      : error.code === '55006' ? 'BeyaBear’s est déjà en ligne. Réessayez dans un instant.'
+      : error.code === '55006' ? `${contact?.name || 'BeyaBear’s'} est déjà en ligne. Réessayez dans un instant.`
       : error.code === '57014' ? 'Patientez quelques secondes avant de rappeler.'
       : 'Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.',
     );
@@ -1948,7 +1949,8 @@ function onRing(ring) {
   }
   if (ring.appel === state.handled || ring.appel === state.incoming?.call) return;
   // Les deux côtés s'appellent en même temps : l'appel au plus petit identifiant reste ouvert, l'autre le rejoint.
-  if (call.role === 'eye' && call.ring && (guestMode || ring.proche === call.ring)) {
+  // (Un membre qui appelle un autre membre n'est pas en appel croisé quand c'est la peluche qui le fait sonner.)
+  if (call.role === 'eye' && call.ring && (ring.proche ? ring.proche === call.ring : guestMode && call.ring === contactId)) {
     state.handled = ring.appel;
     if (call.id < ring.appel) return;
     const name = call.name;
@@ -1977,7 +1979,7 @@ async function loadFamily() {
       state.family = { prenom_enfant: fiche.enfant, proches: fiche.proches, peluches: [], membre: fiche.membre };
     } else if (me.role === 'proche') {
       const fiche = await LIGNE.etat();
-      state.me = { id: fiche.id, name: fiche.prenom, enfant: fiche.enfant, membre: fiche.membre };
+      state.me = { id: fiche.id, name: fiche.prenom, enfant: fiche.enfant, membre: fiche.membre, membres: fiche.membres || [] };
     } else state.family = null;
   } catch (error) {
     if (error.status === 404 && me.role === 'peluche') {
@@ -2025,6 +2027,8 @@ document.addEventListener('click', (event) => {
   if (data.unface) return store.set('faces', faces().filter((_, i) => i !== Number(data.unface))), renderFaces();
   if (data.call) return data.call === 'accept' ? acceptIncoming() : declineIncoming();
   if (data.contact) return startCall('eye', { contact: contacts().find((c) => c.id === data.contact) });
+  // Depuis la page d'un membre : appeler un autre membre du cercle.
+  if (data.membre) return startCall('eye', { contact: { id: data.membre, name: (state.me?.membres || []).find((m) => m.id === data.membre)?.prenom || '' } });
   if (data.rename) return (state.renaming = data.rename), (state.relink = ''), renderCall();
   if (data.relink) return (state.relink = data.relink), (state.renaming = ''), renderCall();
   if (data.relinkYes) return newLink(data.relinkYes);

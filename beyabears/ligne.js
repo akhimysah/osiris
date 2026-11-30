@@ -42,6 +42,7 @@ const LIGNE = (() => {
 
   // ---------- Sonneries ----------
   const RELECTURE_MS = 30000;
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let surAppel = null, canalMoi = null, nomCanal = '', annonce = '', relecture = 0;
   const dire = (message) => { try { surAppel?.(message); } catch {} };
   function recevoir(type, contenu) {
@@ -116,13 +117,14 @@ const LIGNE = (() => {
   function sonner(procheId, appel) {
     const m = moi();
     if (m.role === 'peluche') return appeler('peluche_sonner', { ...accesPeluche(m), p_proche: procheId, p_appel: appel });
-    if (m.role === 'proche') return appeler('proche_sonner', { p_jeton: m.jeton, p_appel: appel });
+    // Un membre appelle la peluche (par défaut) ou un autre membre du cercle, désigné par son identifiant.
+    if (m.role === 'proche') return UUID.test(procheId || '') ? appeler('membre_sonner', { p_jeton: m.jeton, p_vers: procheId, p_appel: appel }) : appeler('proche_sonner', { p_jeton: m.jeton, p_appel: appel });
     return Promise.reject(Object.assign(new Error('role'), { status: 403 }));
   }
   function annuler(procheId, appel) {
     const m = moi();
     if (m.role === 'peluche') return appeler('peluche_annuler', { ...accesPeluche(m), p_proche: procheId, p_appel: appel });
-    if (m.role === 'proche') return appeler('proche_annuler', { p_jeton: m.jeton, p_appel: appel });
+    if (m.role === 'proche') return UUID.test(procheId || '') ? appeler('membre_annuler', { p_jeton: m.jeton, p_vers: procheId, p_appel: appel }) : appeler('proche_annuler', { p_jeton: m.jeton, p_appel: appel });
     return Promise.resolve();
   }
   function repondre(appel, accepte) {

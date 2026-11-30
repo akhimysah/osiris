@@ -9,6 +9,8 @@
   // texte français : [anglais, espagnol]
   const D = {
     // Le Fil du cercle (fil.js)
+    "Votre": ["Your", "Tu"],
+    "cercle": ["circle", "círculo"],
     "Fil": ["Feed", "Hilo"],
     "Le": ["The", "El"],
     "Le Fil": ["The Feed", "El Hilo"],
@@ -576,6 +578,7 @@
   const RULES = [
     [/^Laisser un message à (.+)$/, (m) => [`Leave a message for ${m[1]}`, `Dejar un mensaje a ${m[1]}`][col]],
     [/^Message pour (.+)$/, (m) => [`Message for ${m[1]}`, `Mensaje para ${m[1]}`][col]],
+    [/^(.+) est déjà en ligne\. Réessayez dans un instant\.$/, (m) => [`${m[1]} is already on a call. Try again in a moment.`, `${m[1]} ya está en una llamada. Inténtalo de nuevo en un momento.`][col]],
     [/^(.+) a publié dans le Fil$/, (m) => [`${m[1]} posted in the Feed`, `${m[1]} publicó en el Hilo`][col]],
     [/^Nouveau message de (.+)$/, (m) => [`New message from ${m[1]}`, `Nuevo mensaje de ${m[1]}`][col]],
     [/^Message de (.+)$/, (m) => [`Message from ${m[1]}`, `Mensaje de ${m[1]}`][col]],
