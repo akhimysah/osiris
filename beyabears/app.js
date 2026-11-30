@@ -73,10 +73,6 @@ const EXTERNAL = [
   // WhatsApp Web gère les appels audio et vidéo depuis 2026. Sur téléphone, on ouvre l'application elle-même :
   // « wa.me » sans numéro lui fait afficher « Ce lien n'a pas pu être ouvert ».
   ['whatsapp', 'WhatsApp', 'c-wa', 'chat', /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'whatsapp://' : 'https://web.whatsapp.com/'],
-  // Réseaux sociaux : ouverts dans leur application ou leur site, jamais intégrés. Réservés aux 13 ans et plus par leurs éditeurs.
-  ['snapchat', 'Snapchat', 'c-masc', 'm_snapchat', 'https://www.snapchat.com/'],
-  ['facebook', 'Facebook', 'c-masc', 'm_facebook', 'https://www.facebook.com/'],
-  ['instagram', 'Instagram', 'c-masc', 'm_instagram', 'https://www.instagram.com/'],
 ];
 // Les mascottes remplacent les pictogrammes : une image ronde par application.
 // Toutes les mascottes tiennent dans une seule image : un seul chargement, donc jamais d'icône vide isolée.
@@ -87,7 +83,6 @@ APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_'
 ICON.edu = '<img class="mascImg" src="m/edu.webp" alt="">';
 ICON.filTrait = ICON.fil; // le pictogramme au trait reste pour les boutons
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
-['snapchat', 'facebook', 'instagram'].forEach((id) => { ICON['m_' + id] = `<img class="mascImg" src="m/${id}.webp" alt="">`; });
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });

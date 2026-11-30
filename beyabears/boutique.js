@@ -11,7 +11,7 @@ const APP_NOTES = {
   memory: 'Les souvenirs gardés par la peluche.', dream: 'Veilleuses et ambiance pour la nuit.', holo: 'Le socle : recharge, lumière et enceinte.',
   locate: 'Savoir où est la peluche.', music: 'Écouter sa musique.', weather: 'La météo du jour dans l’œil.', torch: 'L’œil éclaire comme une lampe.',
   face: 'Reconnaître les proches et les saluer.', phone: 'Afficher l’écran du téléphone dans l’œil.', iris: 'Changer la couleur de l’iris.', esim: 'Le Club : messages, traduction et plusieurs peluches.',
-  whatsapp: 'Ouvrir WhatsApp pour appeler ou écrire.', snapchat: 'Ouvrir Snapchat. Réservé aux 13 ans et plus, sous contrôle parental.', facebook: 'Ouvrir Facebook. Réservé aux 13 ans et plus, sous contrôle parental.', instagram: 'Ouvrir Instagram. Réservé aux 13 ans et plus, sous contrôle parental.', edu: 'Calcul et couleurs : apprendre en s’amusant, une étoile par bonne réponse.',
+  whatsapp: 'Ouvrir WhatsApp pour appeler ou écrire.', edu: 'Calcul et couleurs : apprendre en s’amusant, une étoile par bonne réponse.',
 };
 // Toutes les applications sont là dès le départ, comme dans la démo d'origine. Le Store sert à en retirer ou à en remettre.
 const appsOn = () => { const off = store.get('appsOff', []); return [...APPS, ...EXTERNAL].map(([id]) => id).filter((id) => PREINSTALLED.includes(id) || !off.includes(id)); };
@@ -23,7 +23,7 @@ const storeIcon = (id) => { const a = APPS.find(([x]) => x === id), e = EXTERNAL
 function storeEye(html) { screen.innerHTML = `<div class="storeEye">${html}</div>`; }
 const APP_SHOTS = { edu: 3, music: 2, youtube: 1 }; // aperçus illustrés (dossier shots/)
 const STORE_CATS = [['tous', 'Tout'], ['apprendre', 'Apprendre'], ['jouer', 'Jouer'], ['voir', 'Regarder'], ['lien', 'Partager'], ['nuit', 'Nuit'], ['outil', 'Outils']];
-const APP_CAT = { edu: 'apprendre', games: 'jouer', emo: 'jouer', core: 'jouer', youtube: 'voir', tiktok: 'voir', phone: 'voir', music: 'voir', link: 'lien', whatsapp: 'lien', snapchat: 'lien', facebook: 'lien', instagram: 'lien', face: 'lien', memory: 'lien', dream: 'nuit', holo: 'nuit', torch: 'nuit', weather: 'outil', iris: 'outil', esim: 'outil', locate: 'outil' };
+const APP_CAT = { edu: 'apprendre', games: 'jouer', emo: 'jouer', core: 'jouer', youtube: 'voir', tiktok: 'voir', phone: 'voir', music: 'voir', link: 'lien', whatsapp: 'lien', face: 'lien', memory: 'lien', dream: 'nuit', holo: 'nuit', torch: 'nuit', weather: 'outil', iris: 'outil', esim: 'outil', locate: 'outil' };
 const STORE_STARS = [['edu', 'Apprendre en s’amusant', '#ff9d3d', '#e0631a'], ['games', 'Cinq jeux, zéro ennui', '#ff8a3d', '#ff4d6d'], ['dream', 'Des nuits toutes douces', '#5b62c9', '#14224f'], ['youtube', 'Tes dessins animés préférés', '#ff5d5d', '#b3123a'], ['emo', 'Un œil plein d’émotions', '#ffb62e', '#ff6b8b']];
 const storeApps = () => [...APPS, ...EXTERNAL].map(([id, label]) => [id, label]).filter(([id]) => !PREINSTALLED.includes(id));
 
@@ -246,9 +246,6 @@ function homeExtras() {
     <div class="tryBear"><div class="bearBox"><img src="emo/noah-toucher.webp" alt="Noah, la peluche aviateur BeyaBear’s" width="550" height="760" loading="lazy"><button type="button" class="bearEye" data-clip-big aria-label="Voir cette vidéo dans le grand œil"><video muted loop playsinline autoplay preload="metadata" poster="clips/${HOME_CLIPS[0][0]}.jpg" src="clips/${HOME_CLIPS[0][0]}.mp4"></video></button></div>
       <div class="chips">${HOME_CLIPS.map(([id, label], k) => `<button type="button" data-clip="${id}" class="${k ? '' : 'on'}">${label}</button>`).join('')}</div>
       <p class="muted">Choisissez une vidéo : elle joue dans l’œil de la peluche, comme sur la vraie. Touchez l’œil pour la voir en grand.</p></div>
-    <h3 class="sub">Les réseaux <em>dans l’œil</em></h3>
-    <div class="netRow">${[['facebook', 'Noah', 'Facebook'], ['instagram', 'Alya', 'Instagram'], ['snapchat', 'Enzo', 'Snapchat']].map(([id, who, label], i) => `<button type="button" data-nav="apps" style="--i:${i}"><img src="oeil/${id}.webp" alt="${who}, ${label} dans l’œil" width="440" height="440" loading="lazy"><b>${who}</b><span>${label}</span></button>`).join('')}</div>
-    <p class="muted">La mascotte de chaque réseau s’affiche dans l’œil du compagnon. Réseaux réservés aux 13 ans et plus, sous contrôle parental.</p>
     <button type="button" class="storeBanner" data-go="store"><img src="store.webp" alt="" width="96" height="96" loading="lazy"><span><b>Beya Store</b><small><i>${rest}</i> applications à découvrir</small></span><em>›</em></button>`;
 }
 // Les applications pas encore installées : un toucher ouvre leur fiche.
