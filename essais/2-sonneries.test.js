@@ -38,8 +38,10 @@ test('peluche_etat rend les prénoms des proches, sans jeton ni empreinte', asyn
 
 test('proche_etat rend son prénom et celui de l’enfant, sans le canal de la famille', async () => {
   const r = await rpc(page, 'proche_etat', { p_jeton: mamie.jeton });
-  const { membre, ...fiche } = r.data;
+  const { membre, membres, ...fiche } = r.data;
   assert.equal(typeof membre, 'boolean');
+  // Les autres membres du cercle : leur identifiant et leur prénom, rien d'autre.
+  assert.ok(Array.isArray(membres) && membres.every((m) => Object.keys(m).sort().join() === 'id,prenom' && m.id !== mamie.id));
   assert.deepEqual(fiche, { id: mamie.id, prenom: 'Mamie', enfant: 'Lina', sonnerie: null });
 });
 
