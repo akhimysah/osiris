@@ -75,6 +75,16 @@ test('annuler : seul l’appelant arrête sa sonnerie ; un membre retiré emport
   assert.equal((await etat(papi)).sonnerie, null);
 });
 
+test('l’organisateur coupe les appels entre membres : plus de liste, plus de sonnerie ; lui seul change ce réglage', async () => {
+  assert.ok((await rpc(vide, 'cercle_reglages', { p_appels_membres: false })).status >= 400, 'sans session');
+  assert.deepEqual((await rpc(vide, 'cercle_reglages', {}, moi)).data, { appels_membres: true });
+  assert.deepEqual((await rpc(vide, 'cercle_reglages', { p_appels_membres: false }, moi)).data, { appels_membres: false });
+  assert.deepEqual((await etat(mamie)).membres, []);
+  assert.ok((await rpc(vide, 'membre_sonner', { p_jeton: mamie.jeton, p_vers: papi.id, p_appel: id() })).status >= 400);
+  await rpc(vide, 'cercle_reglages', { p_appels_membres: true }, moi);
+  assert.equal((await etat(mamie)).membres.length, 2);
+});
+
 const video = (page) => page.waitForFunction(() => document.querySelector('#screen video.remote')?.readyState >= 2, null, { timeout: 25000 });
 async function pageMembre(p) {
   const page = await ouvrirPage(banc.navigateur, '/?proche=' + p.jeton);

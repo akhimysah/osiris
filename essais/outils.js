@@ -102,6 +102,7 @@ async function vider(page, jeton) {
     for (const p of fil.publications) await rpc(page, 'fil_supprimer', { p_id: p.id }, jeton);
   }
   await rpc(page, 'fil_regler', { p_publier: 'tous' }, jeton);
+  await rpc(page, 'cercle_reglages', { p_appels_membres: true }, jeton);
   for (const p of data?.proches || []) await rpc(page, 'retirer_proche', { p_id: p.id }, jeton);
   for (const p of data?.peluches || []) await rpc(page, 'retirer_peluche', { p_id: p.id }, jeton);
 }
@@ -165,7 +166,7 @@ async function envoyerMessage(page, acces, { sorte = 'video', duree = 5, type = 
 }
 // ---------- Le Fil ----------
 // Publie une photo (par défaut) ou une vidéo : prépare, dépose, confirme. Rend la première étape qui échoue, ou la confirmation.
-async function publier(page, acces, { sorte = 'photo', duree = sorte === 'video' ? 5 : undefined, type = sorte === 'video' ? 'video/webm' : 'image/jpeg', octets = 1500, poids = null, legende = '', confirmer = true, deposer = true } = {}) {
+async function publier(page, acces, { sorte = 'photo', duree = sorte === 'video' ? 5 : undefined, type = sorte === 'video' ? 'video/webm' : 'image/jpeg', octets = 1500, poids = null, legende = '', confirmer = true, deposer = true, typeDepot = type } = {}) {
   const r = await fonctionMessages(page, acces, { action: 'fil-publier', sorte, duree, poids: poids ?? octets, type, legende });
   if (r.status !== 200) return r;
   if (deposer) {
@@ -173,7 +174,7 @@ async function publier(page, acces, { sorte = 'photo', duree = sorte === 'video'
       const corps = new Uint8Array(octets).map((_, i) => (i * 5 + 1) % 251);
       const reponse = await fetch(url, { method: 'PUT', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: corps });
       return { status: reponse.status, texte: (await reponse.text()).slice(0, 200) };
-    }, { url: r.data.envoi.url, type, octets });
+    }, { url: r.data.envoi.url, type: typeDepot, octets });
     if (depot.status >= 300) return { status: depot.status, data: depot.texte, id: r.data.id };
   }
   if (!confirmer) return { ...r, id: r.data.id };

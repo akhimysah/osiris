@@ -9,6 +9,14 @@
   // texte français : [anglais, espagnol]
   const D = {
     // Le Fil du cercle (fil.js)
+    "Ce membre n’est plus dans le cercle.": ["This member is no longer in the circle.", "Este miembro ya no está en el círculo."],
+    "Les appels entre membres sont coupés dans ce cercle.": ["Calls between members are turned off in this circle.", "Las llamadas entre miembros están desactivadas en este círculo."],
+    "Les membres peuvent s’appeler entre eux": ["Members can call each other", "Los miembros pueden llamarse entre sí"],
+    "Les membres peuvent s’appeler entre eux.": ["Members can call each other.", "Los miembros pueden llamarse entre sí."],
+    "Les appels entre membres sont coupés.": ["Calls between members are turned off.", "Las llamadas entre miembros están desactivadas."],
+    "Réglage non enregistré. Réessayez.": ["Setting not saved. Try again.", "Ajuste no guardado. Inténtalo de nuevo."],
+    "Un contenu signalé attend votre décision.": ["One reported item is waiting for your decision.", "Un contenido denunciado espera tu decisión."],
+    "Trop pour aujourd’hui. Réessayez demain.": ["Too many for today. Try again tomorrow.", "Demasiados por hoy. Inténtalo mañana."],
     "Publier dans le Fil privé de votre cercle": ["Post in your circle’s private Feed", "Publicar en el Hilo privado de tu círculo"],
     "Votre": ["Your", "Tu"],
     "cercle": ["circle", "círculo"],
@@ -580,6 +588,7 @@
     [/^Laisser un message à (.+)$/, (m) => [`Leave a message for ${m[1]}`, `Dejar un mensaje a ${m[1]}`][col]],
     [/^Message pour (.+)$/, (m) => [`Message for ${m[1]}`, `Mensaje para ${m[1]}`][col]],
     [/^(.+) est déjà en ligne\. Réessayez dans un instant\.$/, (m) => [`${m[1]} is already on a call. Try again in a moment.`, `${m[1]} ya está en una llamada. Inténtalo de nuevo en un momento.`][col]],
+    [/^(\d+) contenus signalés attendent votre décision\.$/, (m) => [`${m[1]} reported items are waiting for your decision.`, `${m[1]} contenidos denunciados esperan tu decisión.`][col]],
     [/^(.+) a publié dans le Fil$/, (m) => [`${m[1]} posted in the Feed`, `${m[1]} publicó en el Hilo`][col]],
     [/^Nouveau message de (.+)$/, (m) => [`New message from ${m[1]}`, `Nuevo mensaje de ${m[1]}`][col]],
     [/^Message de (.+)$/, (m) => [`Message from ${m[1]}`, `Mensaje de ${m[1]}`][col]],

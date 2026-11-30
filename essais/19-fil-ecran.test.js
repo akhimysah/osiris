@@ -98,12 +98,15 @@ test('en direct : la publication d’un autre arrive sans recharger ; cœur et c
   const e = await publier(vide, P, { legende: 'Coucou' });
   assert.ok(e.status < 300);
   await mamiePage.locator('.filCarte').waitFor();
+  // La photo affichée n'est pas remplacée quand le Fil change : on la marque pour le vérifier à la fin.
+  await mamiePage.evaluate(() => { document.querySelector('.filCarte .filMedia').__gardee = true; });
   await mamiePage.click('[data-fil-coeur]');
   await papiPage.getByText('♥ Mamie').waitFor();
   await papiPage.fill('.filCom input', 'Merci Mamie');
   await papiPage.press('.filCom input', 'Enter');
   await mamiePage.getByText('Merci Mamie').waitFor();
   assert.equal(await mamiePage.locator('[data-fil-coeur]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await mamiePage.evaluate(() => document.querySelector('.filCarte .filMedia').__gardee), true, 'la photo n’a pas été rechargée');
   // Chacun ne peut supprimer que le sien : Mamie n'a pas le bouton sur la publication de Papi, Papi l'a.
   assert.equal(await mamiePage.locator('[data-fil-del]').count(), 0);
   assert.equal(await papiPage.locator('[data-fil-del]').count(), 1);
@@ -144,6 +147,7 @@ test('l’organisateur : il voit le signalement et le lève, supprime une public
   await filRpc(vide, 'fil_signaler', P, { p_publication: a.id });
   const page = await pageOrganisateur();
   await page.locator('.filCarte.filSignale').waitFor();
+  await page.getByText('Un contenu signalé attend votre décision.').waitFor();
   await page.click('[data-fil-garder]');
   await page.locator('.filCarte.filSignale').waitFor({ state: 'detached' });
   // Supprimer la publication de Mamie, avec confirmation.

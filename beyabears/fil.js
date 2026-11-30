@@ -27,7 +27,7 @@ const FIL = (() => {
   let flux = null, enregistreur = null, morceaux = [], debut = 0, minuteur = 0, tour = 0;
   let etat = '';
   let aSupprimer = '';
-  let relireApres = false; // un changement est arrivé pendant qu'une vidéo jouait ou qu'on écrivait
+  let envoi = 0; // numéro de l'envoi en cours : un envoi abandonné ne touche pas au suivant
 
   const role = () => LIGNE.moi().role;
   const acces = () => { const m = LIGNE.moi(); return m.role === 'proche' ? { jeton: m.jeton } : m.role === 'peluche' ? { peluche: m.id, secret: m.secret } : {}; };
@@ -55,7 +55,8 @@ const FIL = (() => {
   function marquer() {
     const recente = fil?.publications.find((p) => !p.a_moi);
     if (ouvert() && fil?.publications[0]) ecrire('filVu', fil.publications[0].cree_le);
-    document.body.classList.toggle('aFil', Boolean(recente && !ouvert() && recente.cree_le > lire('filVu')));
+    // L'organisateur est aussi prévenu quand un contenu signalé attend sa décision.
+    document.body.classList.toggle('aFil', !ouvert() && Boolean((recente && recente.cree_le > lire('filVu')) || fil?.signalements > 0));
   }
   async function charger() {
     if (!membre()) { fil = null; return marquer(); }
@@ -65,15 +66,28 @@ const FIL = (() => {
       return;
     }
     const avant = fil?.publications[0]?.id;
-    fil = r.data;
-    suite = fil.publications.length === 20;
+    // Les pages plus anciennes déjà affichées restent en place : seule la première page est relue.
+    const nouvelles = r.data.publications;
+    let anciennes = [];
+    if (fil && nouvelles.length === 20) {
+      const borne = nouvelles.at(-1).cree_le, vues = new Set(nouvelles.map((p) => p.id));
+      anciennes = fil.publications.filter((p) => p.cree_le < borne && !vues.has(p.id));
+    }
+    if (!anciennes.length) suite = nouvelles.length === 20;
+    fil = { ...r.data, publications: [...nouvelles, ...anciennes] };
     marquer();
     if (!ouvert()) {
       const nouvelle = fil.publications[0];
       if (avant && nouvelle && nouvelle.id !== avant && !nouvelle.a_moi) toast(`${nouvelle.auteur} a publié dans le Fil`);
       return;
     }
-    redessiner();
+    dessiner();
+  }
+  // Un signal en direct (publication, cœur, commentaire) : plusieurs signaux rapprochés ne font qu'une relecture.
+  let attente = 0;
+  function prevenir() {
+    clearTimeout(attente);
+    attente = setTimeout(charger, 1200);
   }
   async function plus() {
     const derniere = fil?.publications.at(-1);
@@ -94,7 +108,7 @@ const FIL = (() => {
       : p.sorte === 'photo' ? `<img class="filMedia" loading="lazy" alt="${esc(p.legende || `Photo de ${p.auteur}`)}" src="${esc(p.url)}"${peluche ? ` data-fil-oeil="${p.id}"` : ''}>`
       : `<video class="filMedia" controls playsinline preload="metadata" src="${esc(p.url)}"></video>`;
     const commentaires = p.commentaires.map((k) => `<li${k.signale ? ' class="filSignale"' : ''}><span><b>${esc(k.auteur)}</b> ${esc(k.texte)}</span>${
-      k.effacable ? `<button class="x" type="button" data-fil-com-del="${k.id}" aria-label="Supprimer ce commentaire">×</button>` : `<button class="x" type="button" data-fil-com-sig="${k.id}" aria-label="Signaler ce commentaire">!</button>`
+      k.effacable ? `<button class="x" type="button" data-fil-com-del="${k.id}" aria-label="Supprimer ce commentaire">×</button>` : k.signalable ? `<button class="x" type="button" data-fil-com-sig="${k.id}" aria-label="Signaler ce commentaire">!</button>` : ''
     }${k.signale && fil.role === 'parent' ? `<button class="btn light" type="button" data-fil-com-garder="${k.id}">Garder</button>` : ''}</li>`).join('');
     return `<article class="filCarte${p.signale ? ' filSignale' : ''}" data-fil-id="${p.id}">
       <header><b>${esc(p.auteur)}</b><small>${esc(quand(p.cree_le))}</small></header>
@@ -103,7 +117,7 @@ const FIL = (() => {
       ${p.signale && fil.role === 'parent' ? `<p class="notice">Cette publication a été signalée. <button class="btn light" type="button" data-fil-garder="${p.id}">La garder</button></p>` : ''}
       <div class="row filGestes">
         <button class="btn light filCoeur${p.aime ? ' on' : ''}" type="button" data-fil-coeur="${p.id}" aria-pressed="${p.aime}" aria-label="${p.aime ? 'Retirer mon cœur' : 'Mettre un cœur'}">♥ ${p.coeurs.length || ''}</button>
-        ${p.a_moi ? '' : `<button class="btn light" type="button" data-fil-signaler="${p.id}">Signaler</button>`}
+        ${p.signalable ? `<button class="btn light" type="button" data-fil-signaler="${p.id}">Signaler</button>` : ''}
         ${p.effacable ? `<button class="btn light" type="button" data-fil-del="${p.id}">Supprimer</button>` : ''}
       </div>
       ${p.coeurs.length ? `<p class="muted filAiment">♥ ${esc(p.coeurs.join(', '))}</p>` : ''}
@@ -154,19 +168,54 @@ const FIL = (() => {
         <div class="row"><button class="btn" type="button" data-go="call">Me connecter</button></div>`;
       return;
     }
-    const liste = !fil ? `<p class="muted">${esc(etat || 'Chargement…')}</p>`
-      : fil.publications.length ? fil.publications.map(carte).join('') + (suite ? '<div class="row"><button class="btn light" type="button" data-fil-plus>Voir plus ancien</button></div>' : '')
-      : '<p class="muted">Rien pour l’instant. La première photo lancera le Fil.</p>';
-    panel.innerHTML = `${retour()}<h2>Le <em>Fil</em></h2><p class="muted">Privé : seuls les membres de votre cercle voient ces publications.</p>
-      ${entete()}${fil ? `<p class="muted" id="filEtat" role="status">${esc(etat)}</p>` : ''}<div class="fil">${liste}</div>${reglage()}`;
+    if (!fil) {
+      panel.innerHTML = `${retour()}<h2>Le <em>Fil</em></h2><p class="muted">${esc(etat || 'Chargement…')}</p>`;
+      return;
+    }
+    if (!panel.querySelector('#filListe')) {
+      panel.innerHTML = `${retour()}<h2>Le <em>Fil</em></h2><p class="muted">Privé : seuls les membres de votre cercle voient ces publications.</p>
+        <div id="filTete"></div><div class="fil" id="filListe"></div><div id="filPied"></div>`;
+    }
+    const signales = fil.signalements > 0 ? `<p class="notice" id="filAttente">${fil.signalements > 1 ? `${fil.signalements} contenus signalés attendent votre décision.` : 'Un contenu signalé attend votre décision.'}</p>` : '';
+    document.getElementById('filTete').innerHTML = `${entete()}${signales}<p class="muted" id="filEtat" role="status">${esc(etat)}</p>`;
+    const reglagesOuverts = Boolean(panel.querySelector('.filReglage')?.open);
+    document.getElementById('filPied').innerHTML = `${fil.publications.length ? '' : '<p class="muted">Rien pour l’instant. La première photo lancera le Fil.</p>'}${
+      suite && fil.publications.length ? '<div class="row"><button class="btn light" type="button" data-fil-plus>Voir plus ancien</button></div>' : ''}${reglage()}`;
+    if (reglagesOuverts) panel.querySelector('.filReglage')?.setAttribute('open', '');
+    poser();
   }
-  // Un changement venu du serveur ne doit ni couper une vidéo en cours, ni effacer un commentaire en train d'être écrit.
-  function redessiner() {
-    if (!ouvert() || mode) return;
-    const occupe = [...panel.querySelectorAll('video.filMedia')].some((v) => !v.paused && !v.ended) || [...panel.querySelectorAll('.filCom input')].some((i) => i.value);
-    if (occupe) { relireApres = true; return; }
-    relireApres = false;
-    dessiner();
+  // Met la liste à jour sans toucher aux photos et vidéos déjà affichées : une vidéo en cours continue de jouer,
+  // une image n'est pas retéléchargée, et un commentaire en train d'être écrit reste dans son champ.
+  function poser() {
+    const liste = document.getElementById('filListe');
+    const gabarit = document.createElement('div');
+    gabarit.innerHTML = fil.publications.map(carte).join('');
+    const anciennes = new Map([...liste.children].map((noeud) => [noeud.dataset.filId, noeud]));
+    let repere = liste.firstElementChild;
+    for (const neuve of [...gabarit.children]) {
+      const noeud = anciennes.get(neuve.dataset.filId);
+      anciennes.delete(neuve.dataset.filId);
+      const media = noeud?.querySelector(':scope > .filMedia'), mediaNeuf = neuve.querySelector(':scope > .filMedia');
+      if (!(noeud && media && mediaNeuf)) {
+        if (noeud) { if (repere === noeud) repere = noeud.nextElementSibling; noeud.remove(); }
+        liste.insertBefore(neuve, repere);
+        continue;
+      }
+      const champ = noeud.querySelector('.filCom input'), champNeuf = neuve.querySelector('.filCom input');
+      const actif = Boolean(champ) && document.activeElement === champ;
+      if (champ && champNeuf) champNeuf.value = champ.value;
+      [...noeud.children].forEach((enfant) => { if (enfant !== media) enfant.remove(); });
+      let apres = false;
+      [...neuve.children].forEach((enfant) => {
+        if (enfant === mediaNeuf) { apres = true; return; }
+        if (apres) noeud.appendChild(enfant); else noeud.insertBefore(enfant, media);
+      });
+      noeud.className = neuve.className;
+      if (actif && champNeuf) champNeuf.focus({ preventScroll: true });
+      if (noeud === repere) repere = repere.nextElementSibling;
+      else liste.insertBefore(noeud, repere);
+    }
+    anciennes.forEach((noeud) => noeud.remove());
   }
 
   // ---------- Publier ----------
@@ -181,6 +230,7 @@ const FIL = (() => {
   function annuler(message = '') {
     const occupait = Boolean(mode);
     tour++;
+    envoi++;
     liberer();
     if (apercu) URL.revokeObjectURL(apercu);
     apercu = '';
@@ -284,16 +334,22 @@ const FIL = (() => {
     etat = '';
     dessiner();
     let prepare = '';
+    const monEnvoi = ++envoi;
     const echec = (texte) => {
       if (prepare) appeler('fil_supprimer', { p_id: prepare }).then(() => {}, () => {});
-      if (mode !== 'envoi') return;
+      if (mode !== 'envoi' || monEnvoi !== envoi) return;
       mode = 'apercu';
       etat = texte;
       dessiner();
     };
     try {
       const r = await fonction({ action: 'fil-publier', sorte, ...(sorte === 'video' ? { duree } : {}), poids: fichier.size, type: fichier.type, legende });
-      if (r.status !== 200) return echec(r.status === 403 && fil?.reglage === 'organisateur' ? TEXTES.organisateur : TEXTES[r.data?.erreur] || TEXTES.reseau);
+      if (r.status === 403) {
+        // Le lien n'est plus valable, ou l'organisateur vient de se réserver la publication : on relit pour le savoir.
+        await charger();
+        return echec(fil?.publier === 'organisateur' ? TEXTES.organisateur : TEXTES.refuse);
+      }
+      if (r.status !== 200) return echec(TEXTES[r.data?.erreur] || TEXTES.reseau);
       prepare = r.data.id;
       const depot = await fetch(r.data.envoi.url, { method: 'PUT', headers: { 'Content-Type': fichier.type, 'x-upsert': 'false' }, body: fichier });
       if (!depot.ok) return echec(TEXTES.reseau);
@@ -302,7 +358,7 @@ const FIL = (() => {
     } catch {
       return echec(TEXTES.reseau);
     }
-    if (mode !== 'envoi') return;
+    if (mode !== 'envoi' || monEnvoi !== envoi) return;
     annuler('Publié.');
     charger();
   }
@@ -310,10 +366,9 @@ const FIL = (() => {
   // ---------- Aimer, commenter, signaler, supprimer ----------
   async function geste(nom, plus, succes = '') {
     const { error } = await appeler(nom, plus);
-    etat = error ? (error.code === 'P0002' ? 'Ce contenu n’existe plus.' : error.code === '57014' || error.code === '54000' ? 'Trop de commentaires pour aujourd’hui.' : TEXTES.reseau) : succes;
-    relireApres = false;
+    etat = error ? (error.code === 'P0002' ? 'Ce contenu n’existe plus.' : error.code === '57014' || error.code === '54000' ? 'Trop pour aujourd’hui. Réessayez demain.' : TEXTES.reseau) : succes;
     await charger();
-    if (ouvert() && !mode) dessinerSansPerdre();
+    if (ouvert() && !mode) dessiner();
     return !error;
   }
   function coeur(id) {
@@ -321,13 +376,8 @@ const FIL = (() => {
     if (!p) return;
     // Le cœur réagit tout de suite ; le serveur confirme ensuite.
     p.aime = !p.aime;
-    dessinerSansPerdre();
-    geste('fil_coeur', { p_id: id, p_mets: p.aime });
-  }
-  function dessinerSansPerdre() {
-    const saisies = new Map([...panel.querySelectorAll('.filCom')].map((f) => [f.dataset.filCom, f.elements.texte.value]));
     dessiner();
-    panel.querySelectorAll('.filCom').forEach((f) => { if (saisies.get(f.dataset.filCom)) f.elements.texte.value = saisies.get(f.dataset.filCom); });
+    geste('fil_coeur', { p_id: id, p_mets: p.aime });
   }
   async function commenter(formulaire) {
     const champ = formulaire.elements.texte, texte = champ.value.trim();
@@ -371,10 +421,10 @@ const FIL = (() => {
     if (d.filNouveau) return nouveau(d.filNouveau);
     if ('filStop' in d) return arreter();
     if ('filPublier' in d) return publier();
-    if ('filAnnuler' in d) return mode ? annuler() : ((aSupprimer = ''), dessinerSansPerdre());
+    if ('filAnnuler' in d) return mode ? annuler() : ((aSupprimer = ''), dessiner());
     if ('filPlus' in d) return plus();
     if (d.filCoeur) return coeur(d.filCoeur);
-    if (d.filDel) return (aSupprimer = d.filDel), dessinerSansPerdre();
+    if (d.filDel) return (aSupprimer = d.filDel), dessiner();
     if ('filDelOui' in d) return supprimer();
     if (d.filSignaler) return geste('fil_signaler', { p_publication: d.filSignaler }, 'Signalé à l’organisateur du cercle.');
     if (d.filGarder) return geste('fil_garder', { p_publication: d.filGarder });
@@ -392,11 +442,18 @@ const FIL = (() => {
     if (evenement.target.id === 'filPhoto') { const choisi = evenement.target.files?.[0]; evenement.target.value = ''; return photoChoisie(choisi); }
     if (evenement.target.name === 'filPublier') return geste('fil_regler', { p_publier: evenement.target.value }, 'Réglage enregistré.');
   });
-  // Une vidéo se termine ou se met en pause : le changement mis de côté peut s'afficher.
-  const rattraper = (evenement) => { if (relireApres && evenement.target.classList?.contains('filMedia')) setTimeout(redessiner, 0); };
-  document.addEventListener('pause', rattraper, true);
-  document.addEventListener('ended', rattraper, true);
+  // Une adresse signée ne vaut qu'un quart d'heure : si une photo ou une vidéo ne se charge plus, on prend
+  // l'adresse la plus récente, puis on relit le Fil si cela ne suffit pas.
+  document.addEventListener('error', (evenement) => {
+    const media = evenement.target;
+    if (!media.classList?.contains('filMedia') || !media.closest('#filListe')) return;
+    const p = fil?.publications.find((x) => x.id === media.closest('.filCarte')?.dataset.filId);
+    if (p?.url && media.getAttribute('src') !== p.url) return media.setAttribute('src', p.url);
+    if (media.dataset.relu) return;
+    media.dataset.relu = '1';
+    charger().then(() => { const q = fil?.publications.find((x) => x.id === p?.id); if (q?.url) media.setAttribute('src', q.url); });
+  }, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && membre()) charger(); });
 
-  return { get occupe() { return Boolean(mode); }, ouvrir, charger, annuler, marquer };
+  return { get occupe() { return Boolean(mode); }, ouvrir, charger, prevenir, annuler, marquer };
 })();

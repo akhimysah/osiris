@@ -1384,6 +1384,7 @@ function renderCall() {
       }
       <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
       <p class="muted">Pour appeler et publier depuis votre téléphone, ajoutez-vous aussi comme membre et gardez votre lien.</p>
+      <label class="cercleReglage"><input type="checkbox" id="cercleAppels" ${state.cercle?.appels_membres === false ? '' : 'checked'}> Les membres peuvent s’appeler entre eux</label>
       ${MSG.bloc()}
       <h3 class="sub">La <em>peluche</em></h3>
       ${plushes.length ? `<ul class="favs">${plushes.map((p) => `<li><b class="who">${esc(p.nom)}</b><button class="x" type="button" data-unplush="${p.id}" aria-label="Retirer la peluche ${esc(p.nom)}">×</button></li>`).join('')}</ul>` : ''}
@@ -1489,7 +1490,8 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
     call.ring = '';
     endCall(false, false);
     setCallStatus(
-      error.status === 404 ? (guestMode ? 'Ce lien n’est plus valable. Demandez-en un nouveau.' : 'Ce proche n’est plus dans la liste.')
+      error.status === 404 ? (guestMode && contact?.id === contactId ? 'Ce lien n’est plus valable. Demandez-en un nouveau.' : 'Ce membre n’est plus dans le cercle.')
+      : error.code === '42501' ? 'Les appels entre membres sont coupés dans ce cercle.'
       : error.code === '55006' ? `${contact?.name || 'BeyaBear’s'} est déjà en ligne. Réessayez dans un instant.`
       : error.code === '57014' ? 'Patientez quelques secondes avant de rappeler.'
       : 'Impossible d’ouvrir l’appel. Vérifiez la connexion Internet et réessayez.',
@@ -1938,7 +1940,7 @@ function onRing(ring) {
   // Un message vidéo ou vocal vient d'arriver : la liste est relue sur le serveur.
   if (ring.type === 'message') return MSG.charger();
   // Le Fil du cercle a changé (publication, cœur, commentaire).
-  if (ring.type === 'fil') return FIL.charger();
+  if (ring.type === 'fil') return FIL.prevenir();
   // L'abonnement de la famille au Club vient de changer.
   if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {
@@ -1973,7 +1975,10 @@ function replayRing() {
 async function loadFamily() {
   const me = LIGNE.moi();
   try {
-    if (me.role === 'parent') state.family = await COMPTE.famille();
+    if (me.role === 'parent') {
+      state.family = await COMPTE.famille();
+      state.cercle = (await COMPTE.client.rpc('cercle_reglages')).data || null;
+    }
     else if (me.role === 'peluche') {
       const fiche = await LIGNE.etat();
       state.family = { prenom_enfant: fiche.enfant, proches: fiche.proches, peluches: [], membre: fiche.membre };
@@ -2189,3 +2194,12 @@ COMPTE.pret.then(() => {
   if (!guestCallId) LIGNE.surSonnerie(onRing).catch(() => {});
 });
 COMPTE.surChangement(() => loadFamily());
+
+// L'organisateur autorise ou coupe les appels entre membres de son cercle.
+document.addEventListener('change', async (event) => {
+  if (event.target.id !== 'cercleAppels') return;
+  const { data, error } = await COMPTE.client.rpc('cercle_reglages', { p_appels_membres: event.target.checked });
+  if (error) { event.target.checked = !event.target.checked; return toast('Réglage non enregistré. Réessayez.'); }
+  state.cercle = data;
+  toast(data.appels_membres ? 'Les membres peuvent s’appeler entre eux.' : 'Les appels entre membres sont coupés.');
+});

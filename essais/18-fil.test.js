@@ -140,10 +140,18 @@ test('signaler : le contenu disparaît de la peluche, l’organisateur le voit m
   assert.deepEqual(surPeluche.map((p) => [p.id, p.commentaires.length]), [[f.id, 0]]);
   const chezOrganisateur = (await lireFil(page, O)).publications;
   assert.deepEqual(chezOrganisateur.map((p) => [p.id, p.signale, p.commentaires.map((k) => k.signale)]), [[f.id, false, [true]], [e.id, true, []]]);
+  // Les membres ne savent pas qu'un contenu est signalé ; l'organisateur voit combien l'attendent.
+  assert.deepEqual((await lireFil(page, M)).publications.map((p) => p.signale), [false, false]);
+  assert.deepEqual([(await lireFil(page, O)).signalements, (await lireFil(page, M)).signalements], [2, 0]);
   // Seul l'organisateur peut lever un signalement.
   assert.ok((await rpc(page, 'fil_garder', { p_publication: e.id })).status >= 400);
   assert.ok((await rpc(page, 'fil_garder', { p_publication: e.id }, moi)).status < 300);
   assert.equal((await lireFil(page, L)).publications.length, 2);
+  // Gardé par l'organisateur : un nouveau signalement ne le masque plus, et le bouton n'est plus proposé.
+  assert.ok((await filRpc(page, 'fil_signaler', P, { p_publication: e.id })).status < 300);
+  assert.equal((await lireFil(page, L)).publications.length, 2);
+  assert.equal((await lireFil(page, P)).publications.find((p) => p.id === e.id).signalable, false);
+  assert.equal((await lireFil(page, O)).signalements, 1);
 });
 
 test('hors Club : on regarde, on aime, on commente, mais on ne publie pas (402) ; de retour au Club, on publie', async () => {
@@ -204,4 +212,51 @@ test('un membre retiré emporte ses publications, ses cœurs et ses commentaires
   const fil = (await lireFil(page, P)).publications;
   assert.deepEqual(fil.map((p) => [p.id, p.coeurs, p.commentaires]), [[dePapi.id, [], []]]);
   assert.ok(deMamie.id);
+});
+
+// ---------- Après relecture ----------
+
+test('le fichier déposé doit être celui annoncé : un autre type est refusé à la confirmation et la publication reste invisible', async () => {
+  const e = await publier(page, M, { typeDepot: 'video/webm' });
+  assert.ok(e.status >= 400, JSON.stringify(e));
+  assert.deepEqual((await lireFil(page, M)).publications, []);
+});
+
+test('envois en attente : trois par personne ; un membre qui n’envoie jamais ses fichiers ne bloque pas les autres', async () => {
+  for (let i = 0; i < 3; i++) assert.equal((await publier(page, M, { deposer: false, confirmer: false })).status, 200);
+  assert.equal((await publier(page, M, { deposer: false, confirmer: false })).status, 429);
+  assert.ok((await publier(page, P)).status < 300);
+});
+
+test('un cœur qui ne change rien ne réveille pas les autres appareils', async () => {
+  const e = await publier(page, M);
+  await filRpc(page, 'fil_coeur', P, { p_id: e.id, p_mets: true });
+  await pause(800);
+  const canal = canalProche(mamie.jeton);
+  await ecouter(page, canal);
+  await filRpc(page, 'fil_coeur', P, { p_id: e.id, p_mets: true });
+  await filRpc(page, 'fil_coeur', L, { p_id: e.id, p_mets: false });
+  assert.equal(await attendre(page, canal, 'fil', 2500), null);
+  await filRpc(page, 'fil_coeur', L, { p_id: e.id, p_mets: true });
+  assert.ok(await attendre(page, canal, 'fil'));
+});
+
+test('notifications espacées : la première publication prévient les autres, la suivante du même auteur, peu après, ne prévient pas', async () => {
+  // Un abonnement d'essai n'existe pas chez Google : sa disparition prouve qu'une notification est partie.
+  const cle = { p_p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', p_auth: 'tBHItJI5svbpez7KI4CCXg' };
+  const adresse = () => 'https://fcm.googleapis.com/fcm/send/essai-fil-' + id();
+  const present = async (e) => (await rpc(page, 'push_etat', { p_endpoint: e, p_jeton: papi.jeton })).data;
+  const parti = async (e, delai = 12000) => { for (const fin = Date.now() + delai; Date.now() < fin; await pause(700)) if ((await present(e)) === false) return true; return false; };
+  const e1 = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: e1, ...cle, p_jeton: papi.jeton });
+  await publier(page, M);
+  assert.equal(await parti(e1), true, 'première publication : notification');
+  const e2 = adresse();
+  await rpc(page, 'push_abonner', { p_endpoint: e2, ...cle, p_jeton: papi.jeton });
+  await publier(page, M);
+  assert.equal(await parti(e2, 6000), false, 'deuxième publication rapprochée : pas de notification');
+  // Un autre auteur, lui, prévient (un membre tout neuf : la peluche et l'organisateur ont pu publier juste avant, dans un autre essai).
+  const tonton = (await rpc(page, 'ajouter_proche', { p_prenom: 'Tonton' }, moi)).data;
+  await publier(page, { jeton: tonton.jeton });
+  assert.equal(await parti(e2), true);
 });

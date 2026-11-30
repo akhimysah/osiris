@@ -1297,3 +1297,4 @@ audio#msgApercu, .msgLecture audio { background: none; }
 .filOeil { object-fit: cover; }
 body.aFil .app[data-go="fil"], body.aFil .filEntree { position: relative; }
 body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: ''; position: absolute; top: 6px; right: 14%; width: 11px; height: 11px; border-radius: 50%; background: #e0362c; border: 2px solid #fff; }
+.cercleReglage { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-weight: 600; }
