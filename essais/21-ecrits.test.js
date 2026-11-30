@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, rpc, requete, vider, sessionParent, ecouter, attendre, canalProche, filRpc, argsAcces, pause } = require('./outils');
+const { demarrer, pageVide, rpc, requete, vider, sessionParent, ecouter, attendre, canalProche, filRpc, argsAcces, pause, fonctionEcrits, envoyerPhoto, env } = require('./outils');
 
 // Messages : la messagerie du cercle. Des écrits à deux, entre l'organisateur (O), la peluche (L) et les membres (M, P).
 let banc, page, moi, mamie, papi, peluche, M, P, L, O;
@@ -320,4 +320,126 @@ test('réagir : seul le destinataire pose un signe, connu ; il se lit des deux c
   await rpc(page, 'cercle_reglages', { p_appels_membres: false }, moi);
   assert.equal((await reagir(P, entreMembres, 'bravo')).data.code, '42501');
   await rpc(page, 'cercle_reglages', { p_appels_membres: true }, moi);
+});
+
+test('répondre à un écrit précis : seulement dans la même conversation ; la citation se lit des deux côtés et s’efface avec l’original', async () => {
+  const repondre = (acces, vers, texte, a, proche = null) => E('ecrit_envoyer', acces, { p_vers: vers, p_texte: texte, p_vers_proche: proche, p_reponse: a });
+  const question = (await envoyer(M, 'peluche', 'Tu as bien dormi ?')).data.id;
+  const ailleurs = (await envoyer(M, 'parent', 'Bonjour Sam')).data.id;
+  assert.ok((await repondre(L, 'proche', 'Oui 👍', question, mamie.id)).status < 300);
+  assert.equal((await repondre(L, 'proche', 'Oui', ailleurs, mamie.id)).data.code, '22023', 'pas à un écrit d’une autre conversation');
+  assert.equal((await repondre(P, 'peluche', 'Oui', question)).data.code, '22023', 'ni à celui de deux autres');
+  assert.equal((await repondre(L, 'proche', 'Oui', id(), mamie.id)).data.code, '22023');
+  const chezMamie = (await lire(M, 'peluche')).messages[0], chezLina = (await lire(L, 'proche', mamie.id)).messages[0];
+  assert.deepEqual([chezMamie.reponse.id, chezMamie.reponse.texte, chezMamie.reponse.a_moi], [question, 'Tu as bien dormi ?', true]);
+  assert.equal(chezLina.reponse.a_moi, false);
+  assert.equal((await lire(M, 'peluche')).messages[1].reponse, null);
+  assert.equal((await enfant(mamie.id)).messages[0].reponse.de, 'proche');
+  // L'original supprimé : la réponse reste, sans citation.
+  await E('ecrit_supprimer', M, { p_id: question });
+  assert.equal((await lire(L, 'proche', mamie.id)).messages[0].reponse, null);
+});
+
+test('« en train d’écrire » : le destinataire reçoit un signal avec l’auteur, rien n’est gardé ; refusé là où écrire l’est', async () => {
+  const saisie = (acces, vers, proche = null) => E('ecrit_saisie', acces, { p_vers: vers, p_vers_proche: proche });
+  await ecouter(page, canalProche(papi.jeton));
+  assert.ok((await saisie(M, 'proche', papi.id)).status < 300);
+  const recu = await attendre(page, canalProche(papi.jeton), 'saisie');
+  assert.deepEqual([recu.de, recu.proche], ['proche', mamie.id]);
+  assert.equal((await lire(P, 'proche', mamie.id)).messages.length, 0);
+  assert.equal((await saisie(M, 'proche', mamie.id)).data.code, '22023');
+  assert.equal((await saisie({ jeton: 'f'.repeat(64) }, 'parent')).data.code, 'P0002');
+  await rpc(page, 'cercle_reglages', { p_appels_membres: false }, moi);
+  assert.equal((await saisie(M, 'proche', papi.id)).data.code, '42501');
+  await rpc(page, 'cercle_reglages', { p_appels_membres: true }, moi);
+});
+
+test('message programmé : une heure à venir, dans les trente jours ; on le voit en attente, on l’annule ; la peluche ne programme pas', async () => {
+  const programmer = (acces, vers, texte, dans, proche = null) => E('ecrit_programmer', acces, { p_vers: vers, p_texte: texte, p_quand: new Date(Date.now() + dans).toISOString(), p_vers_proche: proche });
+  const prevus = async (acces, avec, proche = null) => (await E('ecrits_prevus', acces, { p_avec: avec, p_avec_proche: proche })).data;
+  const heure = 3600 * 1000;
+  const bonsoir = await programmer(M, 'peluche', 'Bonne nuit ma puce', 5 * heure);
+  assert.ok(bonsoir.status < 300);
+  assert.equal((await programmer(M, 'peluche', 'trop tôt', 10 * 1000)).data.code, '22023');
+  assert.equal((await programmer(M, 'peluche', 'trop tard', 31 * 24 * heure)).data.code, '22023');
+  assert.equal((await programmer(M, 'peluche', '   ', heure)).data.code, '22023');
+  assert.equal((await programmer(L, 'proche', 'plus tard', heure, mamie.id)).data.code, '42501');
+  assert.deepEqual((await prevus(M, 'peluche')).map((x) => x.texte), ['Bonne nuit ma puce']);
+  assert.deepEqual(await prevus(L, 'proche', mamie.id), [], 'le destinataire ne voit rien avant l’heure');
+  assert.equal((await lire(L, 'proche', mamie.id)).messages.length, 0);
+  assert.equal((await E('ecrit_prevu_annuler', P, { p_id: bonsoir.data.id })).data.code, 'P0002', 'un autre ne l’annule pas');
+  assert.ok((await E('ecrit_prevu_annuler', M, { p_id: bonsoir.data.id })).status < 300);
+  assert.deepEqual(await prevus(M, 'peluche'), []);
+});
+
+test('heures calmes : l’organisateur seul les règle ; pendant ces heures la peluche le sait et son téléphone n’est pas prévenu', async () => {
+  const regler = (debut, fin, jeton = moi) => rpc(page, 'cercle_calme', { p_debut: debut, p_fin: fin, p_fuseau: 'Europe/Paris' }, jeton);
+  assert.equal((await liste(L)).calme, false);
+  assert.equal((await regler('20:00', '20:00')).data.code, '22023');
+  assert.equal((await rpc(page, 'cercle_calme', { p_debut: '20:00', p_fin: '07:00', p_fuseau: 'Pas/Un-Fuseau' }, moi)).data.code, '22023');
+  assert.ok((await regler('00:00', '23:59')).status < 300);
+  assert.equal((await liste(L)).calme, true);
+  assert.deepEqual((await liste(O)).calme_reglage, { debut: '00:00', fin: '23:59' });
+  assert.equal((await liste(M)).calme_reglage, null, 'le réglage ne se lit que chez l’organisateur');
+  assert.ok((await rpc(page, 'cercle_calme', { p_debut: '20:00', p_fin: '07:00', p_fuseau: 'Europe/Paris' })).status >= 400, 'sans session : refusé');
+  // Un écrit pour l'enfant arrive quand même, mais sans notification sur l'appareil de la peluche.
+  const eL = adresse();
+  await abonner(eL, L);
+  await envoyer(M, 'peluche', 'Dors bien');
+  await pause(7000);
+  assert.equal(await abonne(eL, L), true, 'heures calmes : rien ne part vers la peluche');
+  assert.equal((await conversation(L, 'proche', mamie.id)).non_lus, 1);
+  assert.ok((await rpc(page, 'cercle_calme', {}, moi)).status < 300);
+  assert.equal((await liste(L)).calme, false);
+  assert.equal((await liste(O)).calme_reglage, null);
+});
+
+test('photos : déposée puis confirmée, elle devient un écrit ; seuls les deux personnes (et l’organisateur avec l’enfant) en obtiennent l’adresse', async () => {
+  const adresses = async (acces, ids) => (await fonctionEcrits(page, acces, { action: 'photos', ids })).data.adresses;
+  const photo = await envoyerPhoto(page, M, 'peluche');
+  assert.ok(photo.status < 300, 'la photo part');
+  const fiche = (await lire(L, 'proche', mamie.id)).messages[0];
+  assert.deepEqual([fiche.id, fiche.sorte, fiche.a_moi, 'chemin' in fiche], [photo.id, 'photo', false, false]);
+  assert.equal((await conversation(L, 'proche', mamie.id)).dernier.sorte, 'photo');
+  for (const acces of [M, L, O]) assert.match((await adresses(acces, [photo.id]))[photo.id], /^https:\/\/.+token=/, 'expéditeur, destinataire, organisateur');
+  assert.deepEqual(await adresses(P, [photo.id]), {}, 'un autre membre n’obtient rien');
+  assert.equal((await page.evaluate(async (url) => (await fetch(url)).headers.get('content-type'), (await adresses(L, [photo.id]))[photo.id])), 'image/jpeg');
+  // Entre adultes : l'organisateur n'y a pas accès.
+  const adultes = await envoyerPhoto(page, M, 'proche', papi.id);
+  assert.ok(adultes.status < 300);
+  assert.deepEqual(await adresses(O, [adultes.id]), {});
+  assert.ok((await adresses(P, [adultes.id]))[adultes.id]);
+  // Refus : type inconnu, dépôt jamais fait, dépôt d'un autre, destinataire interdit.
+  assert.equal((await fonctionEcrits(page, M, { action: 'photo-deposer', vers: 'peluche', poids: 5000, type: 'image/gif' })).status, 400);
+  assert.equal((await fonctionEcrits(page, M, { action: 'photo-deposer', vers: 'peluche', poids: 3 * 1024 * 1024, type: 'image/jpeg' })).status, 400);
+  assert.equal((await fonctionEcrits(page, { jeton: 'f'.repeat(64) }, { action: 'photo-deposer', vers: 'peluche', poids: 5000, type: 'image/jpeg' })).status, 403);
+  const sansFichier = await fonctionEcrits(page, M, { action: 'photo-deposer', vers: 'peluche', poids: 5000, type: 'image/jpeg' });
+  assert.equal((await E('ecrit_photo_confirmer', M, { p_id: sansFichier.data.id })).data.code, 'P0002');
+  const pose = await envoyerPhoto(page, M, 'peluche', null, { confirmer: false });
+  assert.equal((await E('ecrit_photo_confirmer', P, { p_id: pose.id })).data.code, 'P0002', 'un autre ne confirme pas mon dépôt');
+  assert.ok((await E('ecrit_photo_confirmer', M, { p_id: pose.id })).status < 300);
+  // Supprimée entre adultes : plus d'adresse.
+  await E('ecrit_supprimer', M, { p_id: adultes.id });
+  assert.deepEqual(await adresses(P, [adultes.id]), {});
+});
+
+test('traduction : réservée au Club, à ceux qui lisent l’écrit, et aux langues connues', async () => {
+  const traduire = (acces, ecrit, langue = 'en') => fonctionEcrits(page, acces, { action: 'traduire', id: ecrit, langue });
+  const ecrit = (await envoyer(M, 'peluche', 'Je pense très fort à toi.')).data.id;
+  assert.equal((await traduire(L, ecrit)).status, 402, 'hors Club');
+  assert.equal((await traduire(P, ecrit)).status, 403, 'un autre membre');
+  assert.equal((await traduire(L, ecrit, 'xx')).status, 400);
+  assert.equal((await traduire(L, id())).status, 403);
+});
+
+// La famille d'essai doit être au Club (ESSAI_CLUB_DEJA=1 après l'avoir activée à la main) : cet essai appelle le vrai traducteur.
+test('traduction réelle : un écrit en allemand revient en français, et la deuxième demande ne retraduit pas', { skip: !env.ESSAI_CLUB_DEJA }, async () => {
+  const traduire = (acces, ecrit, langue) => fonctionEcrits(page, acces, { action: 'traduire', id: ecrit, langue });
+  const ecrit = (await envoyer(M, 'peluche', 'Ich denke ganz fest an dich, mein Schatz. Schlaf gut!')).data.id;
+  const premiere = await traduire(L, ecrit, 'fr');
+  assert.equal(premiere.status, 200);
+  assert.match(premiere.data.texte, /pense|dors|trésor|chéri/i);
+  assert.equal((await traduire(L, ecrit, 'fr')).data.texte, premiere.data.texte);
+  assert.equal((await traduire(O, ecrit, 'fr')).status, 200, 'l’organisateur relit la conversation de l’enfant');
+  console.log('traduction :', premiere.data.texte);
 });

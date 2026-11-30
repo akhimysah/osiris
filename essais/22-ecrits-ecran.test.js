@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, pageVide, ouvrirPage, rpc, vider, pause, simulerCode, sessionParent, EMAILS, LOCAL, env, filRpc, rendreMembre, finClub, envoyerMessage } = require('./outils');
+const { demarrer, pageVide, ouvrirPage, rpc, vider, pause, simulerCode, sessionParent, EMAILS, LOCAL, env, filRpc, rendreMembre, finClub, envoyerMessage, envoyerPhoto } = require('./outils');
 
 // Messages à l'écran : page d'un membre, peluche, téléphone de l'organisateur.
 let banc, vide, session, moi, mamie, papi, peluche, M, P, L, O;
@@ -224,4 +224,143 @@ test('un message vidéo laissé à l’enfant apparaît dans la conversation, à
   await pm.locator('#ecritsFil video.ecritsMedia').waitFor();
   await fermer(pm);
   if (env.ESSAI_WEBHOOK) await finClub(vide, moi);
+});
+
+// ---------- Version 2 : répondre, « en train d'écrire », photos, message programmé, heures calmes, traduction ----------
+
+test('répondre à un message précis : la citation accompagne la réponse, chez les deux', async () => {
+  await envoyer(O, 'proche', 'On se voit dimanche ?', mamie.id);
+  await envoyer(O, 'proche', 'Et tu apportes le gâteau ?', mamie.id);
+  const pm = await pageMembre(mamie.jeton);
+  await pm.click('#panel [data-go="ecrits"]');
+  await ouvrir(pm, 'Sam');
+  const question = pm.locator('#ecritsFil .ecritsBulle', { hasText: 'On se voit dimanche ?' });
+  await question.locator('[data-ecrits-repondre]').click();
+  assert.match(await pm.locator('#ecritsReponse').textContent(), /En réponse à\s*On se voit dimanche \?/);
+  // Annuler puis reprendre : la puce suit.
+  await pm.click('[data-ecrits-repondre-non]');
+  assert.equal(await pm.locator('#ecritsReponse').isVisible(), false);
+  await question.locator('[data-ecrits-repondre]').click();
+  await ecrire(pm, 'Oui, avec plaisir !');
+  const reponse = pm.locator('#ecritsFil .ecritsBulle.moi', { hasText: 'Oui, avec plaisir !' });
+  await reponse.waitFor();
+  assert.match(await reponse.locator('.ecritsCite').textContent(), /Sam\s*On se voit dimanche \?/);
+  assert.equal(await pm.locator('#ecritsReponse').isVisible(), false, 'la puce disparaît après l’envoi');
+  const chezSam = (await lire(O, 'proche', mamie.id)).messages[0];
+  assert.deepEqual([chezSam.texte, chezSam.reponse.texte, chezSam.reponse.a_moi], ['Oui, avec plaisir !', 'On se voit dimanche ?', true]);
+  await fermer(pm);
+});
+
+test('« en train d’écrire » : l’organisateur le voit pendant que le membre tape, puis le message le remplace', async () => {
+  const po = await pageOrganisateur();
+  await ouvrir(po, 'Mamie');
+  await po.waitForFunction(() => COMPTE.client.getChannels().some((c) => c.state === 'joined'));
+  const pm = await pageMembre(mamie.jeton);
+  await pm.click('#panel [data-go="ecrits"]');
+  await ouvrir(pm, 'Sam');
+  assert.equal(await po.locator('#ecritsSaisie').isVisible(), false);
+  await pm.locator('.ecritsForm input[name="texte"]').pressSequentially('Bonjour Sa', { delay: 30 });
+  await po.locator('#ecritsSaisie').waitFor({ timeout: 8000 });
+  assert.match(await po.locator('#ecritsSaisie').textContent(), /Mamie\s+est en train d’écrire…/);
+  assert.equal((await lire(O, 'proche', mamie.id)).messages.length, 0, 'rien n’est envoyé tant qu’elle n’a pas validé');
+  await pm.click('.ecritsForm .ecritsEnvoyer');
+  await po.locator('#ecritsFil .ecritsBulle:not(.moi)', { hasText: 'Bonjour Sa' }).waitFor({ timeout: 8000 });
+  await po.waitForFunction(() => document.querySelector('#ecritsSaisie').hidden);
+  await fermer(po, pm);
+});
+
+test('photo : choisie sur le téléphone, réduite, elle arrive chez l’autre et s’agrandit d’un toucher', async () => {
+  const pm = await pageMembre(mamie.jeton);
+  await pm.click('#panel [data-go="ecrits"]');
+  await ouvrir(pm, 'Sam');
+  // Une grande image, comme en sort un téléphone : elle doit partir réduite.
+  const grande = Buffer.from(await pm.evaluate(async () => {
+    const toile = Object.assign(document.createElement('canvas'), { width: 3000, height: 2000 });
+    const c = toile.getContext('2d'); c.fillStyle = '#f5b301'; c.fillRect(0, 0, 3000, 2000); c.fillStyle = '#1c3a8a'; c.fillRect(600, 400, 1800, 1200);
+    return (await new Promise((fait) => toile.toBlob(fait, 'image/png'))).arrayBuffer().then((b) => Array.from(new Uint8Array(b)));
+  }));
+  await pm.setInputFiles('#ecritsPhotoChoix', { name: 'vacances.png', mimeType: 'image/png', buffer: grande });
+  const photo = pm.locator('#ecritsFil .ecritsBulle.moi img.ecritsPhoto');
+  await photo.waitFor({ timeout: 20000 });
+  assert.deepEqual(await photo.evaluate(async (i) => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; }), [1280, 853]);
+  assert.equal((await lire(O, 'proche', mamie.id)).messages[0].sorte, 'photo');
+  const po = await pageOrganisateur();
+  assert.match(await po.locator('#panel .ecritsLigne', { hasText: 'Mamie' }).first().locator('.ecritsQui small').textContent(), /Photo/);
+  await ouvrir(po, 'Mamie');
+  await po.locator('#ecritsFil .ecritsBulle:not(.moi) img.ecritsPhoto').waitFor({ timeout: 20000 });
+  await po.click('#ecritsFil [data-ecrits-voir]');
+  await po.locator('.ecritsVoir img').waitFor();
+  await po.click('.ecritsVoir');
+  assert.equal(await po.locator('.ecritsVoir').count(), 0);
+  await fermer(pm, po);
+});
+
+test('message programmé : Mamie écrit maintenant son bonsoir, il attend son heure ; elle peut l’annuler', async () => {
+  const pm = await pageMembre(mamie.jeton);
+  await pm.click('#panel [data-go="ecrits"]');
+  await ouvrir(pm, 'Lina');
+  assert.equal(await pm.locator('#ecritsQuand').isVisible(), false);
+  // Sans texte : on le dit, rien n'est programmé.
+  await pm.click('[data-ecrits-quand]');
+  assert.match(await pm.inputValue('#ecritsDate'), /T20:00$/, 'par défaut : ce soir à 20 h');
+  await pm.click('[data-ecrits-programmer]');
+  await pm.locator('#ecritsEtat', { hasText: 'Écrivez d’abord votre message.' }).waitFor();
+  await pm.fill('.ecritsForm input[name="texte"]', 'Bonne nuit ma puce 🌙');
+  const dans2h = await pm.evaluate(() => { const d = new Date(Date.now() + 2 * 3600 * 1000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); });
+  await pm.fill('#ecritsDate', dans2h);
+  await pm.click('[data-ecrits-programmer]');
+  const attente = pm.locator('#ecritsPrevus .ecritsPrevu');
+  await attente.waitFor();
+  assert.match(await attente.textContent(), /Programmé pour.*Bonne nuit ma puce 🌙/);
+  assert.equal(await pm.inputValue('.ecritsForm input[name="texte"]'), '');
+  assert.equal(await pm.locator('#ecritsQuand').isVisible(), false);
+  assert.equal((await lire(L, 'proche', mamie.id)).messages.length, 0, 'l’enfant ne reçoit rien avant l’heure');
+  await attente.locator('[data-ecrits-prevu-non]').click();
+  await pm.waitForFunction(() => !document.querySelector('#ecritsPrevus .ecritsPrevu'));
+  assert.deepEqual((await filRpc(vide, 'ecrits_prevus', M, { p_avec: 'peluche' })).data, []);
+  await fermer(pm);
+});
+
+test('heures calmes : l’organisateur les règle ; pendant ces heures l’œil n’annonce rien, la pastille attend', async () => {
+  const po = await pageOrganisateur();
+  await po.locator('#ecritsCalmeEtat', { hasText: 'Aucune heure calme pour l’instant.' }).waitFor();
+  await po.fill('.ecritsCalme input[name="debut"]', '00:00');
+  await po.fill('.ecritsCalme input[name="fin"]', '23:59');
+  await po.click('.ecritsCalme button.btn:not([type="button"])');
+  await po.locator('#ecritsCalmeEtat', { hasText: 'Heures calmes activées' }).waitFor();
+  assert.match(await po.locator('#ecritsCalmeEtat').textContent(), /00:00 – 23:59/);
+  const pl = await pagePeluche('menu');
+  await pl.evaluate(() => { window.__dits = []; speechSynthesis.speak = (p) => { window.__dits.push(p.text); }; });
+  await pause(800);
+  await envoyer(M, 'peluche', 'Dors bien');
+  await pl.waitForFunction(() => document.body.classList.contains('aEcrits'), null, { timeout: 20000 });
+  await pause(700);
+  assert.equal(await pl.locator('#screen [data-eo-annonce]').count(), 0, 'pas d’annonce dans l’œil');
+  assert.deepEqual(await pl.evaluate(() => window.__dits.filter((x) => x.trim())), [], 'pas un mot');
+  // Désactivées : l'écrit suivant s'annonce de nouveau.
+  await po.click('[data-ecrits-calme-non]');
+  await po.locator('#ecritsCalmeEtat', { hasText: 'Aucune heure calme pour l’instant.' }).waitFor();
+  await pause(1500);
+  await envoyer(P, 'peluche', 'Coucou');
+  // En vue peluche (œil petit), l'annonce s'affiche quand même dans l'œil.
+  await pl.locator('#screen [data-eo-annonce]').waitFor({ timeout: 20000 });
+  await fermer(po, pl);
+});
+
+test('traduire : proposé seulement pour un message qui semble d’une autre langue ; réservé au Club', async () => {
+  await envoyer(O, 'proche', 'Tu viens dimanche avec le gâteau ?', mamie.id);
+  await envoyer(O, 'proche', 'I hope you are well, we will see you on Sunday with the kids.', mamie.id);
+  const pm = await pageMembre(mamie.jeton);
+  await pm.click('#panel [data-go="ecrits"]');
+  await ouvrir(pm, 'Sam');
+  const anglais = pm.locator('#ecritsFil .ecritsBulle', { hasText: 'I hope you are well' });
+  await anglais.waitFor();
+  assert.equal(await pm.locator('#ecritsFil .ecritsBulle', { hasText: 'Tu viens dimanche' }).locator('[data-ecrits-traduire]').count(), 0);
+  await anglais.locator('[data-ecrits-traduire]').click();
+  if (env.ESSAI_CLUB_DEJA) {
+    await anglais.locator('.ecritsTraduit').waitFor({ timeout: 20000 });
+    assert.match(await anglais.locator('.ecritsTraduit').textContent(), /dimanche/i);
+    assert.equal(await anglais.locator('[data-ecrits-traduire]').count(), 0);
+  } else await pm.locator('#ecritsEtat', { hasText: 'La traduction fait partie du Club BeyaBear’s.' }).waitFor();
+  await fermer(pm);
 });

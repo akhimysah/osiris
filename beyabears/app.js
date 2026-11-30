@@ -1998,6 +1998,8 @@ function onRing(ring) {
   if (ring.type === 'fil') return FIL.prevenir();
   // Quelqu'un vient d'écrire (ou de supprimer un écrit) dans Messages.
   if (ring.type === 'ecrit') return ECRITS.prevenir();
+  // Quelqu'un est en train de m'écrire.
+  if (ring.type === 'saisie') return ECRITS.saisie(ring);
   // L'abonnement de la famille au Club vient de changer.
   if (ring.type === 'club') return loadFamily(), CLUB.charger();
   if (ring.type !== 'sonne') {

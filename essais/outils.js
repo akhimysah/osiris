@@ -153,6 +153,23 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // acces : { jeton } pour un proche, { peluche, secret } pour une peluche, { parent: jetonDeSession } pour un parent.
 const corpsAcces = (acces) => ({ jeton: acces.jeton, peluche: acces.peluche, secret: acces.secret });
 const argsAcces = (acces) => ({ p_jeton: acces.jeton ?? null, p_peluche: acces.peluche ?? null, p_secret: acces.secret ?? null });
+// La fonction « ecrits » du serveur (photos, traduction de Messages).
+const fonctionEcrits = (page, acces, corps) => requete(page, '/functions/v1/ecrits', { corps: { ...corps, ...corpsAcces(acces) }, jeton: acces.parent || null });
+// Une petite photo, fabriquée dans la page, déposée puis confirmée. Rend la réponse de la première étape qui échoue, ou { status, id }.
+async function envoyerPhoto(page, acces, vers, proche = null, { type = 'image/jpeg', confirmer = true } = {}) {
+  const depot = await fonctionEcrits(page, acces, { action: 'photo-deposer', vers, vers_proche: proche, poids: 5000, type });
+  if (depot.status !== 200) return depot;
+  const pose = await page.evaluate(async ({ url, type }) => {
+    const toile = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+    const c = toile.getContext('2d'); c.fillStyle = '#2e8bff'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#fff'; c.fillRect(16, 16, 32, 32);
+    const image = await new Promise((fait) => toile.toBlob(fait, type, 0.8));
+    return (await fetch(url, { method: 'PUT', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: image })).status;
+  }, { url: depot.data.envoi.url, type });
+  if (pose >= 300) return { status: pose, data: null };
+  if (!confirmer) return { status: 200, id: depot.data.id };
+  const fin = await rpc(page, 'ecrit_photo_confirmer', { p_id: depot.data.id, ...argsAcces(acces) }, acces.parent || null);
+  return { ...fin, id: depot.data.id };
+}
 const fonctionMessages = (page, acces, corps) => requete(page, '/functions/v1/messages', { corps: { ...corps, ...corpsAcces(acces) }, jeton: acces.parent || null });
 // Prépare, dépose le fichier et confirme. Rend { status, data, id } de la première étape qui échoue, ou de la confirmation.
 async function envoyerMessage(page, acces, { sorte = 'video', duree = 5, type = 'video/webm', octets = 2000, poids = null, proche = null, confirmer = true, deposer = true } = {}) {
@@ -238,5 +255,5 @@ async function finClub(page, jetonParent) {
 module.exports = {
   publier, lireFil, filRpc,
   evenementStripe, rendreMembre, finClub, clientDe, abonnement, instant,
-  fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces,
+  fonctionMessages, envoyerMessage, listerMessages, lireMessage, argsAcces, fonctionEcrits, envoyerPhoto,
   simulerCode, sessionParent, sha256hex, canalProche, canalAppel, ecouter, attendre, pause, URL_SERVEUR, CLE, LOCAL, EMAILS, env, demarrer, pageVide, ouvrirPage, requete, rpc, connecterParent, vider };

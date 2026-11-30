@@ -1345,6 +1345,20 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .ecritsAutos[hidden] { display: none; }
 .ecritsAutos button { padding: 0; border: 0; background: none; border-radius: 14px; overflow: hidden; aspect-ratio: 1; } .ecritsAutoChoix { display: block; width: 100%; height: 100%; object-fit: contain; background: #eaf1ff; }
 .ecritsForm .ecritsAutosBtn { padding: 10px 12px; font-size: 1.15rem; line-height: 1; }
+.ecritsForm { flex-wrap: wrap; } .ecritsForm input[name="texte"] { flex: 1 1 140px; }
+.ecritsPhotoVoir { display: block; padding: 0; border: 0; background: none; border-radius: 14px; overflow: hidden; } .ecritsPhoto { display: block; width: min(240px, 100%); max-height: 300px; object-fit: cover; }
+.ecritsVoir { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; border: 0; background: #000d; } .ecritsVoir img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+.ecritsCite { margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid currentColor; border-radius: 4px; background: #0000000f; font-size: .82rem; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ecritsRepondre { position: absolute; top: -8px; left: -8px; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: var(--muted); border: 1px solid var(--line); font-size: .85rem; line-height: 1; }
+.ecritsTraduire { margin-top: 4px; padding: 0; border: 0; background: none; color: inherit; font-size: .78rem; text-decoration: underline; opacity: .8; }
+.ecritsTraduit { margin-top: 6px !important; padding-top: 6px; border-top: 1px dashed currentColor; font-style: italic; }
+.ecritsReponse, .ecritsPrevu { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 6px 10px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); font-size: .85rem; min-width: 0; }
+.ecritsReponse[hidden] { display: none; } .ecritsReponse em, .ecritsPrevu em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-weight: 600; }
+.ecritsReponse button, .ecritsPrevu button { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--muted); line-height: 1; }
+.ecritsQuand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; } .ecritsQuand[hidden] { display: none; }
+.ecritsQuand input, .ecritsCalme input { padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; }
+.ecritsCalme { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.ecritsSaisie { margin: 0 8px; font-style: italic; } .ecritsSaisie[hidden] { display: none; }
 @media (max-width: 520px) { .ecritsAutos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Messages dans l'œil de la peluche (ecrits-oeil.js) : tout en cqw, dans le rond ---------- */
@@ -1381,6 +1395,13 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .eoGrand { font-size: 34cqw; line-height: 1; animation: eoPop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
 .eoVole { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; align-content: center; gap: 1cqw; pointer-events: none; background: radial-gradient(circle, #060b1ecc 30%, transparent 70%); color: #fff; text-align: center; animation: eoVole 2.6s ease-out both; }
 .eoVole b { font-size: 30cqw; line-height: 1; } .eoVole span { font-size: 5cqw; font-weight: 600; max-width: 60cqw; }
+.screen .eo img.eoPhoto { display: block; width: 100%; height: 100%; object-fit: cover; }
+.eoPhotoBtn { width: 34cqw; height: 34cqw; padding: 0; border-radius: 7cqw; overflow: hidden; background: #ffffff1f; animation: eoPop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.eoCamera { grid-template-rows: 21cqw minmax(0, 1fr) 29cqw; }
+.screen .eo .eoVideo, .screen .eo img.eoPleineImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.screen .eo .eoVideo { transform: scaleX(-1); }
+.eoCamera .eoBas, .eoSur { position: relative; z-index: 1; } .eoCamera .eoBas { grid-row: 3; } .eoCamera .eoBtn { background: #000a; } .eoCamera .eoBtn.fort { background: #e0362c; box-shadow: 0 0 0 1cqw #fff; }
+.eoSur { grid-row: 1; align-self: end; margin: 0; padding: 1cqw 3.4cqw; border-radius: 5cqw; background: #000a; font-size: 4.4cqw; }
 @keyframes eoPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes eoCoucou { from { transform: rotate(-7deg) translateY(1cqw); } to { transform: rotate(7deg) translateY(-1cqw); } }
 @keyframes eoOnde { from { box-shadow: 0 0 0 0 #2e8bffb0; } to { box-shadow: 0 0 0 9cqw #2e8bff00; } }

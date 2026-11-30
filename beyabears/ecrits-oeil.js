@@ -11,7 +11,8 @@ const ECRITS_OEIL = (() => {
       ecoute: 'Je t’écoute…', rien: 'Je n’ai rien entendu. Touche le micro.', veux: 'Tu veux dire :', veuxDit: (x) => `Tu veux dire : ${x} ?`,
       envoye: (n) => `Envoyé à ${n} !`, rate: 'Ça n’est pas parti. Réessaie.', trop: 'Trop de messages aujourd’hui. À demain !', coupe: 'Les messages sont coupés pour l’instant.',
       micro: 'Le micro ne marche pas ici. Choisis un mot.', autos: 'Autocollants', signes: 'Ton signe', aime: (n) => `${n} a réagi !`,
-      b: { retour: 'Retour', ecouter: 'Écouter', parler: 'Parler', autos: 'Autocollants', reagir: 'Réagir', oui: 'Envoyer', encore: 'Recommencer', mots: 'Mots tout prêts' },
+      photo: (n) => `${n} t’envoie une photo !`, enCours: (n) => `${n} écrit…`, sourire: 'Souris !', onEnvoie: 'On l’envoie ?', camera: 'La caméra ne marche pas ici.',
+      b: { retour: 'Retour', ecouter: 'Écouter', parler: 'Parler', autos: 'Autocollants', reagir: 'Réagir', oui: 'Envoyer', encore: 'Recommencer', mots: 'Mots tout prêts', photo: 'Prendre une photo', clic: 'Clic !' },
     },
     en: {
       titre: 'Messages', vide: 'No one to write to yet.', instant: 'One moment…', parents: 'My parents', suite: 'More', toi: 'You:',
@@ -19,7 +20,8 @@ const ECRITS_OEIL = (() => {
       ecoute: 'I’m listening…', rien: 'I didn’t hear anything. Tap the microphone.', veux: 'You mean:', veuxDit: (x) => `You mean: ${x}?`,
       envoye: (n) => `Sent to ${n}!`, rate: 'It didn’t go. Try again.', trop: 'Too many messages today. See you tomorrow!', coupe: 'Messages are turned off for now.',
       micro: 'The microphone doesn’t work here. Pick a word.', autos: 'Stickers', signes: 'Your reaction', aime: (n) => `${n} reacted!`,
-      b: { retour: 'Back', ecouter: 'Listen', parler: 'Speak', autos: 'Stickers', reagir: 'React', oui: 'Send', encore: 'Try again', mots: 'Ready-made words' },
+      photo: (n) => `${n} sends you a photo!`, enCours: (n) => `${n} is writing…`, sourire: 'Smile!', onEnvoie: 'Shall we send it?', camera: 'The camera doesn’t work here.',
+      b: { retour: 'Back', ecouter: 'Listen', parler: 'Speak', autos: 'Stickers', reagir: 'React', oui: 'Send', encore: 'Try again', mots: 'Ready-made words', photo: 'Take a photo', clic: 'Click!' },
     },
     es: {
       titre: 'Mensajes', vide: 'Nadie a quien escribir por ahora.', instant: 'Un momento…', parents: 'Mis padres', suite: 'Más', toi: 'Tú:',
@@ -27,13 +29,14 @@ const ECRITS_OEIL = (() => {
       ecoute: 'Te escucho…', rien: 'No he oído nada. Toca el micrófono.', veux: 'Quieres decir:', veuxDit: (x) => `¿Quieres decir: ${x}?`,
       envoye: (n) => `¡Enviado a ${n}!`, rate: 'No se ha enviado. Inténtalo otra vez.', trop: 'Demasiados mensajes hoy. ¡Hasta mañana!', coupe: 'Los mensajes están apagados por ahora.',
       micro: 'El micrófono no funciona aquí. Elige una palabra.', autos: 'Pegatinas', signes: 'Tu reacción', aime: (n) => `¡${n} ha reaccionado!`,
-      b: { retour: 'Volver', ecouter: 'Escuchar', parler: 'Hablar', autos: 'Pegatinas', reagir: 'Reaccionar', oui: 'Enviar', encore: 'Repetir', mots: 'Palabras listas' },
+      photo: (n) => `¡${n} te manda una foto!`, enCours: (n) => `${n} está escribiendo…`, sourire: '¡Sonríe!', onEnvoie: '¿La enviamos?', camera: 'La cámara no funciona aquí.',
+      b: { retour: 'Volver', ecouter: 'Escuchar', parler: 'Hablar', autos: 'Pegatinas', reagir: 'Reaccionar', oui: 'Enviar', encore: 'Repetir', mots: 'Palabras listas', photo: 'Hacer una foto', clic: '¡Clic!' },
     },
   };
   const LANGUE_VOIX = { fr: 'fr-FR', en: 'en-US', es: 'es-ES' };
   const PAR_PAGE = 5, AUTOS_PAR_PAGE = 6, LONG = 90, COUPE = 220;
 
-  let vue = 'cercle'; // cercle | personne | parler | confirme | mots | autos | reagir | envoye
+  let vue = 'cercle'; // cercle | personne | parler | confirme | mots | autos | reagir | envoye | camera | cliche | pleine
   let qui = null; // la personne ouverte : { avec, proche, prenom }
   let messages = []; // ses écrits, du plus récent au plus ancien
   let page = 0, pageAutos = 0;
@@ -42,7 +45,8 @@ const ECRITS_OEIL = (() => {
   let charge = false, envoi = false;
   let entendu = '', texte = '';
   let ecoute = null; // la reconnaissance vocale en cours
-  let tourLecture = 0, minuteur = 0;
+  let tourLecture = 0, minuteur = 0, noteMinuteur = 0;
+  let flux = null, cliche = null, pleine = ''; // la caméra ouverte, la photo prise (à envoyer), la photo vue en grand
 
   const E = () => ECRITS.oeil;
   const t = () => T[E().langue()];
@@ -70,18 +74,20 @@ const ECRITS_OEIL = (() => {
     const suite = pages > 1 ? `<button class="eoPers eoSuite" type="button" data-eo-page><b>›</b><span>${esc(t().suite)}</span></button>` : '';
     poser(`<small>${esc(t().titre)}</small><div class="eoGens">${ronds ? ronds + suite : `<p>${esc(note || t().vide)}</p>`}</div><div></div>`, 'eoCercle');
   }
+  const imagePhoto = (id) => (E().adresse(id) ? `<button class="eoPhotoBtn" type="button" data-eo-pleine="${id}" aria-label="📷"><img class="eoPhoto" src="${esc(E().adresse(id))}" alt=""></button>` : '<p>📷</p>');
   function contenu(m) {
+    if (m.sorte === 'photo') return imagePhoto(m.id);
     return m.sorte === 'autocollant' ? `${image(m.texte)}<p>${esc(E().motAuto(m.texte))}</p>` : `<p>${esc(court(m.texte))}</p>`;
   }
   function personne() {
     const nom = nomDe(qui), recu = messages.find((m) => !m.a_moi), dernier = messages[0];
     let centre, long = false;
     if (charge) centre = `<p>${esc(t().instant)}</p>`;
-    else if (phrase) { centre = `${phrase.image ? image(phrase.image) : ''}<p>${esc(court(phrase.texte))}</p>`; long = phrase.texte.length > LONG; }
+    else if (phrase) { centre = `${phrase.image ? image(phrase.image) : phrase.photo ? imagePhoto(phrase.photo) : ''}<p>${esc(court(phrase.texte))}</p>`; long = phrase.texte.length > LONG; }
     else if (!dernier) centre = `<p>${esc(t().bonjour(nom))}</p>`;
     else {
       centre = `<i>${esc(dernier.a_moi ? t().toi : `${nom} :`)}</i>${contenu(dernier)}${dernier.reaction ? `<em class="eoSigne">${E().SIGNES[dernier.reaction] || ''}</em>` : ''}`;
-      long = dernier.sorte !== 'autocollant' && dernier.texte.length > LONG;
+      long = dernier.sorte === 'texte' && dernier.texte.length > LONG;
     }
     poser(`<small>${esc(nom)}</small><div class="eoCentre${long ? ' long' : ''}">${centre}${note ? `<p class="eoNote">${esc(note)}</p>` : ''}</div>
       <div class="eoBas">${retourBtn()}${recu ? bouton('data-eo-ecouter', '▶', t().b.ecouter) : ''}${bouton('data-eo-parler', ICON.mic, t().b.parler, 'fort')}${
@@ -105,14 +111,28 @@ const ECRITS_OEIL = (() => {
     pageAutos %= pages;
     poser(`<small>${esc(t().autos)}</small><div class="eoAutos">${tous.slice(pageAutos * AUTOS_PAR_PAGE, pageAutos * AUTOS_PAR_PAGE + AUTOS_PAR_PAGE)
       .map(([id]) => `<button type="button" data-eo-auto="${id}" aria-label="${esc(E().motAuto(id))}">${image(id, '')}</button>`).join('')}</div>
-      <div class="eoBas">${retourBtn()}${pages > 1 ? bouton('data-eo-autos-page', '›', t().suite) : ''}</div>`, 'eoAutosVue');
+      <div class="eoBas">${retourBtn()}${bouton('data-eo-camera', '📷', t().b.photo)}${pages > 1 ? bouton('data-eo-autos-page', '›', t().suite) : ''}</div>`, 'eoAutosVue');
   }
   function ecranReagir() {
     const recu = messages.find((m) => !m.a_moi);
     poser(`<small>${esc(t().signes)}</small><div class="eoSignes">${Object.entries(E().SIGNES).map(([k, v]) => `<button type="button" data-eo-signe="${k}"${recu?.reaction === k ? ' class="choisi"' : ''}>${v}</button>`).join('')}</div>
       <div class="eoBas">${retourBtn()}</div>`, 'eoReagirVue');
   }
-  const ECRANS = { cercle, personne, parler: ecranParler, confirme: ecranConfirme, mots: ecranMots, autos: ecranAutos, reagir: ecranReagir };
+  // L'enfant se prend en photo dans l'œil, puis choisit de l'envoyer ou de recommencer.
+  function ecranCamera() {
+    poser(`<video class="eoVideo" autoplay playsinline muted></video><p class="eoSur">${esc(note || t().sourire)}</p>
+      <div class="eoBas">${retourBtn()}${flux ? bouton('data-eo-clic', '●', t().b.clic, 'fort') : ''}</div>`, 'eoCamera');
+    const video = screen.querySelector('.eoVideo');
+    if (video && flux) video.srcObject = flux;
+  }
+  function ecranCliche() {
+    poser(`<img class="eoPleineImg" src="${esc(cliche?.url || '')}" alt=""><p class="eoSur">${esc(t().onEnvoie)}</p>
+      <div class="eoBas">${retourBtn()}${bouton('data-eo-camera', '↺', t().b.encore)}${bouton('data-eo-photo-oui', '✓', t().b.oui, 'fort')}</div>`, 'eoCamera');
+  }
+  function ecranPleine() {
+    poser(`<img class="eoPleineImg" src="${esc(E().adresse(pleine))}" alt=""><div></div><div class="eoBas">${retourBtn()}</div>`, 'eoCamera');
+  }
+  const ECRANS = { cercle, personne, parler: ecranParler, confirme: ecranConfirme, mots: ecranMots, autos: ecranAutos, reagir: ecranReagir, camera: ecranCamera, cliche: ecranCliche, pleine: ecranPleine };
   const montrer = (v) => { vue = v; if (actif()) ECRANS[v](); };
 
   // ---------- Lire ----------
@@ -128,6 +148,7 @@ const ECRITS_OEIL = (() => {
       return false;
     }
     messages = data.messages;
+    E().chercherPhotos(messages).then((neuf) => { if (neuf && c === qui && vue === 'personne' && actif()) personne(); });
     return true;
   }
   // La peluche lit à voix haute, phrase après phrase, et note chaque écrit comme écouté.
@@ -137,8 +158,13 @@ const ECRITS_OEIL = (() => {
     const voix = speechRun;
     for (const m of aLire) {
       if (!m.lu) { m.lu = true; E().appeler('ecrit_lu', { p_id: m.id }).then(() => ECRITS.charger(), () => {}); }
+      // Chacun dans sa langue (Club) : un écrit qui semble venir d'une autre langue est lu traduit.
+      let dit = m.texte;
+      if (m.sorte === 'texte' && E().liste?.club && E().etranger(dit)) dit = (await E().traduire(m.id)) || dit;
+      if (tour !== tourLecture || voix !== speechRun) return;
       const phrases = m.sorte === 'autocollant' ? [{ texte: t().auto(nom, E().motAuto(m.texte)), image: m.texte }]
-        : [{ texte: t().dit(nom) }, ...splitSentences(m.texte).map((x) => ({ texte: x }))];
+        : m.sorte === 'photo' ? [{ texte: t().photo(nom), photo: m.id }]
+        : [{ texte: t().dit(nom) }, ...splitSentences(dit).map((x) => ({ texte: x }))];
       for (const p of phrases) {
         if (tour !== tourLecture || voix !== speechRun || vue !== 'personne' || !actif()) return;
         phrase = p;
@@ -189,12 +215,59 @@ const ECRITS_OEIL = (() => {
     if (recognizer === r) recognizer = null;
     eye.classList.remove('listening');
   }
+  function fermerCamera() {
+    flux?.getTracks().forEach((piste) => piste.stop());
+    flux = null;
+    if (cliche) { URL.revokeObjectURL(cliche.url); cliche = null; }
+  }
   function arreter() {
     tourLecture++;
     phrase = null;
     clearTimeout(minuteur);
     arreterEcoute();
+    fermerCamera();
     stopSpeaking();
+  }
+  async function camera() {
+    arreter();
+    note = '';
+    montrer('camera');
+    try {
+      const ouvert = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false });
+      if (vue !== 'camera' || !actif()) return ouvert.getTracks().forEach((piste) => piste.stop());
+      flux = ouvert;
+    } catch { note = t().camera; }
+    if (vue === 'camera' && actif()) ecranCamera();
+  }
+  // Le cliché : un carré pris au centre de l'image, comme l'œil le montre.
+  function clic() {
+    const video = screen.querySelector('.eoVideo');
+    if (!video?.videoWidth) return;
+    const cote = Math.min(video.videoWidth, video.videoHeight), toile = Object.assign(document.createElement('canvas'), { width: 960, height: 960 });
+    toile.getContext('2d').drawImage(video, (video.videoWidth - cote) / 2, (video.videoHeight - cote) / 2, cote, cote, 0, 0, 960, 960);
+    toile.toBlob((image) => {
+      if (!image || vue !== 'camera') return;
+      flux?.getTracks().forEach((piste) => piste.stop());
+      flux = null;
+      cliche = { image, url: URL.createObjectURL(image) };
+      montrer('cliche');
+    }, 'image/jpeg', 0.85);
+  }
+  async function envoyerCliche() {
+    if (envoi || !cliche || !qui) return;
+    envoi = true;
+    const c = qui, image = cliche.image;
+    poser(`<p>${esc(t().instant)}</p>`, 'eoAnnonce');
+    const parti = await E().envoyerPhoto(image, c);
+    envoi = false;
+    if (c !== qui || !actif()) return;
+    fermerCamera();
+    if (!parti) { note = t().rate; vue = 'personne'; return personne(); }
+    vue = 'envoye';
+    poser(`<img class="eoCoucou" src="masc-coucou.webp" alt=""><p>${esc(t().envoye(nomDe(c)))}</p>`, 'eoAnnonce eoEnvoye');
+    sayWithDevice(t().envoye(nomDe(c)));
+    ECRITS.charger();
+    minuteur = setTimeout(() => { if (vue === 'envoye' && c === qui) revenir(); }, 1900);
   }
   function parler() {
     arreter();
@@ -227,6 +300,7 @@ const ECRITS_OEIL = (() => {
       sayWithDevice(t().veuxDit(texte));
     };
     montrer('parler');
+    E().appeler('ecrit_saisie', { p_vers: qui.avec, p_vers_proche: qui.proche || null });
     try { r.start(); } catch { arreterEcoute(); note = t().micro; montrer('mots'); }
   }
 
@@ -271,17 +345,18 @@ const ECRITS_OEIL = (() => {
     if (actif()) {
       // Sa conversation est à l'écran : l'écrit s'affiche et se lit. Ailleurs dans Messages : une pastille au cercle.
       if (memeQue(c) && vue === 'personne' && !phrase) revenir();
-      else if (vue === 'cercle') { cercle(); sayWithDevice(t().ecrit(nom)); }
+      else if (vue === 'cercle') { cercle(); if (!E().liste?.calme) sayWithDevice(t().ecrit(nom)); }
       return;
     }
-    if (!libre()) return;
+    // Heures calmes : la peluche n'annonce rien ; la pastille attend le réveil.
+    if (!libre() || E().liste?.calme) return;
     screen.innerHTML = `<div class="eo eoAnnonce" data-brut data-eo-annonce="${esc(E().cle(c))}"><img class="eoCoucou" src="masc-coucou.webp" alt=""><p>${esc(t().ecrit(nom))}</p></div>`;
     sayWithDevice(t().ecrit(nom));
   }
   // Cette personne vient de poser un signe sur un écrit de l'enfant : il s'envole dans l'œil.
   function signe(c) {
     const s = E().SIGNES[c.reaction?.signe];
-    if (!s || !(actif() || libre())) return;
+    if (!s || !(actif() || (libre() && !E().liste?.calme))) return;
     const voile = document.createElement('div');
     voile.className = 'eoVole';
     voile.setAttribute('data-brut', '');
@@ -291,6 +366,15 @@ const ECRITS_OEIL = (() => {
     eye.append(voile);
     setTimeout(() => voile.remove(), 2600);
     if (actif() && memeQue(c) && vue === 'personne' && !phrase) recharger().then((lu) => { if (lu && vue === 'personne' && !phrase && actif()) personne(); });
+  }
+
+  // « (prénom) écrit… » : affiché quelques secondes sous son dernier message.
+  function saisie(signal) {
+    if (!actif() || vue !== 'personne' || phrase || !qui || qui.avec !== signal?.de || (qui.proche || null) !== (signal?.proche || null)) return;
+    note = t().enCours(nomDe(qui));
+    personne();
+    clearTimeout(noteMinuteur);
+    noteMinuteur = setTimeout(() => { if (note === t().enCours(nomDe(qui || {}))) { note = ''; if (vue === 'personne' && !phrase && actif()) personne(); } }, 5000);
   }
 
   // ---------- Ouvrir, fermer ----------
@@ -307,6 +391,7 @@ const ECRITS_OEIL = (() => {
     phrase = null;
     clearTimeout(minuteur);
     arreterEcoute();
+    fermerCamera();
     qui = null; messages = [];
     vue = 'cercle';
   }
@@ -339,9 +424,13 @@ const ECRITS_OEIL = (() => {
     if ('eoAutos' in d) return arreter(), (pageAutos = 0), montrer('autos');
     if ('eoAutosPage' in d) return pageAutos++, ecranAutos();
     if (d.eoAuto) return envoyer(d.eoAuto, 'autocollant');
+    if ('eoCamera' in d) return camera();
+    if ('eoClic' in d) return clic();
+    if ('eoPhotoOui' in d) return envoyerCliche();
+    if (d.eoPleine) return arreter(), (pleine = d.eoPleine), montrer('pleine');
     if ('eoReagir' in d) return arreter(), montrer('reagir');
     if (d.eoSigne) return reagir(d.eoSigne);
   });
 
-  return { ouvrir, fermer, dessiner, arrive, signe, get vue() { return vue; } };
+  return { ouvrir, fermer, dessiner, arrive, signe, saisie, get vue() { return vue; } };
 })();

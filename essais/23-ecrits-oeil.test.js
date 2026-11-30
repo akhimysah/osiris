@@ -1,7 +1,7 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { demarrer, pageVide, ouvrirPage, rpc, vider, pause, simulerCode, sessionParent, EMAILS, LOCAL, env, filRpc } = require('./outils');
+const { demarrer, pageVide, ouvrirPage, rpc, vider, pause, simulerCode, sessionParent, EMAILS, LOCAL, env, filRpc, envoyerPhoto } = require('./outils');
 
 // Messages dans l'œil de la peluche (écran rond, sans panneau), autocollants et réactions.
 // ESSAI_PHOTOS=<dossier> garde une image de chaque écran de l'œil.
@@ -304,4 +304,70 @@ test('l’organisateur voit, dans la conversation de l’enfant, les autocollant
   assert.equal(await po.locator('#ecritsFil .ecritsSigne').textContent(), '😘');
   assert.equal(await po.locator('#ecritsFil [data-ecrits-reagir]').count(), 0, 'il relit, il ne réagit pas à leur place');
   await fermer(po);
+});
+
+// ---------- Version 2, étapes 2 et 3 ----------
+
+test('une photo arrive : l’œil la montre et l’annonce ; un toucher l’agrandit', async () => {
+  assert.ok((await envoyerPhoto(vide, M, 'peluche')).status < 300);
+  const pl = await oeil();
+  await pers(pl, 'Mamie').click();
+  await pl.waitForFunction(() => window.__dits.includes('Mamie t’envoie une photo !'));
+  await pl.locator('#screen img.eoPhoto').waitFor({ timeout: 20000 });
+  await photo(pl, '12-photo-recue');
+  await pl.click('#screen [data-eo-pleine]');
+  await pl.locator('#screen img.eoPleineImg').waitFor();
+  await pl.click('#screen [data-eo-retour]');
+  await pl.locator('#screen [data-eo-parler]').waitFor();
+  await fermer(pl);
+});
+
+test('l’enfant se prend en photo dans l’œil et l’envoie : « Souris ! », « On l’envoie ? », « Envoyé à Mamie ! »', async () => {
+  const pl = await oeil();
+  await pers(pl, 'Mamie').click();
+  await pl.click('#screen [data-eo-autos]');
+  await pl.click('#screen [data-eo-camera]');
+  await pl.locator('#screen .eoSur', { hasText: 'Souris !' }).waitFor();
+  await pl.waitForFunction(() => document.querySelector('#screen .eoVideo')?.videoWidth > 0, null, { timeout: 20000 });
+  await photo(pl, '13-camera');
+  await pl.click('#screen [data-eo-clic]');
+  await pl.locator('#screen .eoSur', { hasText: 'On l’envoie ?' }).waitFor();
+  assert.equal(await pl.evaluate(() => navigator.mediaDevices.enumerateDevices().then(() => document.querySelector('#screen .eoVideo'))), null, 'la caméra est rendue');
+  assert.equal((await lire(M, 'peluche')).messages.length, 0, 'rien n’est parti avant le ✓');
+  await pl.click('#screen [data-eo-photo-oui]');
+  await pl.locator('#screen .eoEnvoye', { hasText: 'Envoyé à Mamie !' }).waitFor({ timeout: 20000 });
+  const recue = (await lire(M, 'peluche')).messages[0];
+  assert.deepEqual([recue.sorte, recue.a_moi], ['photo', false]);
+  // De retour sur Mamie : sa propre photo, signée « Toi : ».
+  await centre(pl).locator('i', { hasText: 'Toi :' }).waitFor();
+  await centre(pl).locator('img.eoPhoto').waitFor({ timeout: 20000 });
+  await fermer(pl);
+});
+
+test('« Mamie écrit… » dans l’œil pendant qu’elle tape ; et Mamie voit que l’enfant est en train de lui parler', async () => {
+  const pl = await oeil();
+  const pm = await pageMembre(mamie.jeton);
+  await ouvrir(pm, 'Lina');
+  await pers(pl, 'Mamie').click();
+  await centre(pl).locator('p', { hasText: 'Dis bonjour à Mamie !' }).waitFor();
+  await pm.locator('.ecritsForm input[name="texte"]').pressSequentially('Coucou ma', { delay: 30 });
+  await pl.locator('#screen .eoNote', { hasText: 'Mamie écrit…' }).waitFor({ timeout: 8000 });
+  await pl.evaluate(() => { window.__aDire = 'coucou mamie'; });
+  await pl.click('#screen [data-eo-parler]');
+  await pm.locator('#ecritsSaisie').waitFor({ timeout: 8000 });
+  assert.match(await pm.locator('#ecritsSaisie').textContent(), /Lina\s+est en train d’écrire…/);
+  await fermer(pl, pm);
+});
+
+// La famille d'essai doit être au Club : cet essai appelle le vrai traducteur.
+test('chacun dans sa langue (Club) : un écrit en allemand est lu en français par la peluche', { skip: !env.ESSAI_CLUB_DEJA }, async () => {
+  await envoyer(M, 'peluche', 'Ich denke ganz fest an dich. Schlaf gut und bis morgen!');
+  const pl = await oeil();
+  await pers(pl, 'Mamie').click();
+  await pl.waitForFunction(() => window.__dits.length >= 2, null, { timeout: 30000 });
+  const dit = (await dits(pl)).join(' ');
+  assert.match(dit, /Mamie te dit :/);
+  assert.match(dit, /pense|dors|demain/i);
+  assert.doesNotMatch(dit, /Schlaf/);
+  await fermer(pl);
 });
