@@ -107,20 +107,20 @@ const FIL = (() => {
     const media = !p.url ? '<p class="muted">Fichier indisponible.</p>'
       : p.sorte === 'photo' ? `<img class="filMedia" loading="lazy" alt="${esc(p.legende || `Photo de ${p.auteur}`)}" src="${esc(p.url)}"${peluche ? ` data-fil-oeil="${p.id}"` : ''}>`
       : `<video class="filMedia" controls playsinline preload="metadata" src="${esc(p.url)}"></video>`;
-    const commentaires = p.commentaires.map((k) => `<li${k.signale ? ' class="filSignale"' : ''}><span><b>${esc(k.auteur)}</b> ${esc(k.texte)}</span>${
+    const commentaires = p.commentaires.map((k) => `<li${k.signale ? ' class="filSignale"' : ''}><span><b data-brut>${esc(k.auteur)}</b> <span data-brut>${esc(k.texte)}</span></span>${
       k.effacable ? `<button class="x" type="button" data-fil-com-del="${k.id}" aria-label="Supprimer ce commentaire">×</button>` : k.signalable ? `<button class="x" type="button" data-fil-com-sig="${k.id}" aria-label="Signaler ce commentaire">!</button>` : ''
     }${k.signale && fil.role === 'parent' ? `<button class="btn light" type="button" data-fil-com-garder="${k.id}">Garder</button>` : ''}</li>`).join('');
     return `<article class="filCarte${p.signale ? ' filSignale' : ''}" data-fil-id="${p.id}">
-      <header><b>${esc(p.auteur)}</b><small>${esc(quand(p.cree_le))}</small></header>
+      <header><b data-brut>${esc(p.auteur)}</b><small>${esc(quand(p.cree_le))}</small></header>
       ${media}
-      ${p.legende ? `<p class="filLegende">${esc(p.legende)}</p>` : ''}
+      ${p.legende ? `<p class="filLegende" data-brut>${esc(p.legende)}</p>` : ''}
       ${p.signale && fil.role === 'parent' ? `<p class="notice">Cette publication a été signalée. <button class="btn light" type="button" data-fil-garder="${p.id}">La garder</button></p>` : ''}
       <div class="row filGestes">
         <button class="btn light filCoeur${p.aime ? ' on' : ''}" type="button" data-fil-coeur="${p.id}" aria-pressed="${p.aime}" aria-label="${p.aime ? 'Retirer mon cœur' : 'Mettre un cœur'}">♥ ${p.coeurs.length || ''}</button>
         ${p.signalable ? `<button class="btn light" type="button" data-fil-signaler="${p.id}">Signaler</button>` : ''}
         ${p.effacable ? `<button class="btn light" type="button" data-fil-del="${p.id}">Supprimer</button>` : ''}
       </div>
-      ${p.coeurs.length ? `<p class="muted filAiment">♥ ${esc(p.coeurs.join(', '))}</p>` : ''}
+      ${p.coeurs.length ? `<p class="muted filAiment" data-brut>♥ ${esc(p.coeurs.join(', '))}</p>` : ''}
       ${aSupprimer === p.id ? '<div class="row"><span><strong>Supprimer cette publication ?</strong></span><button class="btn danger" type="button" data-fil-del-oui>Oui, supprimer</button><button class="btn light" type="button" data-fil-annuler>Annuler</button></div>' : ''}
       ${commentaires ? `<ul class="filComs">${commentaires}</ul>` : ''}
       ${peluche ? '' : `<form class="filCom" data-fil-com="${p.id}"><input name="texte" maxlength="300" placeholder="Écrire un commentaire" aria-label="Écrire un commentaire" autocomplete="off"><button class="btn light">Envoyer</button></form>`}

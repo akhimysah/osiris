@@ -29,7 +29,7 @@ const ECRITS = (() => {
   let aSupprimer = '';
   let envoi = false;
   let minuteur = 0;
-  let canalOrganisateur = null;
+  let canalOrganisateur = null, canalDe = ''; // le canal en direct de l'organisateur, et le compte auquel il appartient
   let lecteur = null; // message vidéo ou vocal en cours de lecture : { id, sorte, url }
   let dessine = ''; // dernier fil dessiné : on ne retouche la page que s'il a changé
 
@@ -47,6 +47,8 @@ const ECRITS = (() => {
 
   // ---------- Qui est qui ----------
   const nomDe = (c) => c.prenom || (c.avec === 'parent' ? 'L’organisateur' : 'BeyaBear’s');
+  // Dans une phrase (annonce, lecture à voix haute), un prénom manquant devient « BeyaBear’s », comme dans les notifications.
+  const nomDit = (c) => c.prenom || 'BeyaBear’s';
   const cle = (c) => (c.enfant ? 'enfant:' : '') + c.avec + ':' + (c.proche || '');
   const trouver = (k) => {
     const [a, b, c] = k.split(':');
@@ -59,8 +61,8 @@ const ECRITS = (() => {
 
   // ---------- Lire ----------
   async function charger() {
-    if (!membre()) { liste = null; fil = null; ouverte = null; marquer(); return ouvert() && dessiner(); }
     ecouterOrganisateur();
+    if (!membre()) { liste = null; fil = null; ouverte = null; marquer(); return ouvert() && dessiner(); }
     const avant = liste ? new Map(liste.conversations.map((c) => [cle(c), c.non_lus])) : null;
     const { data, error } = await appeler('ecrits_conversations').catch(() => ({ error: {} }));
     if (error || !data?.conversations) {
@@ -70,7 +72,7 @@ const ECRITS = (() => {
     liste = data;
     // La conversation ouverte a disparu (membre retiré, messages entre membres coupés) : retour à la liste.
     if (ouverte && !trouver(cle(ouverte))) { ouverte = null; fil = null; etat = TEXTES.parti; }
-    if (ouvert() && ouverte) await lireFil();
+    if (ouvert() && ouverte && !document.hidden) await lireFil();
     marquer();
     annoncer(avant);
     if (ouvert()) dessiner();
@@ -102,9 +104,11 @@ const ECRITS = (() => {
     if (!avant || !liste) return;
     const nouvelle = liste.conversations.find((c) => c.non_lus > (avant.get(cle(c)) ?? 0));
     if (!nouvelle || (ouvert() && ouverte && cle(ouverte) === cle(nouvelle))) return;
-    toast(`Nouveau message de ${nomDe(nouvelle)}`);
-    if (role() !== 'peluche' || occupe() || MSG.occupe || FIL.occupe || state.screen === 'ecrits') return;
-    sayInEye(`Nouveau message de ${nomDe(nouvelle)}`, 'Messages');
+    toast(`Nouveau message de ${nomDit(nouvelle)}`);
+    // L'œil ne l'annonce que s'il est libre : ni appel, ni enregistrement, ni autre application, ni vidéo en cours.
+    if (role() !== 'peluche' || occupe() || MSG.occupe || FIL.occupe || !['call', 'menu'].includes(state.screen)) return;
+    if (document.querySelector('#screen video, #screen audio, #screen canvas')) return;
+    sayInEye(`Nouveau message de ${nomDit(nouvelle)}`, 'Messages');
     document.querySelector('#screen .say')?.setAttribute('data-ecrits-annonce', '');
   }
   // Un signal en direct : plusieurs signaux rapprochés ne font qu'une relecture.
@@ -115,14 +119,15 @@ const ECRITS = (() => {
   }
   // L'organisateur n'a pas de ligne d'appel : il écoute son propre canal, dont le nom ne sort que pour sa session.
   async function ecouterOrganisateur() {
-    if (role() !== 'parent') {
-      if (canalOrganisateur) { COMPTE.client.removeChannel(canalOrganisateur); canalOrganisateur = null; }
-      return;
-    }
-    if (canalOrganisateur) return;
-    canalOrganisateur = {}; // réservé pendant la demande
-    const { data } = await appeler('ecrits_canal').catch(() => ({}));
-    if (!data || role() !== 'parent') { canalOrganisateur = null; return; }
+    const compte = role() === 'parent' ? COMPTE.parent() || '' : '';
+    if (compte === canalDe) return;
+    // Déconnexion ou changement de compte : l'ancien canal est quitté avant d'en prendre un autre.
+    if (canalOrganisateur) { try { COMPTE.client.removeChannel(canalOrganisateur); } catch {} canalOrganisateur = null; }
+    canalDe = compte;
+    if (!compte) return;
+    const { data } = await appeler('ecrits_canal');
+    if (canalDe !== compte) return;
+    if (!data) { canalDe = ''; return; }
     canalOrganisateur = COMPTE.client.channel(data).on('broadcast', { event: 'ecrit' }, prevenir).subscribe();
   }
 
@@ -213,7 +218,9 @@ const ECRITS = (() => {
     const zone = panel.querySelector('#ecritsFil');
     const enBas = zone.scrollHeight - zone.scrollTop - zone.clientHeight < 60;
     const html = fil ? bulles() : '<p class="muted">Chargement…</p>';
-    if (dessine !== k + html) { zone.innerHTML = html; dessine = k + html; if (enBas) zone.scrollTop = zone.scrollHeight; }
+    const joue = zone.querySelector('.ecritsMedia');
+    const enLecture = joue && !joue.paused && !joue.ended; // un message vidéo ou vocal qui se joue n'est pas interrompu
+    if (dessine !== k + html && !enLecture) { zone.innerHTML = html; dessine = k + html; if (enBas) zone.scrollTop = zone.scrollHeight; }
     panel.querySelector('#ecritsEtat').textContent = etat;
     const bouton = panel.querySelector('.ecritsForm .btn');
     if (bouton) bouton.disabled = envoi;
@@ -256,6 +263,8 @@ const ECRITS = (() => {
     aSupprimer = '';
     const { error } = await appeler('ecrit_supprimer', { p_id: id }).catch(() => ({ error: {} }));
     etat = error && error.code !== 'P0002' ? message(error) : '';
+    if (fil && !ouverte?.enfant && (!error || error.code === 'P0002')) fil.messages = fil.messages.filter((m) => m.id !== id);
+    if (fil && ouverte?.enfant && !error) fil.messages = fil.messages.filter((m) => m.id !== id);
     await lireFil();
     dessiner();
   }
@@ -265,8 +274,14 @@ const ECRITS = (() => {
     for (const phrase of [DIT[langue()](nom), ...splitSentences(texte)]) {
       if (tour !== speechRun) return false;
       sayInEye(phrase, 'Messages');
-      // Ni le prénom ni le texte de la personne ne passent par le traducteur.
-      document.querySelector('#screen .say')?.setAttribute('data-brut', '');
+      // Ni le prénom ni le texte de la personne ne passent par le traducteur ; le libellé « Messages », si.
+      const dernier = document.querySelector('#screen .say span')?.lastChild;
+      if (dernier?.nodeType === 3) {
+        const tel = document.createElement('span');
+        tel.setAttribute('data-brut', '');
+        tel.textContent = dernier.nodeValue;
+        dernier.replaceWith(tel);
+      }
       await sayWithDevice(phrase);
     }
     return tour === speechRun;
@@ -276,7 +291,7 @@ const ECRITS = (() => {
     if (!m || !ouverte || occupe()) return;
     stopSpeaking();
     focusEye();
-    const nom = nomDe(ouverte);
+    const nom = nomDit(ouverte);
     if (!m.lu) { m.lu = true; appeler('ecrit_lu', { p_id: id }).then(() => charger(), () => {}); }
     await dire(nom, m.texte);
   }
@@ -291,7 +306,7 @@ const ECRITS = (() => {
       for (const m of (data?.messages || []).filter((x) => !x.a_moi && !x.lu).reverse()) {
         if (tour !== speechRun) return;
         appeler('ecrit_lu', { p_id: m.id }).then(() => {}, () => {});
-        if (!(await dire(nomDe(c), m.texte))) return;
+        if (!(await dire(nomDit(c), m.texte))) return;
       }
     }
     charger();
@@ -341,8 +356,14 @@ const ECRITS = (() => {
     const formulaire = evenement.target.closest?.('.ecritsForm');
     if (!formulaire) return;
     evenement.preventDefault();
-    const champ = formulaire.elements.texte;
-    if (await envoyer(champ.value)) { champ.value = ''; champ.focus(); }
+    const champ = formulaire.elements.texte, texte = champ.value;
+    if (!texte.trim() || envoi) return;
+    champ.value = '';
+    const parti = await envoyer(texte);
+    // Envoi refusé : le texte revient, sauf si la personne a déjà commencé à écrire autre chose.
+    const actuel = document.querySelector('.ecritsForm')?.elements.texte;
+    if (!parti && actuel && !actuel.value) actuel.value = texte;
+    actuel?.focus();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && membre()) charger(); });
 

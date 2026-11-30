@@ -17,3 +17,10 @@ Un membre a droit à 30 appels traduits par jour et par famille. En relançant l
 jour, la famille d'essai atteint ce plafond : ce n'est pas un défaut. Vider les lignes du jour de
 `public.traduction_seances` (ce sont toutes des lignes d'essai tant que le site en ligne n'utilise pas la
 version 2 de la traduction), ou attendre le lendemain.
+
+## Si les essais de Messages (21, 22) répondent « 57014 » dès le début
+
+Chaque personne a droit à 200 écrits par 24 heures. Les membres sont recréés à chaque essai, mais l'organisateur
+et la peluche de la famille d'essai restent les mêmes : en relançant la série de nombreuses fois le même jour, ils
+atteignent ce plafond. Ce n'est pas un défaut. Vider les lignes de la famille d'essai dans `beya.ecrit_envois`,
+ou attendre le lendemain.

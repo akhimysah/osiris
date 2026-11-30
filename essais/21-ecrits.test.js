@@ -165,13 +165,25 @@ test('supprimer avec l’enfant : caché aux deux, gardé pour l’organisateur,
   assert.equal((await conversation(L, 'proche', mamie.id)).non_lus, 0, 'un écrit supprimé ne compte plus');
   assert.deepEqual((await enfant(mamie.id)).messages.map((m) => [m.texte, m.de, m.supprime]), [['Bisou', 'peluche', false], ['à effacer', 'proche', true]]);
   assert.equal((await E('ecrit_supprimer', M, { p_id: a })).data.code, 'P0002', 'déjà supprimé pour son expéditeur');
+  // Le plus récent, supprimé à son tour, ne reste pas dans l'aperçu de la liste.
+  const c = (await envoyer(M, 'peluche', 'dernier mot retiré')).data.id;
+  assert.equal((await conversation(L, 'proche', mamie.id)).dernier.texte, 'dernier mot retiré');
+  await E('ecrit_supprimer', M, { p_id: c });
+  assert.deepEqual([(await conversation(L, 'proche', mamie.id)).dernier.texte, (await conversation(M, 'peluche')).dernier.texte], ['Bisou', 'Bisou']);
+  assert.equal((await liste(O)).enfant[0].dernier.texte, 'Bisou');
+  assert.ok((await E('ecrit_supprimer', O, { p_id: c })).status < 300);
   assert.equal((await E('ecrit_lu', L, { p_id: a })).data.code, 'P0002');
   assert.ok((await E('ecrit_supprimer', O, { p_id: a })).status < 300);
   assert.ok((await E('ecrit_supprimer', O, { p_id: b })).status < 300, 'l’organisateur efface aussi ce que l’enfant a envoyé');
   assert.deepEqual((await enfant(mamie.id)).messages, []);
+  // Entre l'enfant et l'organisateur, personne d'autre ne relit : supprimer efface vraiment.
+  const d = (await envoyer(L, 'parent', 'Merci')).data.id;
+  assert.ok((await E('ecrit_supprimer', L, { p_id: d })).status < 300);
+  assert.deepEqual(textes(await lire(O, 'peluche')), []);
+  assert.equal((await E('ecrit_supprimer', O, { p_id: d })).data.code, 'P0002', 'il ne reste rien à effacer');
 });
 
-test('retirer un membre efface ses écrits dans les deux sens', async () => {
+test('retirer un membre : ses conversations disparaissent pour tout le monde, et son lien ne vaut plus rien', async () => {
   await envoyer(M, 'peluche', 'un');
   await envoyer(L, 'proche', 'deux', mamie.id);
   await envoyer(M, 'proche', 'trois', papi.id);
@@ -211,6 +223,9 @@ test('200 écrits par personne et par jour ; le fil se lit par pages de 50', asy
   }, { n, args: argsAcces(M) });
   assert.equal(await lot(200), 200);
   assert.equal((await envoyer(M, 'parent', 'un de trop')).data.code, '57014');
+  // Supprimer ses écrits ne remet pas le compteur à zéro.
+  for (const m of (await lire(M, 'parent')).messages.slice(0, 5)) assert.ok((await E('ecrit_supprimer', M, { p_id: m.id })).status < 300);
+  assert.equal((await envoyer(M, 'parent', 'toujours trop')).data.code, '57014');
   assert.ok((await envoyer(P, 'parent', 'Papi, lui, peut écrire')).status < 300);
   const page1 = await lire(O, 'proche', mamie.id);
   assert.equal(page1.messages.length, 50);
@@ -242,8 +257,12 @@ test('notification : le destinataire d’un écrit est prévenu, une rafale ne p
   const eM2 = adresse();
   await abonner(eM2, M);
   await envoyer(O, 'proche', 'et encore', mamie.id);
-  await pause(5000);
-  assert.equal(await abonne(eM2, M), true);
+  await pause(12000);
+  assert.equal(await abonne(eM2, M), true, 'rafale : rien ne part');
+  // Mamie a lu : l'écrit suivant la prévient de nouveau, même dans les deux minutes.
+  await lire(M, 'parent');
+  await envoyer(O, 'proche', 'tu as vu ?', mamie.id);
+  assert.equal(await parti(eM2, M), true, 'après lecture, la notification repart');
   await envoyer(P, 'peluche', 'Coucou Lina');
   assert.equal(await parti(eL, L), true, 'vers la peluche');
   assert.equal(await abonne(eP, P), true, 'l’expéditeur n’est pas prévenu');

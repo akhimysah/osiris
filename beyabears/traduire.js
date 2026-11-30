@@ -14,6 +14,7 @@
     "Trop de messages aujourd’hui. Réessayez demain.": ["Too many messages today. Try again tomorrow.", "Demasiados mensajes hoy. Inténtalo de nuevo mañana."],
     "Cette conversation n’est plus disponible.": ["This conversation is no longer available.", "Esta conversación ya no está disponible."],
     "Ce message est trop long.": ["This message is too long.", "Este mensaje es demasiado largo."],
+    "Ce lien n’est plus valable. Demandez-en un nouveau.": ["This link is no longer valid. Ask for a new one.", "Este enlace ya no es válido. Pide uno nuevo."],
     "Vous :": ["You:", "Tú:"], "Lu": ["Read", "Leído"], "Supprimé par": ["Deleted by", "Eliminado por"],
     "Messages plus anciens": ["Older messages", "Mensajes anteriores"], "Écouter": ["Listen", "Escuchar"],
     "Supprimer ce message": ["Delete this message", "Eliminar este mensaje"], "Écrire un message": ["Write a message", "Escribir un mensaje"],

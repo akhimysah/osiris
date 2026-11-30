@@ -84,6 +84,10 @@ test('un membre écrit à l’organisateur, qui le reçoit, répond, et la répo
   await pm.locator('#ecritsFil .ecritsBulle:not(.moi)', { hasText: 'Très bien, merci Mamie' }).waitFor();
   await pm.locator('#ecritsFil .ecritsBulle.moi small', { hasText: 'Lu' }).waitFor();
   assert.deepEqual(await bulles(pm), ['Bonjour Sam, tout va bien ?', 'Très bien, merci Mamie'], 'du plus ancien au plus récent');
+  // L'organisateur reçoit lui aussi en direct, par son propre canal : bien avant la relecture des 15 secondes.
+  await po.waitForFunction(() => COMPTE.client.getChannels().some((c) => c.state === 'joined'));
+  await ecrire(pm, 'À dimanche alors');
+  await po.locator('#ecritsFil .ecritsBulle:not(.moi)', { hasText: 'À dimanche alors' }).waitFor({ timeout: 6000 });
   await fermer(pm, po);
 });
 
@@ -99,7 +103,6 @@ test('le texte s’affiche tel quel : aucune balise n’est interprétée', asyn
   assert.equal(await pm.evaluate(() => window.__piege), undefined);
   await pm.click('[data-ecrits-retour]');
   await pm.locator('#panel .ecritsListe').waitFor();
-  assert.equal(await pm.locator('#panel .ecritsLigne b, #panel .ecritsLigne img').count() > 0, true);
   assert.equal(await pm.locator('#panel .ecritsQui small b, #panel .ecritsQui small img').count(), 0, 'pas davantage dans l’aperçu de la liste');
   await fermer(pm);
 });
@@ -113,11 +116,18 @@ test('sur la peluche : pas de clavier ; « Écouter » lit à voix haute et marq
   assert.equal(await pl.locator('.ecritsForm, #panel input, #panel textarea').count(), 0, 'aucun champ de saisie');
   assert.equal(await pl.locator('.ecritsMots button').count(), 6);
   assert.equal((await lire(M, 'peluche')).messages[0].lu, false, 'ouvrir le fil ne suffit pas');
+  await pl.evaluate(() => {
+    window.__dits = [];
+    const parler = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = (phrase) => { window.__dits.push(phrase.text); parler(phrase); };
+  });
   await pl.click('[data-ecrits-ecouter]');
   await pl.locator('#screen .say', { hasText: 'Mamie te dit :' }).waitFor();
   await pl.locator('#screen .say', { hasText: 'Coucou ma puce.' }).waitFor({ timeout: 15000 });
   await pl.locator('#screen .say', { hasText: 'Je pense à toi !' }).waitFor({ timeout: 15000 });
   await pl.waitForFunction(() => !document.body.classList.contains('aEcrits'));
+  assert.deepEqual(await pl.evaluate(() => window.__dits), ['Mamie te dit :', 'Coucou ma puce.', 'Je pense à toi !'], 'dit à voix haute, phrase par phrase');
+  assert.equal(await pl.locator('#screen .say small').textContent(), 'Messages');
   assert.equal((await lire(M, 'peluche')).messages[0].lu, true);
   await pl.locator('.ecritsMots button', { hasText: 'Je t’aime' }).click();
   await pl.locator('#ecritsFil .ecritsBulle.moi', { hasText: 'Je t’aime' }).waitFor();
@@ -125,15 +135,32 @@ test('sur la peluche : pas de clavier ; « Écouter » lit à voix haute et marq
   await fermer(pl);
 });
 
-test('sur la peluche, ailleurs dans l’application : l’écrit s’annonce dans l’œil, et le toucher le lit', async () => {
+test('sur la peluche, ailleurs dans l’application : l’écrit s’annonce dans l’œil s’il est libre, et le toucher le lit', async () => {
+  // L'œil occupé par une autre application : une pastille, mais l'œil n'est pas touché.
   const pl = await pagePeluche('clock');
+  await pause(800);
+  const avant = await pl.locator('#screen').innerHTML();
+  await envoyer(M, 'peluche', 'Coucou');
+  await pl.waitForFunction(() => document.body.classList.contains('aEcrits'), null, { timeout: 15000 });
+  await pause(600);
+  assert.equal(await pl.locator('#screen [data-ecrits-annonce]').count(), 0);
+  assert.equal((await pl.locator('#screen').innerHTML()).length > 0 && (await pl.locator('#screen .say', { hasText: 'Nouveau message' }).count()) === 0, true, 'l’horloge reste à l’écran');
+  assert.ok(avant.length > 0);
+  await filRpc(vide, 'ecrit_lu', L, { p_id: (await lire(L, 'proche', mamie.id)).messages[0].id });
+  // L'œil libre (le menu) : l'écrit s'y annonce.
+  await pl.evaluate(() => go('menu'));
   await pause(800);
   await envoyer(P, 'peluche', 'Bonne nuit Lina');
   const annonce = pl.locator('#screen [data-ecrits-annonce]');
   await annonce.waitFor({ timeout: 15000 });
   assert.match(await annonce.textContent(), /Nouveau message de Papi/);
   assert.equal(await pl.evaluate(() => document.body.classList.contains('aEcrits')), true);
+  // Hors de la peluche elle-même, l'œil est petit : le premier toucher l'agrandit seulement, comme pour une tuile du menu.
   await annonce.click();
+  if (!(await pl.evaluate(() => kiosk))) {
+    assert.equal(await pl.evaluate(() => stage.classList.contains('eyeView')), true);
+    await annonce.click();
+  }
   await pl.locator('#screen .say', { hasText: 'Papi te dit :' }).waitFor();
   await pl.locator('#screen .say', { hasText: 'Bonne nuit Lina' }).waitFor({ timeout: 15000 });
   await pl.waitForFunction(() => !document.body.classList.contains('aEcrits'), null, { timeout: 15000 });

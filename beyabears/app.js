@@ -976,8 +976,10 @@ function sayWithDevice(sentence) {
     const fallback = setTimeout(resolve, 1200 + sentence.length * 70);
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     const utterance = new SpeechSynthesisUtterance(sentence);
-    utterance.lang = 'fr-FR';
-    utterance.voice = frenchVoice() || null;
+    // La voix suit la langue de l'application : une phrase anglaise n'est pas lue avec l'accent français.
+    const langueVoix = { en: 'en-GB', es: 'es-ES' }[typeof DEMO_LANG === 'string' ? DEMO_LANG : 'fr'];
+    utterance.lang = langueVoix || 'fr-FR';
+    utterance.voice = (langueVoix ? (window.speechSynthesis.getVoices() || []).find((v) => v.lang?.slice(0, 2) === langueVoix.slice(0, 2)) : frenchVoice()) || null;
     utterance.rate = 0.95;
     utterance.pitch = 1.05;
     utterance.onend = utterance.onerror = () => (clearTimeout(fallback), resolve());
