@@ -269,7 +269,8 @@ function openWhatsApp() {
     secShield('Code parent', 'WhatsApp est réservé aux adultes.');
     return secPinPanel('WhatsApp est réservé aux adultes. Un parent doit saisir son code.');
   }
-  sayInEye('Le visage de ton proche arrive ici.', 'WhatsApp');
+  // La mascotte WhatsApp occupe l'œil en attendant l'appel.
+  screen.innerHTML = '<div class="secEye"><i><img class="mascImg" src="m/whatsapp.webp" alt=""></i><b>WhatsApp</b><small>Le visage de ton proche arrive ici.</small></div>';
   panel.innerHTML = `${backButton}<span class="pill">Réservé aux adultes</span><h2>WhatsApp</h2>
     <p>Appelez en vidéo dans l’œil de BeyaBear’s, sans compte. L’application ouvre l’appel et prépare un message WhatsApp avec un lien.</p>
     <div class="row"><button class="btn" id="waCall" type="button">${ICON.call}Appel vidéo par lien WhatsApp</button></div>
@@ -1645,7 +1646,11 @@ function showRemote(stream) {
   TRAD.suivre(stream, video);
   MASC.veiller();
   video.play().catch(() => toast('Touchez l’œil pour activer le son.'));
-  if (!call.connected) focusEye();
+  if (!call.connected) {
+    focusEye();
+    // Dès que le visage arrive, la mascotte vient dire bonjour.
+    setTimeout(() => call.connected && MASC.jouer('coucou'), 1500);
+  }
   call.connected = true;
   setCallStatus('En appel');
   keepAwake(true);
