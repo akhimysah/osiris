@@ -418,6 +418,12 @@ test('photos : déposée puis confirmée, elle devient un écrit ; seuls les deu
   const pose = await envoyerPhoto(page, M, 'peluche', null, { confirmer: false });
   assert.equal((await E('ecrit_photo_confirmer', P, { p_id: pose.id })).data.code, 'P0002', 'un autre ne confirme pas mon dépôt');
   assert.ok((await E('ecrit_photo_confirmer', M, { p_id: pose.id })).status < 300);
+  // Messages entre membres coupés : plus d'adresse non plus, même en connaissant l'identifiant.
+  await rpc(page, 'cercle_reglages', { p_appels_membres: false }, moi);
+  assert.deepEqual(await adresses(P, [adultes.id]), {});
+  assert.ok((await adresses(L, [photo.id]))[photo.id], 'avec l’enfant, rien ne change');
+  await rpc(page, 'cercle_reglages', { p_appels_membres: true }, moi);
+  assert.ok((await adresses(P, [adultes.id]))[adultes.id]);
   // Supprimée entre adultes : plus d'adresse.
   await E('ecrit_supprimer', M, { p_id: adultes.id });
   assert.deepEqual(await adresses(P, [adultes.id]), {});

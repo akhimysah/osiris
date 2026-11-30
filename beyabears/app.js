@@ -1952,6 +1952,7 @@ function showIncoming(incoming) {
   MSG.annuler();
   MSG.stopLecture();
   FIL.annuler();
+  ECRITS_OEIL.fermer(); // la caméra et le micro de Messages sont rendus avant de répondre
   state.incoming = incoming;
   stopCamera();
   stopSpeaking();

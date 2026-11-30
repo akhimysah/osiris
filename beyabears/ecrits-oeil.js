@@ -155,6 +155,8 @@ const ECRITS_OEIL = (() => {
   async function lire(aLire) {
     const tour = ++tourLecture, nom = nomDe(qui);
     stopSpeaking();
+    // La peluche ne doit pas s'écouter lire : un écrit pourrait contenir « BeyaBear’s, appelle… ».
+    stopRecognizer();
     const voix = speechRun;
     for (const m of aLire) {
       if (!m.lu) { m.lu = true; E().appeler('ecrit_lu', { p_id: m.id }).then(() => ECRITS.charger(), () => {}); }
@@ -174,12 +176,17 @@ const ECRITS_OEIL = (() => {
     }
     if (tour !== tourLecture) return;
     phrase = null;
-    if (vue !== 'personne' || !actif()) return;
-    // Ce qui est arrivé pendant la lecture se lit à la suite.
+    if (vue !== 'personne' || !actif()) return reveiller();
+    // Ce qui est arrivé pendant la lecture se lit à la suite (sauf pendant les heures calmes).
     const lu = await recharger();
     if (tour !== tourLecture || vue !== 'personne' || !actif()) return;
-    if (lu && nonEcoutes().length) return lire(nonEcoutes());
+    if (lu && nonEcoutes().length && !E().liste?.calme) return lire(nonEcoutes());
     personne();
+    reveiller();
+  }
+  // L'écoute continue (« BeyaBear’s… ») reprend quand Messages n'occupe plus ni la voix ni le micro.
+  function reveiller() {
+    setTimeout(() => { if (!ecoute && !phrase && typeof state !== 'undefined' && state.wake) startWake(); }, 700);
   }
   const nonEcoutes = () => messages.filter((m) => !m.a_moi && !m.lu).reverse();
   async function ouvrirPersonne(k) {
@@ -194,6 +201,7 @@ const ECRITS_OEIL = (() => {
     if (!qui || vue !== 'personne' || !actif()) return;
     personne();
     if (lu && nonEcoutes().length) lire(nonEcoutes());
+    else reveiller();
   }
   // Retour à la personne après un envoi, un signe ou une écoute : ce qui est arrivé entre-temps se lit.
   async function revenir() {
@@ -204,6 +212,7 @@ const ECRITS_OEIL = (() => {
     if (!qui || vue !== 'personne' || !actif()) return;
     personne();
     if (lu && nonEcoutes().length) lire(nonEcoutes());
+    else reveiller();
   }
 
   // ---------- Parler ----------
@@ -216,6 +225,7 @@ const ECRITS_OEIL = (() => {
     eye.classList.remove('listening');
   }
   function fermerCamera() {
+    tourCamera++;
     flux?.getTracks().forEach((piste) => piste.stop());
     flux = null;
     if (cliche) { URL.revokeObjectURL(cliche.url); cliche = null; }
@@ -228,16 +238,19 @@ const ECRITS_OEIL = (() => {
     fermerCamera();
     stopSpeaking();
   }
+  let tourCamera = 0;
   async function camera() {
     arreter();
     note = '';
+    const tour = ++tourCamera;
     montrer('camera');
     try {
       const ouvert = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false });
-      if (vue !== 'camera' || !actif()) return ouvert.getTracks().forEach((piste) => piste.stop());
+      // Entre-temps l'enfant est parti, ou a rouvert la caméra : ce flux-ci est rendu tout de suite.
+      if (tour !== tourCamera || vue !== 'camera' || !actif()) return ouvert.getTracks().forEach((piste) => piste.stop());
       flux = ouvert;
-    } catch { note = t().camera; }
-    if (vue === 'camera' && actif()) ecranCamera();
+    } catch { if (tour === tourCamera) note = t().camera; }
+    if (tour === tourCamera && vue === 'camera' && actif()) ecranCamera();
   }
   // Le cliché : un carré pris au centre de l'image, comme l'œil le montre.
   function clic() {
@@ -293,8 +306,8 @@ const ECRITS_OEIL = (() => {
       if (ecoute !== r) return;
       ecoute = null;
       if (vue !== 'parler' || !actif()) return;
-      if (refuse) { note = t().micro; return montrer('mots'); }
-      if (!entendu) { note = t().rien; return ecranParler(); }
+      if (refuse) { note = t().micro; reveiller(); return montrer('mots'); }
+      if (!entendu) { note = t().rien; reveiller(); return ecranParler(); }
       texte = entendu.slice(0, 300);
       montrer('confirme');
       sayWithDevice(t().veuxDit(texte));
@@ -344,7 +357,8 @@ const ECRITS_OEIL = (() => {
     const nom = nomDe(c);
     if (actif()) {
       // Sa conversation est à l'écran : l'écrit s'affiche et se lit. Ailleurs dans Messages : une pastille au cercle.
-      if (memeQue(c) && vue === 'personne' && !phrase) revenir();
+      // Pendant les heures calmes, rien ne se lit tout seul : l'écrit attend que l'enfant touche l'écran.
+      if (memeQue(c) && vue === 'personne' && !phrase && !E().liste?.calme) revenir();
       else if (vue === 'cercle') { cercle(); if (!E().liste?.calme) sayWithDevice(t().ecrit(nom)); }
       return;
     }
@@ -394,6 +408,7 @@ const ECRITS_OEIL = (() => {
     fermerCamera();
     qui = null; messages = [];
     vue = 'cercle';
+    reveiller();
   }
   // Les listes viennent d'être relues : seul le cercle se redessine, pour ne rien interrompre.
   function dessiner() {

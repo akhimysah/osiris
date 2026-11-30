@@ -359,6 +359,25 @@ test('« Mamie écrit… » dans l’œil pendant qu’elle tape ; et Mamie voit
   await fermer(pl, pm);
 });
 
+test('heures calmes, conversation restée ouverte : l’écrit qui arrive ne se lit pas tout seul ; il se lit quand l’enfant touche', async () => {
+  await envoyer(M, 'peluche', 'Bonne nuit.');
+  const pl = await oeil();
+  await pers(pl, 'Mamie').click();
+  await pl.waitForFunction(() => window.__dits.includes('Bonne nuit.'));
+  assert.ok((await rpc(vide, 'cercle_calme', { p_debut: '00:00', p_fin: '23:59', p_fuseau: 'Europe/Paris' }, moi)).status < 300);
+  await pl.waitForFunction(() => ECRITS.oeil.liste?.calme === true, null, { timeout: 25000 });
+  await pl.evaluate(() => { window.__dits = []; });
+  await envoyer(M, 'peluche', 'Tu dors ?');
+  await pause(6000);
+  assert.deepEqual(await dits(pl), [], 'rien n’est dit pendant les heures calmes');
+  await pl.click('#screen [data-eo-retour]');
+  await pers(pl, 'Mamie').locator('em').waitFor({ timeout: 20000 });
+  await pers(pl, 'Mamie').click();
+  await pl.waitForFunction(() => window.__dits.includes('Tu dors ?'));
+  await rpc(vide, 'cercle_calme', {}, moi);
+  await fermer(pl);
+});
+
 // La famille d'essai doit être au Club : cet essai appelle le vrai traducteur.
 test('chacun dans sa langue (Club) : un écrit en allemand est lu en français par la peluche', { skip: !env.ESSAI_CLUB_DEJA }, async () => {
   await envoyer(M, 'peluche', 'Ich denke ganz fest an dich. Schlaf gut und bis morgen!');

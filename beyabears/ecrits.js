@@ -124,10 +124,16 @@ const ECRITS = (() => {
   async function chercherPhotos(messages) {
     const ids = messages.filter((m) => m.sorte === 'photo' && !(adresses.has(m.id) && Date.now() - adresses.get(m.id).le < ADRESSE_MS)).map((m) => m.id);
     if (!ids.length) return false;
-    const r = await fonction({ action: 'photos', ids });
-    if (r.status !== 200) return false;
-    ids.forEach((id) => adresses.set(id, { url: r.data.adresses?.[id] || '', le: Date.now() }));
-    return true;
+    // Le serveur répond pour 60 photos au plus à la fois.
+    let neuf = false;
+    for (let i = 0; i < ids.length; i += 60) {
+      const paquet = ids.slice(i, i + 60);
+      const r = await fonction({ action: 'photos', ids: paquet });
+      if (r.status !== 200) break;
+      paquet.forEach((id) => adresses.set(id, { url: r.data.adresses?.[id] || '', le: Date.now() }));
+      neuf = true;
+    }
+    return neuf;
   }
   // Fait traduire un écrit dans la langue de l'application (Club). Rend le texte traduit, ou '' avec un mot d'erreur.
   async function traduire(id) {
@@ -579,10 +585,11 @@ const ECRITS = (() => {
     const champ = formulaire.elements.texte, texte = champ.value;
     if (!texte.trim() || envoi) return;
     champ.value = '';
+    const vers = ouverte;
     const parti = await envoyer(texte);
-    // Envoi refusé : le texte revient, sauf si la personne a déjà commencé à écrire autre chose.
+    // Envoi refusé : le texte revient dans sa conversation, sauf si la personne a déjà commencé à écrire autre chose.
     const actuel = document.querySelector('.ecritsForm')?.elements.texte;
-    if (!parti && actuel && !actuel.value) actuel.value = texte;
+    if (!parti && actuel && !actuel.value && vers === ouverte) actuel.value = texte;
     actuel?.focus();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && membre()) charger(); });
