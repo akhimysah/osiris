@@ -31,7 +31,7 @@ const COMPTE = (() => {
     '22023': 'Le prénom doit faire entre 1 et 30 caractères.',
     '54000': 'La limite est atteinte : 20 proches et 5 peluches par famille.',
     P0002: 'Introuvable. Rechargez la page et réessayez.',
-    '28000': 'Connectez-vous d’abord avec votre e-mail de parent.',
+    '28000': 'Connectez-vous d’abord avec votre e-mail.',
     BB001: 'Relier une autre peluche fait partie du Club BeyaBear’s.',
   };
   function erreurCompte(erreur, pendant) {
@@ -98,7 +98,7 @@ const COMPTE = (() => {
     function etapeEmail(message = '') {
       clearInterval(minuteur);
       element.innerHTML = `<div class="compte">
-        <label><span>Votre e-mail de parent</span><input name="email" type="email" maxlength="80" placeholder="prenom@exemple.fr" aria-label="Adresse e-mail du parent" autocomplete="email" value="${echapper(email)}"></label>
+        <label><span>Votre e-mail</span><input name="email" type="email" maxlength="80" placeholder="prenom@exemple.fr" aria-label="Votre adresse e-mail" autocomplete="email" value="${echapper(email)}"></label>
         <button class="btn" type="button" data-compte="envoyer">Recevoir mon code</button>
         <p class="muted" data-compte="message" role="status">${echapper(message)}</p>
         <p class="muted">Pas de mot de passe : nous vous envoyons un code à six chiffres.</p>

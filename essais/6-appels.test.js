@@ -101,7 +101,7 @@ test('parent désigne la peluche : la page devient peluche, la session parent es
   // Une peluche retirée par le parent le dit clairement.
   await vider(vide, moi);
   await page.reload();
-  await page.getByText('Cette peluche n’est plus reliée. Un parent doit la reconnecter.').waitFor();
+  await page.getByText('Cette peluche n’est plus reliée. L’organisateur du cercle doit la reconnecter.').waitFor();
   assert.equal(await page.evaluate(() => LIGNE.moi().role), 'visiteur');
   await fermer(page);
 });

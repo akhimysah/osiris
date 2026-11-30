@@ -7,7 +7,7 @@ const MSG = (() => {
   const DUREE_MAX_S = 60;
   const POIDS_MAX = 8 * 1024 * 1024;
   const TEXTES = {
-    club: 'Les messages font partie du Club BeyaBear’s. Un parent peut l’activer depuis son téléphone.',
+    club: 'Les messages font partie du Club BeyaBear’s. L’organisateur du cercle peut l’activer depuis son téléphone.',
     pleine: 'La boîte à messages est pleine. Regardez ou supprimez d’anciens messages.',
     trop: 'Trop de messages aujourd’hui. Réessayez demain.',
     refuse: 'Ce lien n’est plus valable. Demandez-en un nouveau.',

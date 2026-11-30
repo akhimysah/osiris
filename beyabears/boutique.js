@@ -109,7 +109,7 @@ function openStore() {
         <ul class="welPerks"><li><i class="c-masc">${ICON.story}</i>Histoires du soir</li><li><i class="c-masc">${ICON.games}</i>Jeux dans l’œil</li><li><i class="c-masc">${ICON.call}</i>Appels câlins</li></ul></div>
       <div class="steps welSteps"><i class="on">1</i><b>Compte</b><u></u><i>2</i><b>Applis</b><u></u><i>3</i><b>On joue</b></div>
       <form class="account welForm" id="accountForm">
-        <label>Votre e-mail de parent<input name="email" type="email" maxlength="80" required placeholder="prenom@exemple.fr" aria-label="Adresse e-mail du parent" autocomplete="email" value="${esc(store.get('email', ''))}"></label>
+        <label>Votre e-mail<input name="email" type="email" maxlength="80" required placeholder="prenom@exemple.fr" aria-label="Votre adresse e-mail" autocomplete="email" value="${esc(store.get('email', ''))}"></label>
         <label>Comment s’appelle votre enfant ? <span class="muted">(facultatif)</span><input name="child" maxlength="30" placeholder="Son prénom" aria-label="Prénom de l’enfant" autocomplete="off"></label>
         <label class="check"><input type="checkbox" name="ok" required><span>Je suis le parent ou le responsable de l’enfant.</span></label>
         <button class="btn welGo"><span>C’est parti !</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>

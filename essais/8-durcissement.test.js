@@ -66,7 +66,7 @@ test('une peluche restante suit le nouveau canal sans recharger ; la peluche ret
   const a = await pagePeluche(garde), x = await pagePeluche(partie);
   await rpc(vide, 'retirer_peluche', { p_id: partie.id }, moi);
   await x.waitForFunction(() => LIGNE.moi().role === 'visiteur', null, { timeout: 8000 });
-  await x.getByText('Cette peluche n’est plus reliée. Un parent doit la reconnecter.').waitFor();
+  await x.getByText('Cette peluche n’est plus reliée. L’organisateur du cercle doit la reconnecter.').waitFor();
   await pause(1500);
   await rpc(vide, 'proche_sonner', { p_jeton: mamie.jeton, p_appel: id() });
   await a.getByText('Mamie vous appelle…').waitFor();

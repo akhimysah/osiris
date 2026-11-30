@@ -1371,7 +1371,7 @@ function renderCall() {
       const relink = list.find((c) => c.id === state.relink);
       const plushes = state.family?.peluches || [];
       const child = state.family?.prenom_enfant || '';
-      body = `<p>${esc(call.status || 'Vos proches : chacun reçoit un lien et n’installe rien.')}</p>
+      body = `<p>${esc(call.status || 'Votre cercle : chaque membre reçoit un lien et n’installe rien.')}</p>
       ${list.length ? `<ul class="favs">${list.map((c) => `<li><b class="who">${esc(c.name)}</b>${c.phone ? `<button class="btn light wa" type="button" data-wa="${c.id}" ${busy} title="Ouvrir un appel et envoyer le lien par WhatsApp">Lien WhatsApp</button>` : ''}<button class="x" type="button" data-rename="${c.id}" aria-label="Renommer ${esc(c.name)}" title="Renommer">✎</button><button class="x" type="button" data-relink="${c.id}" aria-label="Nouveau lien pour ${esc(c.name)}" title="Nouveau lien">QR</button><button class="x" type="button" data-forget="${c.id}" aria-label="Retirer ${esc(c.name)}">×</button></li>`).join('')}</ul>` : ''}
       ${renaming ? `<form class="stack" id="renameForm"><input name="name" maxlength="30" required aria-label="Nouveau prénom" value="${esc(renaming.name)}" autocomplete="off"><div class="row"><button class="btn light">Enregistrer le prénom</button><button class="btn light" type="button" data-cancel>Annuler</button></div></form>` : ''}
       ${relink ? `<div class="invite"><p><strong>Remplacer le lien de ${esc(relink.name)} ?</strong></p><p class="muted">L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.</p><div class="row"><button class="btn" type="button" data-relink-yes="${relink.id}">Oui, nouveau lien</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>` : ''}
@@ -1382,29 +1382,29 @@ function renderCall() {
              <div class="row"><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer le lien</button></div></div>`
           : ''
       }
-      <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du proche (ex. Mamie)" aria-label="Prénom du proche" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
-      <p class="muted">Pour appeler votre enfant, ajoutez-vous aussi (« Papa », « Maman ») et gardez votre lien.</p>
+      <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
+      <p class="muted">Pour appeler et publier depuis votre téléphone, ajoutez-vous aussi comme membre et gardez votre lien.</p>
       ${MSG.bloc()}
       <h3 class="sub">La <em>peluche</em></h3>
       ${plushes.length ? `<ul class="favs">${plushes.map((p) => `<li><b class="who">${esc(p.nom)}</b><button class="x" type="button" data-unplush="${p.id}" aria-label="Retirer la peluche ${esc(p.nom)}">×</button></li>`).join('')}</ul>` : ''}
       ${
         state.asPlush
           ? `<div class="invite"><p><strong>Faire de cet appareil la peluche ?</strong></p><p class="muted">Il pourra appeler vos proches et recevoir leurs appels, sans pouvoir modifier la liste. Votre session de parent se fermera sur cet appareil.</p><div class="row"><button class="btn" type="button" data-plush="yes">Oui, c’est la peluche</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>`
-          : `<div class="row"><button class="btn" type="button" data-plush="ask" ${busy}>Cet appareil est la peluche de ${esc(child || 'mon enfant')}</button></div><p class="muted">À faire sur l’appareil de l’enfant, pas sur votre téléphone.</p>`
+          : `<div class="row"><button class="btn" type="button" data-plush="ask" ${busy}>Cet appareil est la peluche de ${esc(child || 'mon enfant')}</button></div><p class="muted">À faire sur l’appareil placé dans la peluche, pas sur votre téléphone. La peluche est facultative.</p>`
       }
       ${linkCall}${tools}`;
     } else if (me.role === 'peluche') {
       // La peluche : elle appelle et reçoit, sans pouvoir modifier les proches.
       body = `<p>${esc(call.status || 'Appelez un proche : son visage apparaît dans l’œil de BeyaBear’s.')}</p>
-      ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${MSG.bouton(c)}</li>`).join('')}</ul>` : '<p class="muted">Aucun proche pour l’instant : un parent les ajoute depuis son téléphone.</p>'}
+      ${list.length ? `<ul class="favs">${list.map((c) => `<li><button class="btn" type="button" data-contact="${c.id}" ${busy}>${ICON.call}${esc(c.name)}</button>${MSG.bouton(c)}</li>`).join('')}</ul>` : '<p class="muted">Aucun membre pour l’instant : l’organisateur du cercle les ajoute depuis son téléphone.</p>'}
       ${MSG.bloc()}
       ${NOTIFS.bloc()}
       ${linkCall}${tools}`;
     } else {
       // Sans compte : les appels passent par notre ligne, il faut donc un parent connecté.
       if ($('#callCompte', panel)) return; // ne pas effacer une saisie en cours
-      body = `<p>${esc(state.unlinked ? 'Cette peluche n’est plus reliée. Un parent doit la reconnecter.' : 'Les appels vidéo relient votre enfant aux proches que vous avez choisis.')}</p>
-      <p class="muted">Connectez-vous avec votre e-mail de parent pour ajouter vos proches. C’est gratuit.</p><div id="callCompte"></div>`;
+      body = `<p>${esc(state.unlinked ? 'Cette peluche n’est plus reliée. L’organisateur du cercle doit la reconnecter.' : 'Appels vidéo, messages et photos entre les membres de votre cercle : famille, amis, proches.')}</p>
+      <p class="muted">Connectez-vous avec votre e-mail pour créer votre cercle et inviter vos proches. C’est gratuit.</p><div id="callCompte"></div>`;
       account = true;
     }
   }
@@ -1447,7 +1447,7 @@ async function startCall(role, { callId = '', contact = null, wa = null } = {}) 
   const me = LIGNE.moi();
   if (role === 'eye' && me.role === 'visiteur') {
     call.busy = false;
-    return setCallStatus('Connectez-vous d’abord avec votre e-mail de parent.');
+    return setCallStatus('Connectez-vous d’abord avec votre e-mail.');
   }
   let stream;
   try {

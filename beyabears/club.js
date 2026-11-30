@@ -41,8 +41,8 @@ const CLUB = (() => {
   function bloc() {
     const r = role();
     if (attente) return '<p><strong>Paiement reçu, activation en cours…</strong></p>';
-    if (r === 'visiteur') return '<p>Le Club se prend avec le compte d’un parent.</p><div class="row"><button class="btn" data-go="call" type="button">Me connecter</button></div>';
-    if (r !== 'parent') return `<p>Le Club se gère depuis le téléphone d’un parent.</p><p class="muted">${membre() ? 'Le Club est actif pour cette famille.' : 'Le Club n’est pas actif pour cette famille.'}</p>`;
+    if (r === 'visiteur') return '<p>Le Club se prend avec le compte de l’organisateur du cercle.</p><div class="row"><button class="btn" data-go="call" type="button">Me connecter</button></div>';
+    if (r !== 'parent') return `<p>Le Club se gère depuis le téléphone de l’organisateur du cercle.</p><p class="muted">${membre() ? 'Le Club est actif pour ce cercle.' : 'Le Club n’est pas actif pour ce cercle.'}</p>`;
     if (!etat) return '<p class="muted">Chargement…</p>';
     if (etat.membre) {
       const quand = etat.fin ? jour(etat.fin) : '';
@@ -62,7 +62,7 @@ const CLUB = (() => {
   function dessiner() {
     sayInEye(membre() ? 'Membre du Club' : 'Le Club BeyaBear’s', 'Club');
     panel.innerHTML = `${backButton}<span class="pill">Club</span><h2>Le Club BeyaBear’s</h2>
-      <ul class="clubPlus"><li>Laisser des messages vidéo et vocaux, dans les deux sens</li><li>Traduction en direct : jusqu’à 30 appels par jour</li><li>Jusqu’à cinq peluches reliées</li></ul>
+      <ul class="clubPlus"><li>Publier dans le Fil privé de votre cercle</li><li>Laisser des messages vidéo et vocaux, dans les deux sens</li><li>Traduction en direct : jusqu’à 30 appels par jour</li><li>Jusqu’à cinq peluches reliées</li></ul>
       ${bloc()}
       <p class="muted" id="clubEtat" role="status">${esc(message)}</p>
       <p class="muted"><a href="club.html${typeof DEMO_LANG === 'string' && DEMO_LANG !== 'fr' ? '?lang=' + DEMO_LANG : ''}">Conditions du Club</a></p>`;
@@ -78,7 +78,7 @@ const CLUB = (() => {
     const r = await fonction('POST', { action, offre }).catch(() => ({ status: 0, data: {} }));
     if (r.status === 200 && r.data.url) return location.assign(r.data.url);
     if (r.data?.erreur === 'bientot') ouvert = false;
-    message = r.data?.erreur === 'bientot' ? '' : r.data?.erreur === 'deja' ? 'Vous êtes déjà membre du Club.' : r.status === 401 ? 'Connectez-vous d’abord avec votre e-mail de parent.' : 'Paiement indisponible pour le moment. Réessayez plus tard.';
+    message = r.data?.erreur === 'bientot' ? '' : r.data?.erreur === 'deja' ? 'Vous êtes déjà membre du Club.' : r.status === 401 ? 'Connectez-vous d’abord avec votre e-mail.' : 'Paiement indisponible pour le moment. Réessayez plus tard.';
     if (r.data?.erreur === 'deja') await charger();
     redessiner();
   }

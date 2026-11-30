@@ -165,7 +165,7 @@ test('à l’écran, proche d’une famille non membre : « Les messages font pa
   const mamie = (await rpc(page, 'ajouter_proche', { p_prenom: 'Mamie' }, moi)).data;
   const b = await ouvrirPage(banc.navigateur, '/?proche=' + mamie.jeton);
   await b.locator('#panel [data-msg-new]').click();
-  await b.getByText('Les messages font partie du Club BeyaBear’s. Un parent peut l’activer depuis son téléphone.').waitFor();
+  await b.getByText('Les messages font partie du Club BeyaBear’s. L’organisateur du cercle peut l’activer depuis son téléphone.').waitFor();
   assert.equal(await b.evaluate(() => MSG.occupe), false);
   assert.equal(await b.locator('#panel [data-msg-sorte]').count(), 0);
   await rendreMembre(page, moi);

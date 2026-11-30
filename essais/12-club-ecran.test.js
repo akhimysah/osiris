@@ -128,13 +128,13 @@ test('parent membre : état et « Gérer mon abonnement », qui ouvre le portail
   await fermer(page);
 });
 
-test('peluche : « Le Club se gère depuis le téléphone d’un parent. », aucun prix ; visiteur : invitation à se connecter', async () => {
+test('peluche : « Le Club se gère depuis le téléphone de l’organisateur du cercle. », aucun prix ; visiteur : invitation à se connecter', async () => {
   const peluche = (await rpc(vide, 'designer_peluche', { p_id: crypto.randomUUID(), p_nom: 'BeyaBear’s' }, moi)).data;
   const a = await ouvrirPage(banc.navigateur, '/vide-inconnu');
   await a.evaluate((v) => localStorage.setItem('boozzo.peluche', JSON.stringify(v)), peluche);
   await a.goto(LOCAL + '/?app=1&go=esim');
-  await a.getByText('Le Club se gère depuis le téléphone d’un parent.').waitFor();
-  await a.getByText('Le Club n’est pas actif pour cette famille.').waitFor();
+  await a.getByText('Le Club se gère depuis le téléphone de l’organisateur du cercle.').waitFor();
+  await a.getByText('Le Club n’est pas actif pour ce cercle.').waitFor();
   const texte = await a.locator('#panel').innerText();
   assert.ok(!texte.includes('€') && (await a.locator('#panel [data-club]').count()) === 0);
   const v = await ouvrirPage(banc.navigateur, '/?app=1&go=esim');
