@@ -96,7 +96,8 @@ begin
       when 'proche' then (select prenom from public.proches where id = q.proche)
       when 'peluche' then coalesce(nullif((select prenom_enfant from public.familles where id = q.famille), ''), 'BeyaBear’s')
       else coalesce(nullif((select prenom_parent from public.familles where id = q.famille), ''), 'BeyaBear’s') end;
-    perform beya.notifier(p_vers_proche, case when p_vers = 'peluche' then q.famille end, jsonb_build_object('type', 'ecrit', 'de', v_nom));
+    -- Même notification que pour un message vidéo ou vocal : « Nouveau message de (prénom) ».
+    perform beya.notifier(p_vers_proche, case when p_vers = 'peluche' then q.famille end, jsonb_build_object('type', 'message', 'de', v_nom));
   end if;
   return jsonb_build_object('id', v.id, 'cree_le', v.cree_le);
 end $$;
