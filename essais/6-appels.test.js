@@ -59,6 +59,20 @@ test('visiteur sans compte : l’écran Appels propose la connexion, les autres 
   await fermer(page);
 });
 
+test('tout se passe dans BeyaBear’s : aucune tuile ni aucun bouton n’ouvre WhatsApp, et aucun numéro de téléphone n’est demandé', async () => {
+  const page = await pageParent();
+  assert.equal(await page.locator('#contactForm input[name="phone"]').count(), 0);
+  assert.equal(await page.locator('a[href*="wa.me"], a[href^="whatsapp"], a[href*="whatsapp.com"], [data-go="whatsapp"], [data-wa]').count(), 0);
+  assert.match(await page.locator('#startCall').textContent(), /^Appeler avec un lien$/);
+  await page.evaluate(() => { localStorage.setItem('boozzo.phones', '{"x":"33600000000"}'); go('menu'); });
+  assert.equal(await page.locator('#screen a.app, #screen [data-go="whatsapp"]').count(), 0, 'le menu de l’œil ne contient que des applications maison');
+  assert.equal(await page.locator('#screen .app').count() > 0, true);
+  await page.reload();
+  assert.equal(await page.evaluate(() => localStorage.getItem('boozzo.phones')), null, 'les anciens numéros gardés sur l’appareil sont effacés');
+  assert.equal(await page.evaluate(() => typeof openWhatsApp), 'undefined');
+  await page.context().close();
+});
+
 test('parent : ajoute « Mamie » et voit son lien, la renomme, renouvelle son lien, puis la retire', async () => {
   const page = await pageParent();
   await page.fill('#contactForm input[name="name"]', 'Mamie');

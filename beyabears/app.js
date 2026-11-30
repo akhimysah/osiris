@@ -68,31 +68,24 @@ const APPS = [
   ['secure', 'Sécurité', 'c-masc'], // securite.js : contrôle parental
   ['store', 'Beya Store', 'c-store'], // boutique.js : compte et téléchargement des applications
 ];
-// Applications officielles : BeyaBear’s ne les intègre pas, il les ouvre. Sur un appareil Android,
-// le lien lance l'application installée ; ailleurs, il ouvre son site dans un nouvel onglet.
-const EXTERNAL = [
-  // WhatsApp Web gère les appels audio et vidéo depuis 2026. Sur téléphone, on ouvre l'application elle-même :
-  // « wa.me » sans numéro lui fait afficher « Ce lien n'a pas pu être ouvert ».
-  ['whatsapp', 'WhatsApp', 'c-wa', 'chat', /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'whatsapp://' : 'https://web.whatsapp.com/'],
-];
+// Tout se passe dans BeyaBear’s : aucune tuile n'ouvre l'application ou le site d'un autre éditeur.
+// (La liste reste, vide, pour le code qui la parcourt.)
+const EXTERNAL = [];
 // Les mascottes remplacent les pictogrammes : une image ronde par application.
 // Toutes les mascottes tiennent dans une seule image : un seul chargement, donc jamais d'icône vide isolée.
-const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'tiktok', 'torch', 'weather', 'whatsapp', 'youtube'];
+const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'tiktok', 'torch', 'weather', 'messages', 'youtube'];
 MASCOTS.forEach((id, n) => { ICON['m_' + id] = `<span class="masc" style="background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 25}%"></span>`; });
 ICON.mic = ICON.m_mic; // le bouton « Parler » porte la mascotte au micro
 APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_' + app[0]]; app[2] = 'c-masc'; } });
 ICON.edu = '<img class="mascImg" src="m/edu.webp" alt="">';
 ICON.filTrait = ICON.fil; // le pictogramme au trait reste pour les boutons
-ICON.ecrits = ICON.m_whatsapp; // en attendant sa mascotte : le compagnon au téléphone
+ICON.ecrits = ICON.m_messages; // la mascotte au téléphone
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
-// Un lien qui lance une application (whatsapp://) s'ouvre sur place : un nouvel onglet resterait vide.
 const newTab = (url) => (/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : '');
-// WhatsApp a son écran dans l'application (appel vidéo dans l'œil, réservé aux adultes) ; les autres s'ouvrent dehors.
-const externalTile = ([id, label, color, icon, url], cls = '') =>
-  `<a class="${cls}" ${id === 'whatsapp' ? 'href="#" data-go="whatsapp"' : `href="${url}"${newTab(url)}`}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
+const externalTile = ([, label, color, icon, url], cls = '') => `<a class="${cls}" href="${url}"${newTab(url)}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
 // Couleur du bouton et rotation de teinte appliquée à l'image de l'iris.
 const COLORS = { Azur: ['#4aa3df', 30], Émeraude: ['#4fb58a', -25], Ambre: ['#d39a45', 220], Violet: ['#9a7be0', 95] };
 
@@ -150,7 +143,7 @@ function sayInEye(text, label = '') {
   // Une histoire en cours garde sa scène animée : seul le texte change (histoires.js).
   if (label === 'Histoire' && typeof storyEye === 'function' && storyEye(text)) return;
   // TikTok et YouTube : en attendant une vidéo, l'œil montre l'iris néon et la mascotte de l'application.
-  const media = { TikTok: 'tiktok', YouTube: 'youtube', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'whatsapp', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
+  const media = { TikTok: 'tiktok', YouTube: 'youtube', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
   screen.innerHTML = `<div class="say${text.length > 90 ? ' long' : ''}${label === 'Histoire' ? ' story' : ''}${media ? ' assist media m-' + media : label !== 'Histoire' && state.screen === 'chat' ? ' assist' : ''}"><span>${media ? `<img class="mediaMasc" src="m/${media}.webp" alt="" width="220" height="220">` : ''}${label ? `<small>${esc(L(label))}</small>` : ''}${esc(text)}</span></div>`;
 }
 function applyColor() {
@@ -216,7 +209,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), whatsapp: openWhatsApp, menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, youtube: () => openVideo('youtube', options), tiktok: () => openVideo('tiktok', options), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -255,26 +248,6 @@ function renderHome() {
 // Une commande vocale ne peut pas ouvrir une autre application toute seule : on affiche un lien à toucher.
 function offerExternal([, label, , , url]) {
   screen.innerHTML = `<div class="say"><a class="open" href="${url}"${newTab(url)}><small>Touchez pour ouvrir</small>${label}</a></div>`;
-}
-
-// ---------- WhatsApp : appel vidéo dans l'œil, par un lien, sans compte ----------
-// Réservé aux adultes : dès qu'un code parent existe, il faut l'avoir saisi. Les appels des enfants passent
-// par « Appels » et le cercle approuvé par un parent.
-function openWhatsApp() {
-  const url = EXTERNAL.find(([id]) => id === 'whatsapp')[4];
-  if (typeof sec === 'function' && sec().pin && !secOpen()) {
-    secNext = { go: 'whatsapp' };
-    secShield('Code parent', 'WhatsApp est réservé aux adultes.');
-    return secPinPanel('WhatsApp est réservé aux adultes. Un parent doit saisir son code.');
-  }
-  // La mascotte WhatsApp occupe l'œil en attendant l'appel.
-  screen.innerHTML = '<div class="secEye"><i><img class="mascImg" src="m/whatsapp.webp" alt=""></i><b>WhatsApp</b><small>Le visage de ton proche arrive ici.</small></div>';
-  panel.innerHTML = `${backButton}<span class="pill">Réservé aux adultes</span><h2>WhatsApp</h2>
-    <p>Appelez en vidéo dans l’œil de BeyaBear’s, sans compte. L’application ouvre l’appel et prépare un message WhatsApp avec un lien.</p>
-    <div class="row"><button class="btn" id="waCall" type="button">${ICON.call}Appel vidéo par lien WhatsApp</button></div>
-    <p class="muted">Votre proche touche le lien, et son visage apparaît dans l’œil. La traduction en direct et la mascotte sont là pendant l’appel.</p>
-    <div class="row"><a class="btn light" href="${url}"${newTab(url)}>Ouvrir WhatsApp</a></div>
-    <p class="muted">${typeof sec === 'function' && sec().pin ? 'Cet écran est protégé par le code parent.' : 'Si un enfant utilise cette peluche, créez un code parent dans Sécurité : cet écran sera alors verrouillé.'} Pour les enfants, les appels passent par « Appels », avec le cercle approuvé par un parent.</p>`;
 }
 
 // ---------- Téléphone : afficher l'écran du téléphone dans l'œil ----------
@@ -1150,7 +1123,7 @@ function command(spoken) {
   if (/you ?tube/.test(text) || (order && /\bvid[ée]o\b/.test(text))) return go('youtube', { spoken }), true;
   if (/tik ?tok/.test(text)) return go('tiktok', { spoken }), true;
   const external = EXTERNAL.find(([id]) => text.replace(/\s/g, '').includes(id));
-  if (external) return external[0] === 'whatsapp' ? go('whatsapp') : (go('home'), offerExternal(external)), true;
+  if (external) return go('home'), offerExternal(external), true;
   if (order && /\b(t[ée]l[ée]phone|portable|iphone)\b/.test(text) && !/\btelephone a\b/.test(text)) return go('phone'), true;
   if (/(?<![mts]['’])\b(appelle|appeler|appelez)\b|\btelephone a\b/.test(text)) return go('call', { spoken }), true;
   if (/\b(photo|cam[ée]ra)\b/.test(text) && (order || /\bprend/.test(text))) return go('photo'), true;
@@ -1266,15 +1239,9 @@ const pageUrl = location.origin + location.pathname;
 const callLink = () => `${pageUrl}?appel=${call.id}`;
 const contactLink = (id) => `${pageUrl}?proche=${id}`;
 // Les proches viennent du serveur (famille du parent connecté, ou proches que la peluche peut appeler).
-// Les numéros WhatsApp, eux, restent sur l'appareil.
-const phones = () => store.get('phones', {});
-// WhatsApp n'ouvre un lien que si le numéro est complet : indicatif du pays, sans « + » ni zéro devant.
-// Un numéro local (06…) ferait échouer le lien : on l'écarte, et WhatsApp propose alors de choisir le contact.
-const waNumber = (raw) => {
-  const digits = String(raw || '').replace(/\D/g, '').replace(/^00/, '');
-  return /^[1-9]\d{8,14}$/.test(digits) ? digits : '';
-};
-const contacts = () => (state.family?.proches || []).map((p) => ({ id: p.id, name: p.prenom, phone: phones()[p.id] || '' }));
+const contacts = () => (state.family?.proches || []).map((p) => ({ id: p.id, name: p.prenom }));
+// Les anciens numéros de téléphone gardés sur cet appareil ne servent plus : ils sont effacés.
+try { localStorage.removeItem('boozzo.phones'); } catch {}
 const myRingSide = guestMode ? 'guest' : 'eye';
 const peerLabel = () => call.name || (guestMode ? 'BeyaBear’s' : 'ton proche');
 
@@ -1345,12 +1312,10 @@ function renderCall() {
   const busy = call.busy ? 'disabled' : '';
   let body, account = false;
   if (active) {
-    // Message WhatsApp prêt à envoyer : le proche touche le lien et l'appel démarre.
-    const message = encodeURIComponent(`Appel vidéo BeyaBear’s : touche ce lien pour me rejoindre. ${callLink()}`);
+    // Le lien de l'appel, à envoyer par le partage du téléphone : le proche le touche et l'appel démarre.
     const invite =
       !guestMode && !call.ring && call.role === 'eye' && !call.connected
-        ? `<div class="row"><a class="btn" href="https://wa.me/${waNumber(call.wa?.phone)}?text=${message}" target="_blank" rel="noopener">${ICON.chat}Envoyer${call.wa ? ' à ' + esc(call.wa.name) : ''} par WhatsApp</a>
-           <button class="btn light" data-share="${esc(callLink())}" type="button">Autre envoi</button></div>
+        ? `<div class="row"><button class="btn" data-share="${esc(callLink())}" type="button">${ICON.chat}Envoyer le lien</button></div>
            <p class="muted"><strong>Après l’envoi, revenez sur cette page</strong> : c’est ici que l’appel arrive. Dès que votre proche touche le lien, son visage apparaît dans l’œil. Il peut aussi scanner ce code.</p>${qrSvg(callLink())}`
         : '';
     body = `<p><strong>${esc(call.status)}</strong></p>
@@ -1384,8 +1349,8 @@ function renderCall() {
     const me = LIGNE.moi();
     const list = contacts();
     const fresh = state.newContact;
-    const linkCall = `<div class="row"><button class="btn" id="startCall" type="button" ${busy}>${ICON.call}Appeler avec un lien WhatsApp</button></div>
-      <p class="muted">BeyaBear’s ouvre l’appel et prépare un message WhatsApp avec un lien. Votre proche le touche, et son visage apparaît dans l’œil.</p>`;
+    const linkCall = `<div class="row"><button class="btn" id="startCall" type="button" ${busy}>${ICON.call}Appeler avec un lien</button></div>
+      <p class="muted">BeyaBear’s ouvre l’appel et prépare un lien à envoyer. Votre proche le touche, et son visage apparaît dans l’œil.</p>`;
     const tools = `<div class="row"><button class="btn light" id="deviceTest" type="button" ${busy}>${ICON.photo}Tester ma caméra et mon micro</button></div>
       <div id="deviceResult"></div>
       <details><summary>Réglages du relais vidéo</summary>
@@ -1404,7 +1369,7 @@ function renderCall() {
       const plushes = state.family?.peluches || [];
       const child = state.family?.prenom_enfant || '';
       body = `<p>${esc(call.status || 'Votre cercle : chaque membre reçoit un lien et n’installe rien.')}</p>
-      ${list.length ? `<ul class="favs">${list.map((c) => `<li><b class="who">${esc(c.name)}</b>${c.phone ? `<button class="btn light wa" type="button" data-wa="${c.id}" ${busy} title="Ouvrir un appel et envoyer le lien par WhatsApp">Lien WhatsApp</button>` : ''}<button class="x" type="button" data-rename="${c.id}" aria-label="Renommer ${esc(c.name)}" title="Renommer">✎</button><button class="x" type="button" data-relink="${c.id}" aria-label="Nouveau lien pour ${esc(c.name)}" title="Nouveau lien">QR</button><button class="x" type="button" data-forget="${c.id}" aria-label="Retirer ${esc(c.name)}">×</button></li>`).join('')}</ul>` : ''}
+      ${list.length ? `<ul class="favs">${list.map((c) => `<li><b class="who">${esc(c.name)}</b><button class="x" type="button" data-rename="${c.id}" aria-label="Renommer ${esc(c.name)}" title="Renommer">✎</button><button class="x" type="button" data-relink="${c.id}" aria-label="Nouveau lien pour ${esc(c.name)}" title="Nouveau lien">QR</button><button class="x" type="button" data-forget="${c.id}" aria-label="Retirer ${esc(c.name)}">×</button></li>`).join('')}</ul>` : ''}
       ${renaming ? `<form class="stack" id="renameForm"><input name="name" maxlength="30" required aria-label="Nouveau prénom" value="${esc(renaming.name)}" autocomplete="off"><div class="row"><button class="btn light">Enregistrer le prénom</button><button class="btn light" type="button" data-cancel>Annuler</button></div></form>` : ''}
       ${relink ? `<div class="invite"><p><strong>Remplacer le lien de ${esc(relink.name)} ?</strong></p><p class="muted">L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.</p><div class="row"><button class="btn" type="button" data-relink-yes="${relink.id}">Oui, nouveau lien</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>` : ''}
       ${
@@ -1414,7 +1379,7 @@ function renderCall() {
              <div class="row"><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer le lien</button></div></div>`
           : ''
       }
-      <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><input name="phone" type="tel" maxlength="20" placeholder="Numéro WhatsApp, facultatif (ex. +33 6 12 34 56 78)" aria-label="Numéro WhatsApp, facultatif" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
+      <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
       <p class="muted">Pour appeler et publier depuis votre téléphone, ajoutez-vous aussi comme membre et gardez votre lien.</p>
       <label class="cercleReglage"><input type="checkbox" id="cercleAppels" ${state.cercle?.appels_membres === false ? '' : 'checked'}> Les membres peuvent s’appeler et s’écrire entre eux</label>
       <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
@@ -1461,7 +1426,7 @@ const signal = (type, sdp) => call.line?.envoyer(type, sdp);
 const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() => {});
 
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
-async function startCall(role, { callId = '', contact = null, wa = null, libre = false } = {}) {
+async function startCall(role, { callId = '', contact = null, libre = false } = {}) {
   if (call.role || call.busy) return;
   MSG.annuler();
   MSG.stopLecture();
@@ -1476,12 +1441,11 @@ async function startCall(role, { callId = '', contact = null, wa = null, libre =
   const run = ++call.run;
   call.busy = true;
   call.name = contact?.name || '';
-  call.wa = wa;
   setCallStatus('Ouverture de la caméra…');
   // Tout appel passe par la ligne BeyaBear’s (ligne.js) : un canal secret au nom de l'appel pour se mettre en relation,
   // et une sonnerie envoyée par le serveur quand on appelle un proche du carnet.
   const me = LIGNE.moi();
-  // Sans compte, seul l'appel libre de l'écran WhatsApp est possible : un lien ponctuel, sans carnet ni sonnerie.
+  // Sans compte, seul un appel libre serait possible (un lien ponctuel, sans carnet ni sonnerie) : aucun écran ne le propose plus.
   const free = libre && role === 'eye' && me.role === 'visiteur';
   if (role === 'eye' && me.role === 'visiteur' && !free) {
     call.busy = false;
@@ -1630,7 +1594,7 @@ function watchLink(pc) {
     diagChanged();
   });
 }
-// Au retour sur la page (après WhatsApp par exemple), garder l'écran allumé pendant l'appel.
+// Au retour sur la page (après l'envoi du lien par exemple), garder l'écran allumé pendant l'appel.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && call.role) keepAwake(true);
 });
@@ -1787,7 +1751,7 @@ function endCall(sendBye = true, show = true) {
   TRAD.arreter();
   MASC.arreter();
   call.tradPeer = false;
-  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, wa: null, status: 'Appel terminé.' });
+  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, status: 'Appel terminé.' });
   screen.replaceChildren();
   keepAwake(false);
   if (show && state.screen === 'call') renderCall();
@@ -1847,11 +1811,9 @@ function stopDeviceTest() {
 
 // ---------- Proches et appels entrants ----------
 
-// Le numéro WhatsApp reste sur cet appareil : il n'est pas envoyé au serveur.
-async function addContact(name, phone = '') {
+async function addContact(name) {
   try {
     const contact = await COMPTE.ajouterProche(name);
-    if (phone) store.set('phones', { ...phones(), [contact.id]: phone });
     state.newContact = { id: contact.id, name: contact.prenom, jeton: contact.jeton };
   } catch (error) {
     toast(error.message);
@@ -1860,8 +1822,6 @@ async function addContact(name, phone = '') {
 }
 async function forgetContact(id) {
   if (state.newContact?.id === id) state.newContact = null;
-  const { [id]: _gone, ...kept } = phones();
-  store.set('phones', kept);
   await COMPTE.retirerProche(id).catch((error) => toast(error.message));
   loadFamily();
 }
@@ -2083,7 +2043,6 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest('button, a');
   const data = button?.dataset || {};
   // Sur l'écran rond (sans panneau), l'icône Appels ouvre directement l'appel.
-  if (data.go === 'whatsapp') event.preventDefault();
   if (data.go) return go(data.go, data.go === 'call' ? { start: kiosk } : undefined);
   if ('listen' in data) return listen();
   if ('page' in data) return openMenu({ page: state.menuPage + 1 });
@@ -2103,7 +2062,6 @@ document.addEventListener('click', (event) => {
   if (data.plush) return data.plush === 'yes' ? becomePlush() : ((state.asPlush = true), renderCall());
   if (data.unplush) return removePlush(data.unplush);
   if (data.forget) return forgetContact(data.forget);
-  if (data.wa) return startCall('eye', { wa: contacts().find((c) => c.id === data.wa) });
   if (data.share) {
     if (navigator.share) return navigator.share({ title: 'BeyaBear’s', url: data.share }).catch(() => {});
     return navigator.clipboard?.writeText(data.share).then(
@@ -2145,8 +2103,6 @@ document.addEventListener('click', (event) => {
       return stopDeviceTest();
     case 'startCall':
       return startCall('eye');
-    case 'waCall':
-      return startCall('eye', { libre: true });
     case 'answer':
       return startCall('guest', { callId: guestCallId });
     case 'hangup':
@@ -2196,7 +2152,7 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'contactForm') {
     const name = form.name.value.trim();
-    if (name) addContact(name, form.phone.value.replace(/\D/g, '').slice(0, 15));
+    if (name) addContact(name);
   }
   if (form.id === 'videoForm' && VIDEO[state.screen]) {
     const app = state.screen;

@@ -121,7 +121,7 @@ body.kiosk .flood, body.guest .flood, body.landing .flood { padding-bottom: calc
 .menu .dock svg { width: 58%; height: 58%; }
 .c-call { background: linear-gradient(#5fe07c, #1faf4b); } .c-yt { background: linear-gradient(#ff5a4e, #e02214); }
 .c-photo { background: linear-gradient(#f4f4f4, #b9bcc2); color: #1c1c1e; } .c-chat { background: linear-gradient(#8f7bf5, #5b3fd6); }
-.c-wa { background: linear-gradient(#57d98a, #128c4a); } .c-spotify { background: linear-gradient(#3ddc6f, #169c46); color: #0b0b0b; } .c-tiktok { background: linear-gradient(#2b2b2f, #050506); }
+.c-spotify { background: linear-gradient(#3ddc6f, #169c46); color: #0b0b0b; } .c-tiktok { background: linear-gradient(#2b2b2f, #050506); }
 .c-phone { background: linear-gradient(#7c8a9c, #46505f); }
 .c-games { background: linear-gradient(#5aa9ff, #1f5fd6); }
 .c-esim { background: linear-gradient(#59c7c0, #1f8f8a); }
@@ -172,7 +172,6 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .favs .btn { flex: 1; justify-content: flex-start; min-width: 0; text-align: left; }
 .favs .x { color: var(--muted); padding: 8px; font-size: 1.2rem; }
 .favs .x { border-radius: 50%; font-weight: 700; }
-.favs .wa { flex: 0 0 auto; padding: 10px 14px; font-size: .9rem; }
 .say .open { color: #fff; text-decoration: none; display: block; padding: 5cqw 7cqw; border: .6cqw solid #fff9; border-radius: 8cqw; font-size: 8cqw; }
 .favs .x[data-link] { font-size: .8rem; color: var(--green); }
 .invite { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }

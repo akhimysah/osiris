@@ -138,7 +138,7 @@ const LIGNE = (() => {
   // ---------- Appel par lien ponctuel ----------
   function ouvrirAppel(appel) {
     const m = moi();
-    // Sans compte (écran WhatsApp, réservé aux adultes) : un appel libre, rattaché à aucune famille.
+    // Sans compte : un appel libre, rattaché à aucune famille (plus proposé par aucun écran).
     if (m.role === 'visiteur') return appeler('ouvrir_appel_libre', { p_appel: appel });
     return appeler('ouvrir_appel', m.role === 'peluche' ? { p_appel: appel, p_peluche: m.id, p_secret: m.secret } : { p_appel: appel });
   }
