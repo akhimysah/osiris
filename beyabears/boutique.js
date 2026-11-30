@@ -74,7 +74,7 @@ function storeDetail(id) {
   const on = appsOn().includes(id), ext = EXTERNAL.some(([x]) => x === id), near = storeApps().filter(([x]) => x !== id && (APP_CAT[x] || 'outil') === (APP_CAT[id] || 'outil')).slice(0, 3);
   storeEye(`${storeIcon(id)}<b>${app[1]}</b><small>${on ? 'Installée' : catLabel(id)}</small>`);
   panel.innerHTML = `<button class="back" data-go="store" type="button">‹ Beya Store</button>
-    <div class="appSheet" data-app="${id}"><div class="appIcon"><img src="${APP_SHOTS[id] ? `shots/${id}-icone` : `m/${id === 'music' ? 'spotify' : id}`}.webp" alt="" width="220" height="220" onerror="this.remove()"></div>
+    <div class="appSheet" data-app="${id}"><div class="appIcon"><img src="${APP_SHOTS[id] ? `shots/${id}-icone` : `m/${id === 'music' ? 'musique' : id}`}.webp" alt="" width="220" height="220" onerror="this.remove()"></div>
       <h2>${app[1]}</h2><p class="by">BeyaBear’s</p>
       <div class="tags"><span>${catLabel(id)}</span><span>Gratuit dans la démo</span></div>
       <div class="act">${on ? (ext ? '<em>Installée ✓</em>' : `<button type="button" class="open big" data-go="${id}">Ouvrir</button>`) : `<button type="button" class="get big" data-get="${id}">Installer</button>`}${on ? `<button type="button" class="linkBtn" data-drop="${id}">Retirer</button>` : ''}</div>

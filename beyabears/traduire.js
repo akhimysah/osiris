@@ -611,13 +611,12 @@
     "La musique se joue dans l’œil : touchez un morceau, la peluche danse avec le rythme.": ["Music plays in the eye: tap a track, the plush dances to the beat.", "La música suena en el ojo: toca una canción y el peluche baila al ritmo."],
     "Lecture en cours": ["Now playing", "Reproduciendo"],
     "Touchez Lecture": ["Tap Play", "Toca Reproducir"],
-    "Ouvrir Spotify": ["Open Spotify", "Abrir Spotify"],
+    "Morceaux de démonstration, lus depuis BeyaBear’s.": ["Demo tracks, played from BeyaBear’s.", "Canciones de demostración, reproducidas desde BeyaBear’s."],
     "Morceau précédent": ["Previous track", "Canción anterior"],
     "Morceau suivant": ["Next track", "Canción siguiente"],
     "Lecture": ["Play", "Reproducir"],
     "Pause": ["Pause", "Pausa"],
     "Le morceau ne se charge pas. Vérifiez la connexion.": ["The track will not load. Check the connection.", "La canción no se carga. Comprueba la conexión."],
-    "Morceaux de démonstration, lus depuis cette page. Sur la peluche, la musique viendra des applications de musique du téléphone ou du forfait.": ["Demo tracks, played from this page. On the plush, music will come from the phone’s music apps or the plan.", "Canciones de demostración, reproducidas desde esta página. En el peluche, la música vendrá de las aplicaciones de música del teléfono o de la tarifa."],
     "Artiste": ["Artist", "Artista"],
   };
 

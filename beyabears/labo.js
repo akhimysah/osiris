@@ -15,7 +15,7 @@ const LAB_APPS = [
   ['dream', 'Nuit', 'c-dream'],
   ['holo', 'Socle', 'c-holo'],
   ['locate', 'Localisation', 'c-locate'],
-  ['music', 'Spotify', 'c-spotify'],
+  ['music', 'Musique', 'c-musique'],
 ];
 const LAB_ICONS = {
   emo: '<circle cx="12" cy="12" r="9"/><path d="M12 16.5s-4.2-2.5-4.2-5.3A2.3 2.3 0 0 1 12 9.9a2.3 2.3 0 0 1 4.2 1.3c0 2.8-4.2 5.3-4.2 5.3z"/>',
@@ -525,8 +525,7 @@ function musicPanel() {
     <div class="musCtl"><button type="button" data-lab="musPrev" aria-label="Morceau précédent">⏮</button><button type="button" class="big" data-lab="musToggle" aria-label="${on ? 'Pause' : 'Lecture'}">${on ? '⏸' : '▶'}</button><button type="button" data-lab="musNext" aria-label="Morceau suivant">⏭</button></div>
     <div class="musBar" id="musicBar"><u></u></div><p class="muted" id="musicNow" style="text-align:center">${a ? `${musicTime(a.currentTime)} / ${musicTime(a.duration)}` : '0:00 / 0:00'}</p>
     <ol class="musList">${TRACKS.map((t, i) => `<li><button type="button" data-lab="musTrack" data-v="${i}" class="${i === music.n && a && a.src ? 'sel' : ''}"><i>${i === music.n && on ? '♪' : i + 1}</i><b>${esc(t)}</b></button></li>`).join('')}</ol>
-    <div class="row"><a class="btn light" href="https://open.spotify.com/" target="_blank" rel="noopener">Ouvrir Spotify</a></div>
-    ${labNote('Morceaux de démonstration, lus depuis cette page. Sur la peluche, la musique viendra des applications de musique du téléphone ou du forfait.')}`;
+    ${labNote('Morceaux de démonstration, lus depuis BeyaBear’s.')}`;
 }
 function openMusic() {
   labClear();

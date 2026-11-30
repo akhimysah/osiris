@@ -67,6 +67,15 @@ test('tout se passe dans BeyaBear’s : aucune tuile ni aucun bouton n’ouvre W
   await page.evaluate(() => { localStorage.setItem('boozzo.phones', '{"x":"33600000000"}'); go('menu'); });
   assert.equal(await page.locator('#screen a.app, #screen [data-go="whatsapp"]').count(), 0, 'le menu de l’œil ne contient que des applications maison');
   assert.equal(await page.locator('#screen .app').count() > 0, true);
+  // La musique : la tuile s'appelle « Musique », joue les morceaux de BeyaBear's, et n'ouvre aucun autre service.
+  const tuiles = [];
+  for (let i = 0; i < 6; i++) { tuiles.push(...await page.locator('#screen .app').allTextContents()); await page.evaluate(() => openMenu({ page: state.menuPage + 1 })); }
+  assert.equal(tuiles.includes('Musique'), true);
+  assert.equal(tuiles.some((t) => /spotify|whatsapp/i.test(t)), false);
+  await page.evaluate(() => go('music'));
+  await page.locator('#panel .musList button').first().waitFor();
+  assert.equal(await page.locator('#panel a[href^="http"]').count(), 0);
+  assert.equal(/spotify/i.test(await page.locator('#panel').textContent()), false);
   await page.reload();
   assert.equal(await page.evaluate(() => localStorage.getItem('boozzo.phones')), null, 'les anciens numéros gardés sur l’appareil sont effacés');
   assert.equal(await page.evaluate(() => typeof openWhatsApp), 'undefined');

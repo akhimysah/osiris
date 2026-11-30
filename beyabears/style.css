@@ -121,7 +121,7 @@ body.kiosk .flood, body.guest .flood, body.landing .flood { padding-bottom: calc
 .menu .dock svg { width: 58%; height: 58%; }
 .c-call { background: linear-gradient(#5fe07c, #1faf4b); } .c-yt { background: linear-gradient(#ff5a4e, #e02214); }
 .c-photo { background: linear-gradient(#f4f4f4, #b9bcc2); color: #1c1c1e; } .c-chat { background: linear-gradient(#8f7bf5, #5b3fd6); }
-.c-spotify { background: linear-gradient(#3ddc6f, #169c46); color: #0b0b0b; } .c-tiktok { background: linear-gradient(#2b2b2f, #050506); }
+.c-musique { background: linear-gradient(#3ddc6f, #169c46); color: #0b0b0b; } .c-tiktok { background: linear-gradient(#2b2b2f, #050506); }
 .c-phone { background: linear-gradient(#7c8a9c, #46505f); }
 .c-games { background: linear-gradient(#5aa9ff, #1f5fd6); }
 .c-esim { background: linear-gradient(#59c7c0, #1f8f8a); }
@@ -137,7 +137,7 @@ body.kiosk .flood, body.guest .flood, body.landing .flood { padding-bottom: calc
 .apps button, .apps a { display: grid; justify-items: center; gap: 8px; padding: 16px 4px 13px; border-radius: 20px; background: var(--tile); border: 1px solid transparent; font-weight: 600; font-size: .88rem; color: var(--ink); transition: border-color .2s, transform .2s; }
 .apps button:hover, .apps a:hover { border-color: rgba(255, 255, 255, .28); transform: translateY(-2px); }
 .apps i { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; box-shadow: inset 0 1px rgba(255, 255, 255, .35), 0 6px 14px rgba(0, 0, 0, .4); }
-.apps .c-photo { color: #1c1c1e; } .apps .c-spotify { color: #0b0b0b; }
+.apps .c-photo { color: #1c1c1e; } .apps .c-musique { color: #0b0b0b; }
 .apps svg { width: 60%; height: 60%; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
 .btn { background: var(--green); color: var(--green-ink); border-radius: 999px; padding: 12px 22px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
