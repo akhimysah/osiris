@@ -13,10 +13,10 @@ const MASC = (() => {
     if (!etat.visible || !DUREES[action]) return;
     const s = scene();
     if (!s || !s.querySelector('video.remote')) return;
-    s.querySelector('.invite')?.remove();
+    s.querySelector('.mascScene')?.remove();
     const emoji = REACTIONS[action];
     const el = document.createElement('div');
-    el.className = `invite invite-${emoji ? 'reac' : action}`;
+    el.className = `mascScene mascScene-${emoji ? 'reac' : action}`;
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML = `<img src="masc-${POSES[action]}.webp" alt="">${emoji ? Array.from({ length: 6 }, (_, i) => `<span style="--i:${i}">${emoji}</span>`).join('') : ''}`;
     s.appendChild(el);
@@ -43,7 +43,7 @@ const MASC = (() => {
   function arreter() {
     clearTimeout(veille);
     clearTimeout(fin);
-    scene()?.querySelector('.invite')?.remove();
+    scene()?.querySelector('.mascScene')?.remove();
   }
 
   document.addEventListener('click', (event) => {
@@ -54,7 +54,7 @@ const MASC = (() => {
     if (event.target.id !== 'mascVisible') return;
     etat.visible = event.target.checked;
     try { localStorage.setItem('boozzo.masc', etat.visible ? '1' : '0'); } catch {}
-    if (!etat.visible) scene()?.querySelector('.invite')?.remove();
+    if (!etat.visible) scene()?.querySelector('.mascScene')?.remove();
     document.querySelector('.subs')?.classList.toggle('porte', etat.visible);
   });
 
