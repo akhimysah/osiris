@@ -105,6 +105,12 @@ async function vider(page, jeton) {
   await rpc(page, 'cercle_reglages', { p_appels_membres: true }, jeton);
   for (const p of data?.proches || []) await rpc(page, 'retirer_proche', { p_id: p.id }, jeton);
   for (const p of data?.peluches || []) await rpc(page, 'retirer_peluche', { p_id: p.id }, jeton);
+  // Messages : les écrits entre l'organisateur et la peluche ne partent pas avec les proches.
+  for (let i = 0; i < 6; i++) {
+    const fil = (await rpc(page, 'ecrits_lire', { p_avec: 'peluche' }, jeton)).data;
+    if (!fil?.messages?.length) break;
+    for (const m of fil.messages) await rpc(page, 'ecrit_supprimer', { p_id: m.id }, jeton);
+  }
 }
 
 
