@@ -36,7 +36,7 @@ const MSG = (() => {
   // La fonction « messages » du serveur : adresses signées pour déposer ou lire un fichier.
   async function fonction(corps) {
     const session = role() === 'parent' ? (await COMPTE.client.auth.getSession()).data.session : null;
-    const r = await fetch(COMPTE.URL + '/functions/v1/messages', {
+    const r = await fetch(COMPTE.FONCTIONS + '/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: COMPTE.CLE, Authorization: 'Bearer ' + (session?.access_token || COMPTE.CLE) },
       body: JSON.stringify({ ...corps, ...acces() }),

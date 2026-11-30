@@ -6,6 +6,9 @@
 const COMPTE = (() => {
   const URL = 'https://bhvnhgyutxtbfydersda.supabase.co';
   const CLE = 'sb_publishable_fQan965S462Bf8FpnAzE1A_AMsAXEfH'; // clé publique, faite pour être dans la page
+  // Les fonctions du serveur ne répondent qu'aux adresses connues du site (GitHub Pages, essais en local). Sur un
+  // autre hébergement, le site les appelle par sa propre adresse, que son serveur relaie vers elles.
+  const FONCTIONS = (/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? URL : location.origin) + '/functions/v1';
 
   // Le lien de l'e-mail ramène sur cette page avec la session dans l'adresse (après le #). On ne l'accepte pas sur
   // la page d'un proche ou d'un invité, qui n'ont pas de compte. Un lien expiré ou déjà utilisé revient avec une
@@ -106,7 +109,7 @@ const COMPTE = (() => {
   // La suppression passe par le serveur du Club, qui résilie d'abord l'abonnement : on ne supprime jamais
   // un compte qui continuerait d'être débité.
   async function supprimer() {
-    const r = await fetch(URL + '/functions/v1/club-paiement', {
+    const r = await fetch(FONCTIONS + '/club-paiement', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: CLE, Authorization: 'Bearer ' + (session?.access_token || CLE) },
       body: JSON.stringify({ action: 'supprimer' }),
@@ -213,7 +216,7 @@ const COMPTE = (() => {
   }
 
   return {
-    URL, CLE, client, pret, parent,
+    URL, CLE, FONCTIONS, client, pret, parent,
     surChangement: (fn) => ecouteurs.add(fn),
     envoyerCode, verifierCode, deconnecter,
     famille, ajouterProche, renommerProche, retirerProche, nouveauLien, designerPeluche, retirerPeluche, supprimer,

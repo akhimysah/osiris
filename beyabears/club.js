@@ -15,7 +15,7 @@ const CLUB = (() => {
 
   async function fonction(methode, corps) {
     const session = (await COMPTE.client.auth.getSession()).data.session;
-    const r = await fetch(COMPTE.URL + '/functions/v1/club-paiement', {
+    const r = await fetch(COMPTE.FONCTIONS + '/club-paiement', {
       method: methode,
       headers: { 'Content-Type': 'application/json', apikey: COMPTE.CLE, Authorization: 'Bearer ' + (session?.access_token || COMPTE.CLE) },
       body: corps ? JSON.stringify({ ...corps, retour: location.origin + location.pathname }) : undefined,

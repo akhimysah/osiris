@@ -84,7 +84,7 @@ const ECRITS = (() => {
     try {
       const m = LIGNE.moi();
       const session = m.role === 'parent' ? (await COMPTE.client.auth.getSession()).data.session : null;
-      const r = await fetch(COMPTE.URL + '/functions/v1/ecrits', {
+      const r = await fetch(COMPTE.FONCTIONS + '/ecrits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: COMPTE.CLE, Authorization: 'Bearer ' + (session?.access_token || COMPTE.CLE) },
         body: JSON.stringify({ ...corps, ...(m.role === 'proche' ? { jeton: m.jeton } : m.role === 'peluche' ? { peluche: m.id, secret: m.secret } : {}) }),

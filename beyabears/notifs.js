@@ -53,7 +53,7 @@ const NOTIFS = (() => {
     }
     redessiner();
   }
-  const cleServeur = async () => octets((await fetch(COMPTE.URL + '/functions/v1/notifier', { headers: { apikey: COMPTE.CLE } }).then((r) => r.json())).cle);
+  const cleServeur = async () => octets((await fetch(COMPTE.FONCTIONS + '/notifier', { headers: { apikey: COMPTE.CLE } }).then((r) => r.json())).cle);
   // Si le serveur a changé de clés, l'ancien abonnement ne recevra plus rien : on le refait avec la nouvelle clé.
   // (La permission est déjà donnée, aucun toucher n'est nécessaire.) En cas de doute, on ne touche à rien.
   async function rafraichir(abonnement) {

@@ -170,7 +170,7 @@ const LIGNE = (() => {
       const m = moi();
       const corps = m.role === 'proche' ? { jeton: m.jeton } : m.role === 'peluche' ? { peluche: m.id, secret: m.secret } : m.role === 'invite' ? { appel: m.appel } : appel ? { appel } : {};
       const session = m.role === 'parent' ? (await client.auth.getSession()).data.session : null;
-      const r = await fetch(COMPTE.URL + '/functions/v1/relais-jeton', {
+      const r = await fetch(COMPTE.FONCTIONS + '/relais-jeton', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: COMPTE.CLE, Authorization: 'Bearer ' + (session?.access_token || COMPTE.CLE) },
         body: JSON.stringify(corps),

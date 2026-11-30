@@ -1,0 +1,26 @@
+# BeyaBear's sur un serveur à soi (VPS). Caddy sert le site avec le cadenas (certificat obtenu et renouvelé tout seul)
+# et relaie les appels aux fonctions du serveur BeyaBear's (Supabase), qui ne répondent sinon qu'aux adresses connues.
+# Installé dans /etc/caddy/Caddyfile ; le site est dans /var/www/beyabears. Changer l'adresse de la première ligne
+# pour un vrai nom de domaine le jour venu.
+srv2187348.hstgr.cloud {
+	encode zstd gzip
+	root * /var/www/beyabears
+
+	handle /functions/v1/* {
+		reverse_proxy https://bhvnhgyutxtbfydersda.supabase.co {
+			header_up Host bhvnhgyutxtbfydersda.supabase.co
+		}
+	}
+	handle {
+		file_server
+	}
+
+	# La page et le service de notifications sont toujours relus ; le reste porte un numéro de version dans son adresse.
+	@frais path / /index.html /sw.js /confidentialite.html /club.html *.webmanifest
+	header @frais Cache-Control "no-cache"
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=(self)"
+	}
+}

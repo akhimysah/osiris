@@ -4,7 +4,7 @@
 // La clé Google n'est jamais ici : le serveur donne un jeton à usage unique, valable quinze minutes.
 // Rien n'est enregistré, ni ici ni sur le serveur.
 const TRAD = (() => {
-  const SERVEUR = 'https://bhvnhgyutxtbfydersda.supabase.co/functions/v1/traduction-jeton';
+  const SERVEUR = COMPTE.FONCTIONS + '/traduction-jeton';
   const SOCKET = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.';
   const LANGUES = [
     ['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['ar', 'العربية'], ['zh-Hans', '中文'], ['de', 'Deutsch'], ['it', 'Italiano'],
