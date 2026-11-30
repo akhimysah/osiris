@@ -77,6 +77,8 @@ const COMPTE = (() => {
     session = data.session;
   }
   async function deconnecter() {
+    // Cet appareil ne doit plus recevoir les notifications du cercle (notifs.js), tant que la session vaut encore.
+    if (typeof NOTIFS !== 'undefined') await NOTIFS.oublier();
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
     session = null;
   }

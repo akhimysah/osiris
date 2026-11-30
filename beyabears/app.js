@@ -1418,6 +1418,7 @@ function renderCall() {
       <p class="muted">Pour appeler et publier depuis votre téléphone, ajoutez-vous aussi comme membre et gardez votre lien.</p>
       <label class="cercleReglage"><input type="checkbox" id="cercleAppels" ${state.cercle?.appels_membres === false ? '' : 'checked'}> Les membres peuvent s’appeler et s’écrire entre eux</label>
       <div class="row"><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>
+      ${NOTIFS.bloc()}
       ${MSG.bloc()}
       <h3 class="sub">La <em>peluche</em></h3>
       ${plushes.length ? `<ul class="favs">${plushes.map((p) => `<li><b class="who">${esc(p.nom)}</b><button class="x" type="button" data-unplush="${p.id}" aria-label="Retirer la peluche ${esc(p.nom)}">×</button></li>`).join('')}</ul>` : ''}

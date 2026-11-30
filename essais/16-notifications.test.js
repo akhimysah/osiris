@@ -38,15 +38,22 @@ test('un proche abonne son appareil, le retrouve, puis le désabonne ; une peluc
   assert.equal(await etat(e2, L()), true);
 });
 
-test('l’abonnement d’un proche n’est ni visible ni effaçable par un autre ; un inconnu et le parent sont refusés', async () => {
+test('l’abonnement d’un proche n’est ni visible ni effaçable par un autre ; un inconnu est refusé ; l’organisateur abonne son propre téléphone', async () => {
   const e = adresse();
   await rpc(page, 'push_abonner', { p_endpoint: e, ...cles, ...M() });
   assert.equal(await etat(e, P()), false);
   await rpc(page, 'push_desabonner', { p_endpoint: e, ...P() });
   assert.equal(await etat(e, M()), true);
   assert.equal((await rpc(page, 'push_abonner', { p_endpoint: adresse(), ...cles, p_jeton: 'f'.repeat(64), p_peluche: null, p_secret: null })).data.code, 'P0002');
-  const parent = await rpc(page, 'push_abonner', { p_endpoint: adresse(), ...cles, p_jeton: null, p_peluche: null, p_secret: null }, moi);
-  assert.equal(parent.data.code, '42501');
+  // L'organisateur : son téléphone est prévenu quand on lui écrit. Son abonnement n'appartient qu'à sa session.
+  const eO = adresse(), sans = { p_jeton: null, p_peluche: null, p_secret: null };
+  assert.ok((await rpc(page, 'push_abonner', { p_endpoint: eO, ...cles, ...sans }, moi)).status < 300);
+  assert.equal((await rpc(page, 'push_etat', { p_endpoint: eO, ...sans }, moi)).data, true);
+  assert.equal(await etat(eO, M()), false);
+  await rpc(page, 'push_desabonner', { p_endpoint: eO, ...M() });
+  assert.equal((await rpc(page, 'push_etat', { p_endpoint: eO, ...sans }, moi)).data, true, 'un membre ne peut pas le retirer');
+  await rpc(page, 'push_desabonner', { p_endpoint: eO, ...sans }, moi);
+  assert.equal((await rpc(page, 'push_etat', { p_endpoint: eO, ...sans }, moi)).data, false);
   // Un même appareil qui change de lien suit son nouveau propriétaire.
   await rpc(page, 'push_abonner', { p_endpoint: e, ...cles, ...P() });
   assert.deepEqual([await etat(e, M()), await etat(e, P())], [false, true]);

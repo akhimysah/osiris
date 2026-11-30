@@ -1,6 +1,6 @@
-// Messages : la messagerie du cercle. Une conversation par personne ; on s'y écrit, et l'on y retrouve les messages
-// vidéo et vocaux échangés avec l'enfant. La peluche n'a pas de clavier : elle lit à voix haute ce qu'on écrit à
-// l'enfant, qui répond d'un mot tout prêt. L'organisateur voit les conversations de l'enfant et peut y supprimer.
+// Messages : la messagerie du cercle. Une conversation par personne ; on s'y écrit, on s'envoie des autocollants,
+// on réagit d'un signe, et l'on y retrouve les messages vidéo et vocaux échangés avec l'enfant. L'organisateur voit
+// les conversations de l'enfant et peut y supprimer. Sur la peluche, tout se passe dans l'œil : voir ecrits-oeil.js.
 // Chargé après messages.js ; app.js ouvre l'écran par go('ecrits') et tous les gestes passent par des attributs
 // data-ecrits-…. Ce que les gens écrivent porte l'attribut data-brut : le traducteur de l'application n'y touche pas.
 
@@ -19,7 +19,22 @@ const ECRITS = (() => {
     en: ['I love you ❤️', 'Kiss 😘', 'Yes 👍', 'No', 'Thank you', 'Good night 🌙'],
     es: ['Te quiero ❤️', 'Beso 😘', 'Sí 👍', 'No', 'Gracias', 'Buenas noches 🌙'],
   };
-  const DIT = { fr: (nom) => `${nom} te dit :`, en: (nom) => `${nom} says:`, es: (nom) => `${nom} te dice:` };
+  // Les autocollants : l'écrit ne porte que l'identifiant ; chaque appareil montre l'image et son mot dans sa langue.
+  const AUTOS = [
+    ['coucou', 'masc-coucou.webp', { fr: 'Coucou !', en: 'Hello!', es: '¡Hola!' }],
+    ['rire', 'masc-rire.webp', { fr: 'Ha ha !', en: 'Ha ha!', es: '¡Ja ja!' }],
+    ['amour', 'e-amour.webp', { fr: 'Je t’aime', en: 'I love you', es: 'Te quiero' }],
+    ['dodo', 'm/dream.webp', { fr: 'Bonne nuit', en: 'Good night', es: 'Buenas noches' }],
+    ['fort', 'e-energie.webp', { fr: 'Trop fort !', en: 'Awesome!', es: '¡Genial!' }],
+    ['soleil', 'e-solaire.webp', { fr: 'Bonjour !', en: 'Good morning!', es: '¡Buenos días!' }],
+    ['musique', 'm/music.webp', { fr: 'On chante ?', en: 'Shall we sing?', es: '¿Cantamos?' }],
+    ['jeu', 'm/games.webp', { fr: 'On joue ?', en: 'Shall we play?', es: '¿Jugamos?' }],
+    ['histoire', 'm/story.webp', { fr: 'Une histoire ?', en: 'A story?', es: '¿Un cuento?' }],
+    ['appel', 'm/call.webp', { fr: 'Appelle-moi', en: 'Call me', es: 'Llámame' }],
+    ['photo', 'm/photo.webp', { fr: 'Souris !', en: 'Smile!', es: '¡Sonríe!' }],
+    ['jarrive', 'masc-marche.webp', { fr: 'J’arrive !', en: 'On my way!', es: '¡Ya voy!' }],
+  ];
+  const SIGNES = { coeur: '❤️', rire: '😂', bravo: '👏', waouh: '😮', bisou: '😘' };
   const RELECTURE_MS = 15000;
 
   let liste = null; // { moi, conversations, enfant } lu sur le serveur
@@ -27,6 +42,7 @@ const ECRITS = (() => {
   let fil = null; // { messages (du plus récent au plus ancien), suite }
   let etat = '';
   let aSupprimer = '';
+  let aReagir = ''; // l'écrit dont on choisit le signe
   let envoi = false;
   let minuteur = 0;
   let canalOrganisateur = null, canalDe = ''; // le canal en direct de l'organisateur, et le compte auquel il appartient
@@ -56,6 +72,9 @@ const ECRITS = (() => {
     return liste?.conversations.find((x) => x.avec === a && (x.proche || '') === b) || null;
   };
   const nomEnfant = () => (typeof state !== 'undefined' && (state.family?.prenom_enfant || state.me?.enfant)) || 'BeyaBear’s';
+  const auto = (id) => AUTOS.find((a) => a[0] === id);
+  const motAuto = (id) => auto(id)?.[2][langue()] || '';
+  const imageAuto = (id, classe = 'ecritsAuto') => (auto(id) ? `<img class="${classe}" src="${auto(id)[1]}" alt="${esc(motAuto(id))}" title="${esc(motAuto(id))}" width="120" height="120" loading="lazy" data-brut>` : '');
   const nonLus = () => (liste?.conversations || []).reduce((n, c) => n + c.non_lus, 0);
   const marquer = () => document.body.classList.toggle('aEcrits', nonLus() > 0 && !(ouvert() && ouverte));
 
@@ -63,7 +82,8 @@ const ECRITS = (() => {
   async function charger() {
     ecouterOrganisateur();
     if (!membre()) { liste = null; fil = null; ouverte = null; marquer(); return ouvert() && dessiner(); }
-    const avant = liste ? new Map(liste.conversations.map((c) => [cle(c), c.non_lus])) : null;
+    const avant = liste ? new Map(liste.conversations.map((c) => [cle(c), { non_lus: c.non_lus, le: c.dernier?.cree_le || '' }])) : null;
+    const signesAvant = liste ? new Map(liste.conversations.map((c) => [cle(c), c.reaction?.le || ''])) : null;
     const { data, error } = await appeler('ecrits_conversations').catch(() => ({ error: {} }));
     if (error || !data?.conversations) {
       if (ouvert() && !liste) { etat = error?.code === 'P0002' ? TEXTES.refuse : TEXTES.reseau; dessiner(); }
@@ -75,6 +95,7 @@ const ECRITS = (() => {
     if (ouvert() && ouverte && !document.hidden) await lireFil();
     marquer();
     annoncer(avant);
+    annoncerSigne(signesAvant);
     if (ouvert()) dessiner();
   }
   async function lireFil(avant = null) {
@@ -102,14 +123,22 @@ const ECRITS = (() => {
   // Un nouvel écrit est arrivé pendant qu'on regardait ailleurs : on le dit, et la peluche l'annonce dans l'œil.
   function annoncer(avant) {
     if (!avant || !liste) return;
-    const nouvelle = liste.conversations.find((c) => c.non_lus > (avant.get(cle(c)) ?? 0));
+    // Plus de non-lus qu'avant, ou un écrit plus récent encore non lu (l'ancien a pu être lu entre deux relectures).
+    const nouvelle = liste.conversations.find((c) => {
+      const a = avant.get(cle(c)) || { non_lus: 0, le: '' };
+      return c.non_lus > a.non_lus || (c.non_lus > 0 && c.dernier && !c.dernier.a_moi && c.dernier.cree_le > a.le);
+    });
     if (!nouvelle || (ouvert() && ouverte && cle(ouverte) === cle(nouvelle))) return;
     toast(`Nouveau message de ${nomDit(nouvelle)}`);
-    // L'œil ne l'annonce que s'il est libre : ni appel, ni enregistrement, ni autre application, ni vidéo en cours.
-    if (role() !== 'peluche' || occupe() || MSG.occupe || FIL.occupe || !['call', 'menu'].includes(state.screen)) return;
-    if (document.querySelector('#screen video, #screen audio, #screen canvas')) return;
-    sayInEye(`Nouveau message de ${nomDit(nouvelle)}`, 'Messages');
-    document.querySelector('#screen .say')?.setAttribute('data-ecrits-annonce', '');
+    if (role() === 'peluche') ECRITS_OEIL.arrive(nouvelle);
+  }
+  // Quelqu'un vient de poser un signe sur l'un de mes écrits.
+  function annoncerSigne(avant) {
+    if (!avant || !liste) return;
+    const c = liste.conversations.find((x) => x.reaction && x.reaction.le > (avant.get(cle(x)) ?? x.reaction.le));
+    if (!c) return;
+    if (!(ouvert() && ouverte && cle(ouverte) === cle(c))) toast(`${nomDit(c)} ${SIGNES[c.reaction.signe] || ''}`);
+    if (role() === 'peluche') ECRITS_OEIL.signe(c);
   }
   // Un signal en direct : plusieurs signaux rapprochés ne font qu'une relecture.
   let attente = 0;
@@ -138,7 +167,7 @@ const ECRITS = (() => {
   const brut = (texte) => `<span data-brut>${esc(texte)}</span>`;
   function ligne(c, k) {
     const d = c.dernier;
-    const apercu = d ? `${d.a_moi ? '<i>Vous :</i> ' : c.enfant ? `<i data-brut>${esc(d.de === 'peluche' ? nomEnfant() : c.prenom)} :</i> ` : ''}${brut(d.texte.length > 60 ? d.texte.slice(0, 60) + '…' : d.texte)}` : '<i>Aucun message pour l’instant.</i>';
+    const apercu = d ? `${d.a_moi ? '<i>Vous :</i> ' : c.enfant ? `<i data-brut>${esc(d.de === 'peluche' ? nomEnfant() : c.prenom)} :</i> ` : ''}${d.sorte === 'autocollant' ? `<span>Autocollant</span> · ${brut(motAuto(d.texte))}` : brut(d.texte.length > 60 ? d.texte.slice(0, 60) + '…' : d.texte)}` : '<i>Aucun message pour l’instant.</i>';
     return `<li><button class="ecritsLigne" type="button" data-ecrits-ouvrir="${esc(k)}">
       <b class="ecritsRond" data-brut aria-hidden="true">${esc((c.enfant ? c.prenom : nomDe(c)).slice(0, 1).toUpperCase())}</b>
       <span class="ecritsQui"><b ${c.prenom ? 'data-brut' : ''}>${esc(c.enfant ? c.prenom : nomDe(c))}</b><small>${apercu}</small></span>
@@ -166,11 +195,17 @@ const ECRITS = (() => {
       return `<div class="ecritsBulle${aDroite ? ' moi' : ''}">${auteur}${corps}<small>${esc(quand(m.cree_le))}</small></div>`;
     }
     const effacable = !m.supprime && (m.a_moi || c.enfant || (role() === 'parent' && c.avec === 'peluche')) && !peluche;
+    // Le destinataire pose un signe ; l'expéditeur (et l'organisateur qui relit) le voit sur la bulle.
+    const reagit = !m.a_moi && !c.enfant && !m.supprime;
+    const signe = reagit
+      ? `<button class="ecritsReagir${m.reaction ? ' pose' : ''}" type="button" data-ecrits-reagir="${m.id}" aria-label="Réagir à ce message" data-brut>${m.reaction ? SIGNES[m.reaction] : '♡'}</button>${
+        aReagir === m.id ? `<span class="ecritsSignes">${Object.entries(SIGNES).map(([k, v]) => `<button type="button" data-ecrits-signe="${k}"${m.reaction === k ? ' class="choisi"' : ''} data-brut>${v}</button>`).join('')}</span>` : ''}`
+      : m.reaction ? `<em class="ecritsSigne" data-brut>${SIGNES[m.reaction] || ''}</em>` : '';
     const confirmer = aSupprimer === m.id ? '<span class="ecritsOui"><button class="btn danger" type="button" data-ecrits-del-oui>Oui, supprimer</button><button class="btn light" type="button" data-ecrits-annuler>Annuler</button></span>' : '';
     return `<div class="ecritsBulle${aDroite ? ' moi' : ''}${m.supprime ? ' supprime' : ''}" data-ecrit="${m.id}">${auteur}
-      <p data-brut>${esc(m.texte)}</p>
+      ${m.sorte === 'autocollant' ? `${imageAuto(m.texte)}<p class="ecritsMot" data-brut>${esc(motAuto(m.texte))}</p>` : `<p data-brut>${esc(m.texte)}</p>`}
       <small>${esc(quand(m.cree_le))}${m.supprime ? ` · <span>Supprimé par</span> <span data-brut>${esc(m.de === 'peluche' ? nomEnfant() : c.prenom)}</span>` : m.a_moi && m.lu ? ' · <span>Lu</span>' : ''}</small>
-      ${peluche && !m.a_moi ? `<button class="btn ecritsEcouter" type="button" data-ecrits-ecouter="${m.id}">${ICON.mic}Écouter</button>` : ''}
+      ${signe}
       ${effacable ? `<button class="x" type="button" data-ecrits-del="${m.id}" aria-label="Supprimer ce message">×</button>` : ''}${confirmer}</div>`;
   }
   function bulles() {
@@ -183,8 +218,8 @@ const ECRITS = (() => {
     if (c.enfant) return '<p class="muted">Vous relisez cette conversation. Vous pouvez y supprimer n’importe quel message ; un message supprimé par son auteur vous reste visible 30 jours.</p>';
     const video = (r === 'proche' && c.avec === 'peluche') || (r === 'peluche' && c.avec === 'proche')
       ? `<div class="row"><button class="btn light" type="button" data-go="call">${ICON.chat}Message vidéo ou vocal</button></div>` : '';
-    if (r === 'peluche') return `<div class="ecritsMots">${MOTS[langue()].map((mot, i) => `<button class="btn" type="button" data-ecrits-mot="${i}" data-brut>${esc(mot)}</button>`).join('')}</div>${video}`;
-    return `<form class="ecritsForm"><input name="texte" maxlength="500" placeholder="Écrire un message" aria-label="Écrire un message" autocomplete="off" enterkeyhint="send"><button class="btn">Envoyer</button></form>${video}`;
+    return `<div class="ecritsAutos" id="ecritsAutos" hidden>${AUTOS.map(([id]) => `<button type="button" data-ecrits-auto="${id}">${imageAuto(id, 'ecritsAutoChoix')}</button>`).join('')}</div>
+      <form class="ecritsForm"><button class="btn light ecritsAutosBtn" type="button" data-ecrits-autos aria-label="Autocollants" aria-expanded="false" data-brut>🙂</button><input name="texte" maxlength="500" placeholder="Écrire un message" aria-label="Écrire un message" autocomplete="off" enterkeyhint="send"><button class="btn ecritsEnvoyer">Envoyer</button></form>${video}`;
   }
   function dessiner() {
     if (!ouvert()) return;
@@ -195,6 +230,14 @@ const ECRITS = (() => {
     }
     if (!liste) {
       panel.innerHTML = `${retour()}<h2>Messages</h2><p class="muted" id="ecritsEtat" role="status">${esc(etat || 'Chargement…')}</p>`;
+      if (role() === 'peluche') ECRITS_OEIL.dessiner();
+      return;
+    }
+    // La peluche n'a pas de clavier : sa messagerie vit dans l'œil.
+    if (role() === 'peluche') {
+      panel.innerHTML = `${retour()}<h2>Messages</h2><p>Sur la peluche, tout se passe dans l’œil : touchez une personne pour écouter ses messages, lui parler, ou lui envoyer un autocollant.</p>
+        <p class="muted" id="ecritsEtat" role="status">${esc(etat)}</p>`;
+      ECRITS_OEIL.dessiner();
       return;
     }
     if (!ouverte) {
@@ -222,7 +265,7 @@ const ECRITS = (() => {
     const enLecture = joue && !joue.paused && !joue.ended; // un message vidéo ou vocal qui se joue n'est pas interrompu
     if (dessine !== k + html && !enLecture) { zone.innerHTML = html; dessine = k + html; if (enBas) zone.scrollTop = zone.scrollHeight; }
     panel.querySelector('#ecritsEtat').textContent = etat;
-    const bouton = panel.querySelector('.ecritsForm .btn');
+    const bouton = panel.querySelector('.ecritsForm .ecritsEnvoyer');
     if (bouton) bouton.disabled = envoi;
   }
 
@@ -231,7 +274,7 @@ const ECRITS = (() => {
     const c = trouver(k);
     if (!c) return;
     ouverte = c.enfant ? c : { avec: c.avec, proche: c.proche, prenom: c.prenom };
-    fil = null; etat = ''; aSupprimer = ''; lecteur = null;
+    fil = null; etat = ''; aSupprimer = ''; aReagir = ''; lecteur = null;
     dessiner();
     await lireFil();
     marquer();
@@ -244,12 +287,12 @@ const ECRITS = (() => {
     dessiner();
     charger();
   }
-  async function envoyer(texte) {
+  async function envoyer(texte, sorte = 'texte') {
     texte = String(texte || '').trim();
     if (!texte || envoi || !ouverte || ouverte.enfant) return false;
     envoi = true; etat = '';
     dessiner();
-    const { error } = await appeler('ecrit_envoyer', { p_vers: ouverte.avec, p_vers_proche: ouverte.proche || null, p_texte: texte }).catch(() => ({ error: {} }));
+    const { error } = await appeler('ecrit_envoyer', { p_vers: ouverte.avec, p_vers_proche: ouverte.proche || null, p_texte: texte, p_sorte: sorte }).catch(() => ({ error: {} }));
     envoi = false;
     if (error) { etat = message(error); dessiner(); return false; }
     await lireFil();
@@ -268,48 +311,16 @@ const ECRITS = (() => {
     await lireFil();
     dessiner();
   }
-  // La peluche lit un écrit à voix haute, et le marque lu. Le texte de la personne s'affiche tel quel dans l'œil.
-  async function dire(nom, texte) {
-    const tour = speechRun;
-    for (const phrase of [DIT[langue()](nom), ...splitSentences(texte)]) {
-      if (tour !== speechRun) return false;
-      sayInEye(phrase, 'Messages');
-      // Ni le prénom ni le texte de la personne ne passent par le traducteur ; le libellé « Messages », si.
-      const dernier = document.querySelector('#screen .say span')?.lastChild;
-      if (dernier?.nodeType === 3) {
-        const tel = document.createElement('span');
-        tel.setAttribute('data-brut', '');
-        tel.textContent = dernier.nodeValue;
-        dernier.replaceWith(tel);
-      }
-      await sayWithDevice(phrase);
-    }
-    return tour === speechRun;
-  }
-  async function ecouter(id) {
+  // Poser un signe sur un écrit reçu ; toucher le signe déjà posé le retire.
+  async function reagir(id, signe) {
     const m = fil?.messages.find((x) => x.id === id);
-    if (!m || !ouverte || occupe()) return;
-    stopSpeaking();
-    focusEye();
-    const nom = nomDit(ouverte);
-    if (!m.lu) { m.lu = true; appeler('ecrit_lu', { p_id: id }).then(() => charger(), () => {}); }
-    await dire(nom, m.texte);
-  }
-  // L'œil seul (sans panneau) : toucher l'annonce lit tous les écrits non lus, du plus ancien au plus récent.
-  async function ecouterNonLus() {
-    if (role() !== 'peluche' || occupe()) return;
-    stopSpeaking();
-    focusEye();
-    const tour = speechRun;
-    for (const c of (liste?.conversations || []).filter((x) => x.non_lus > 0)) {
-      const { data } = await appeler('ecrits_lire', { p_avec: c.avec, p_avec_proche: c.proche || null }).catch(() => ({}));
-      for (const m of (data?.messages || []).filter((x) => !x.a_moi && !x.lu).reverse()) {
-        if (tour !== speechRun) return;
-        appeler('ecrit_lu', { p_id: m.id }).then(() => {}, () => {});
-        if (!(await dire(nomDit(c), m.texte))) return;
-      }
-    }
-    charger();
+    aReagir = '';
+    if (!m) return dessiner();
+    const voulu = m.reaction === signe ? null : signe;
+    m.reaction = voulu;
+    dessiner();
+    const { error } = await appeler('ecrit_reagir', { p_id: id, p_signe: voulu });
+    if (error) { etat = message(error); await lireFil(); dessiner(); }
   }
   async function jouer(id) {
     const m = MSG.items.find((x) => x.id === id);
@@ -321,11 +332,11 @@ const ECRITS = (() => {
   }
 
   function ouvrir(options = {}) {
-    etat = ''; aSupprimer = ''; lecteur = null;
+    etat = ''; aSupprimer = ''; aReagir = ''; lecteur = null;
     if (!options.garder) { ouverte = null; fil = null; }
+    if (role() === 'peluche') ECRITS_OEIL.ouvrir(options);
     dessiner();
     marquer();
-    if (role() === 'peluche') sayInEye('Voici tes messages.', 'Messages');
     clearInterval(minuteur);
     // Un signal en direct peut se perdre : l'écran ouvert se relit de lui-même.
     minuteur = setInterval(() => { if (ouvert() && !document.hidden) charger(); else if (!ouvert()) fermer(); }, RELECTURE_MS);
@@ -335,18 +346,24 @@ const ECRITS = (() => {
     clearInterval(minuteur);
     minuteur = 0;
     ouverte = null; fil = null; lecteur = null;
+    ECRITS_OEIL.fermer();
     marquer();
   }
 
   document.addEventListener('click', (evenement) => {
-    if (evenement.target.closest?.('[data-ecrits-annonce]')) return ecouterNonLus();
     const d = evenement.target.closest?.('button')?.dataset;
     if (!d) return;
     if (d.ecritsOuvrir) return ouvrirConversation(d.ecritsOuvrir);
     if ('ecritsRetour' in d) return fermerConversation();
     if ('ecritsPlus' in d) return lireFil(fil?.messages.at(-1)?.cree_le).then(dessiner);
-    if (d.ecritsEcouter) return ecouter(d.ecritsEcouter);
-    if (d.ecritsMot) return envoyer(MOTS[langue()][Number(d.ecritsMot)]);
+    if (d.ecritsReagir) return (aReagir = aReagir === d.ecritsReagir ? '' : d.ecritsReagir), dessiner();
+    if (d.ecritsSigne) return reagir(aReagir, d.ecritsSigne);
+    if ('ecritsAutos' in d) {
+      const tiroir = document.getElementById('ecritsAutos'), bouton = evenement.target.closest('button');
+      if (tiroir) { tiroir.hidden = !tiroir.hidden; bouton.setAttribute('aria-expanded', String(!tiroir.hidden)); }
+      return;
+    }
+    if (d.ecritsAuto) { const tiroir = document.getElementById('ecritsAutos'); if (tiroir) tiroir.hidden = true; return envoyer(d.ecritsAuto, 'autocollant'); }
     if (d.ecritsMedia) return jouer(d.ecritsMedia);
     if (d.ecritsDel) return (aSupprimer = d.ecritsDel), dessiner();
     if ('ecritsDelOui' in d) return supprimer();
@@ -367,5 +384,7 @@ const ECRITS = (() => {
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && membre()) charger(); });
 
-  return { ouvrir, fermer, charger, prevenir, nonLus, get ouverte() { return ouverte; } };
+  // ecrits-oeil.js (la peluche) passe par ici pour parler au serveur et partager les mêmes listes.
+  const oeil = { get liste() { return liste; }, appeler, cle, nomDit, langue, occupe, ouvert, role, marquer, MOTS, AUTOS, SIGNES, auto, motAuto };
+  return { ouvrir, fermer, charger, prevenir, nonLus, oeil, get ouverte() { return ouverte; } };
 })();

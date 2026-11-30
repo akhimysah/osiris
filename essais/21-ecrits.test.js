@@ -75,7 +75,8 @@ test('refus : texte vide ou trop long, soi-même, destinataire inconnu, accès i
   assert.equal((await envoyer(M, 'parent', '   ')).data.code, '22023');
   assert.equal((await envoyer(M, 'parent', 'a'.repeat(501))).data.code, '22023');
   assert.ok((await envoyer(M, 'parent', 'a'.repeat(500))).status < 300);
-  assert.equal((await envoyer(L, 'parent', 'a'.repeat(61))).data.code, '22023', 'la peluche n’envoie que des mots courts');
+  assert.equal((await envoyer(L, 'parent', 'a'.repeat(301))).data.code, '22023', 'la peluche dicte : 300 caractères au plus');
+  assert.ok((await envoyer(L, 'parent', 'a'.repeat(300))).status < 300);
   assert.equal((await envoyer(M, 'proche', 'moi', mamie.id)).data.code, '22023');
   assert.equal((await envoyer(O, 'parent', 'moi')).data.code, '22023');
   assert.equal((await envoyer(L, 'peluche', 'moi')).data.code, '22023');
@@ -266,4 +267,57 @@ test('notification : le destinataire d’un écrit est prévenu, une rafale ne p
   await envoyer(P, 'peluche', 'Coucou Lina');
   assert.equal(await parti(eL, L), true, 'vers la peluche');
   assert.equal(await abonne(eP, P), true, 'l’expéditeur n’est pas prévenu');
+  // L'organisateur a abonné son téléphone : un écrit pour lui le prévient, pas les autres.
+  const eO = adresse(), sans = { p_jeton: null, p_peluche: null, p_secret: null };
+  const chezOrganisateur = async () => (await rpc(page, 'push_etat', { p_endpoint: eO, ...sans }, moi)).data;
+  await rpc(page, 'push_abonner', { p_endpoint: eO, ...cle, ...sans }, moi);
+  assert.equal(await chezOrganisateur(), true);
+  await envoyer(M, 'proche', 'Bonjour Papi', papi.id);
+  await pause(6000);
+  assert.equal(await chezOrganisateur(), true, 'un écrit entre membres ne le prévient pas');
+  await envoyer(M, 'parent', 'Bonjour Sam');
+  let partiO = false;
+  for (const fin = Date.now() + 12000; Date.now() < fin && !partiO; await pause(700)) partiO = (await chezOrganisateur()) === false;
+  assert.equal(partiO, true, 'vers l’organisateur');
+});
+
+test('autocollants : seuls les identifiants connus ; la sorte se lit dans le fil et dans la liste', async () => {
+  const autocollant = (acces, vers, quoi, proche = null) => E('ecrit_envoyer', acces, { p_vers: vers, p_texte: quoi, p_vers_proche: proche, p_sorte: 'autocollant' });
+  assert.ok((await autocollant(L, 'proche', 'coucou', mamie.id)).status < 300);
+  assert.equal((await autocollant(L, 'proche', 'pas-un-autocollant', mamie.id)).data.code, '22023');
+  assert.equal((await autocollant(L, 'proche', '<img src=x>', mamie.id)).data.code, '22023');
+  assert.equal((await E('ecrit_envoyer', M, { p_vers: 'peluche', p_texte: 'coucou', p_sorte: 'video' })).data.code, '22023');
+  await envoyer(M, 'peluche', 'coucou');
+  assert.deepEqual((await lire(M, 'peluche')).messages.map((m) => [m.sorte, m.texte, m.a_moi]), [['texte', 'coucou', true], ['autocollant', 'coucou', false]]);
+  assert.equal((await conversation(L, 'proche', mamie.id)).dernier.sorte, 'texte');
+  assert.equal((await enfant(mamie.id)).messages[1].sorte, 'autocollant');
+});
+
+test('réagir : seul le destinataire pose un signe, connu ; il se lit des deux côtés et dans la liste ; on le change, on le retire', async () => {
+  const reagir = (acces, ecrit, signe) => E('ecrit_reagir', acces, { p_id: ecrit, p_signe: signe });
+  const ecrit = (await envoyer(M, 'peluche', 'Je pense à toi.')).data.id;
+  assert.equal((await reagir(M, ecrit, 'coeur')).data.code, 'P0002', 'pas sur son propre écrit');
+  assert.equal((await reagir(P, ecrit, 'coeur')).data.code, 'P0002', 'pas sur l’écrit de deux autres');
+  assert.equal((await reagir(O, ecrit, 'coeur')).data.code, 'P0002', 'l’organisateur relit, il ne réagit pas à la place de l’enfant');
+  assert.equal((await reagir(L, ecrit, 'pouce')).data.code, '22023');
+  assert.equal((await conversation(M, 'peluche')).reaction, null);
+  await ecouter(page, canalProche(mamie.jeton));
+  assert.ok((await reagir(L, ecrit, 'coeur')).status < 300);
+  assert.ok(await attendre(page, canalProche(mamie.jeton), 'ecrit'), 'l’expéditeur est prévenu en direct');
+  assert.equal((await lire(M, 'peluche')).messages[0].reaction, 'coeur');
+  assert.equal((await lire(L, 'proche', mamie.id)).messages[0].reaction, 'coeur');
+  assert.equal((await enfant(mamie.id)).messages[0].reaction, 'coeur');
+  const vue = (await conversation(M, 'peluche')).reaction;
+  assert.deepEqual([vue.signe, vue.ecrit], ['coeur', ecrit]);
+  assert.equal((await conversation(L, 'proche', mamie.id)).reaction, null, 'la réaction n’est annoncée qu’à l’auteur de l’écrit');
+  await reagir(L, ecrit, 'rire');
+  assert.equal((await lire(M, 'peluche')).messages[0].reaction, 'rire');
+  await reagir(L, ecrit, null);
+  assert.equal((await lire(M, 'peluche')).messages[0].reaction, null);
+  assert.equal((await conversation(M, 'peluche')).reaction, null);
+  // Messages entre membres coupés : plus de signe non plus.
+  const entreMembres = (await envoyer(M, 'proche', 'Salut Papi', papi.id)).data.id;
+  await rpc(page, 'cercle_reglages', { p_appels_membres: false }, moi);
+  assert.equal((await reagir(P, entreMembres, 'bravo')).data.code, '42501');
+  await rpc(page, 'cercle_reglages', { p_appels_membres: true }, moi);
 });

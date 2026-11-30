@@ -164,7 +164,7 @@ test('Mamie active les notifications : la permission est demandée après son to
   await p.context().close();
 });
 
-test('la peluche peut être prévenue aussi ; le téléphone du parent et un visiteur n’ont pas ce bloc', async () => {
+test('la peluche peut être prévenue aussi ; un visiteur n’a pas ce bloc', async () => {
   const a = await page('/vide-inconnu');
   await a.evaluate((v) => localStorage.setItem('boozzo.peluche', JSON.stringify(v)), peluche);
   await a.goto(LOCAL + '/?app=1&go=call');

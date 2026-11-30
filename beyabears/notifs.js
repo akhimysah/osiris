@@ -1,5 +1,5 @@
 // Notifications sur le téléphone, page fermée : le proche (ou la peluche) est prévenu quand on l'appelle ou
-// qu'un message l'attend. Standard du web, sans magasin d'applications : la page s'ajoute à l'écran d'accueil.
+// qu'un message l'attend ; l'organisateur, quand un membre ou l'enfant lui écrit. Standard du web, sans magasin d'applications : la page s'ajoute à l'écran d'accueil.
 // Le service worker (sw.js) affiche la notification ; le serveur (serveur/notifier) la chiffre et l'envoie.
 // Chargé après ligne.js ; l'écran Appels (app.js) affiche NOTIFS.bloc().
 
@@ -8,7 +8,7 @@ const NOTIFS = (() => {
   let etat = 'inconnu';
   let enregistrement = null, occupe = false, message = '', rangee = false;
   const role = () => LIGNE.moi().role;
-  const concerne = () => ['proche', 'peluche'].includes(role());
+  const concerne = () => ['proche', 'peluche', 'parent'].includes(role());
   const args = () => { const m = LIGNE.moi(); return { p_jeton: m.role === 'proche' ? m.jeton : null, p_peluche: m.role === 'peluche' ? m.id : null, p_secret: m.role === 'peluche' ? m.secret : null }; };
   const redessiner = () => { if (typeof renderCall === 'function' && typeof state !== 'undefined' && state.screen === 'call') renderCall(); };
   const supporte = () => 'serviceWorker' in navigator && Boolean(window.PushManager) && Boolean(window.Notification);
@@ -117,15 +117,25 @@ const NOTIFS = (() => {
     }
   }
 
-  // Le bloc affiché sur la page d'un proche et sur la peluche.
+  // L'organisateur se déconnecte : cet appareil ne doit plus recevoir les notifications de son cercle.
+  async function oublier() {
+    if (role() !== 'parent') return;
+    try {
+      const abonnement = await enregistrement?.pushManager.getSubscription();
+      if (abonnement) { await COMPTE.client.rpc('push_desabonner', { p_endpoint: abonnement.endpoint, ...args() }); await abonnement.unsubscribe(); }
+    } catch {}
+    etat = 'inconnu';
+  }
+
+  // Le bloc affiché sur la page d'un proche, sur la peluche, et chez l'organisateur.
   function bloc() {
     if (!concerne() || etat === 'inconnu') return '';
-    const peluche = role() === 'peluche';
+    const peluche = role() === 'peluche', parent = role() === 'parent';
     const corps = {
-      actif: `<p>${peluche ? 'Cet appareil vous prévient quand un proche appelle ou laisse un message.' : 'Cet appareil vous prévient quand BeyaBear’s appelle ou vous laisse un message.'}</p>
+      actif: `<p>${parent ? 'Cet appareil vous prévient quand quelqu’un de votre cercle vous écrit.' : peluche ? 'Cet appareil vous prévient quand un proche appelle ou laisse un message.' : 'Cet appareil vous prévient quand BeyaBear’s appelle ou vous laisse un message.'}</p>
         <div class="row"><button class="btn light" type="button" data-notif="arreter" ${occupe ? 'disabled' : ''}>Ne plus être prévenu</button></div>`,
-      inactif: `<p>${peluche ? 'Recevez une notification quand un proche appelle, même si cette page est fermée.' : 'Recevez une notification quand BeyaBear’s vous appelle, même si cette page est fermée.'}</p>
-        <div class="row"><button class="btn" type="button" data-notif="activer" ${occupe ? 'disabled' : ''}>${peluche ? 'Me prévenir quand un proche appelle' : 'Me prévenir quand BeyaBear’s appelle'}</button></div>`,
+      inactif: `<p>${parent ? 'Recevez une notification quand quelqu’un de votre cercle vous écrit, même si l’application est fermée.' : peluche ? 'Recevez une notification quand un proche appelle, même si cette page est fermée.' : 'Recevez une notification quand BeyaBear’s vous appelle, même si cette page est fermée.'}</p>
+        <div class="row"><button class="btn" type="button" data-notif="activer" ${occupe ? 'disabled' : ''}>${parent ? 'Me prévenir quand on m’écrit' : peluche ? 'Me prévenir quand un proche appelle' : 'Me prévenir quand BeyaBear’s appelle'}</button></div>`,
       ios_installer: `<p>Sur iPhone, ajoutez d’abord cette page à l’écran d’accueil : c’est ce qui permet d’être prévenu page fermée.</p>
         <ol class="notifPas"><li>Touchez le bouton Partager, en bas de l’écran.</li><li>Choisissez « Sur l’écran d’accueil ».</li><li>Ouvrez BeyaBear’s depuis sa nouvelle icône, puis revenez ici.</li></ol>`,
       bloque: '<p class="notice">Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur, puis revenez ici.</p>',
@@ -140,5 +150,5 @@ const NOTIFS = (() => {
     if (geste === 'arreter') arreter();
   });
 
-  return { get etat() { return etat; }, verifier, bloc, ranger };
+  return { get etat() { return etat; }, verifier, bloc, ranger, oublier };
 })();

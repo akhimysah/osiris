@@ -39,7 +39,7 @@ async function pagePeluche(ecran = 'ecrits') {
   const page = await ouvrirPage(banc.navigateur, '/vide-inconnu');
   await page.evaluate((v) => localStorage.setItem('boozzo.peluche', JSON.stringify(v)), peluche);
   await page.goto(LOCAL + '/?app=1&go=' + ecran);
-  if (ecran === 'ecrits') await page.locator('#panel .ecritsListe').waitFor();
+  if (ecran === 'ecrits') await page.locator('#screen .eoPers').first().waitFor({ timeout: 25000 });
   await page.waitForFunction(() => COMPTE.client.getChannels().some((c) => c.state === 'joined'));
   return page;
 }
@@ -57,7 +57,7 @@ async function pageOrganisateur() {
 }
 const lignes = (page) => page.locator('#panel .ecritsListe').first().locator('.ecritsLigne');
 const ouvrir = async (page, prenom) => { await page.locator('#panel .ecritsLigne', { hasText: prenom }).first().click(); await page.locator('#ecritsFil').waitFor(); };
-const ecrire = async (page, texte) => { await page.fill('.ecritsForm input[name="texte"]', texte); await page.click('.ecritsForm .btn'); };
+const ecrire = async (page, texte) => { await page.fill('.ecritsForm input[name="texte"]', texte); await page.click('.ecritsForm .ecritsEnvoyer'); };
 const bulles = (page) => page.locator('#ecritsFil .ecritsBulle p').allTextContents();
 
 test('un membre écrit à l’organisateur, qui le reçoit, répond, et la réponse arrive sans recharger', async () => {
@@ -107,64 +107,14 @@ test('le texte s’affiche tel quel : aucune balise n’est interprétée', asyn
   await fermer(pm);
 });
 
-test('sur la peluche : pas de clavier ; « Écouter » lit à voix haute et marque lu ; un mot tout prêt part d’un geste', async () => {
-  await envoyer(M, 'peluche', 'Coucou ma puce. Je pense à toi !');
+// La messagerie de la peluche vit dans l'œil : ses essais sont dans 23-ecrits-oeil.test.js.
+test('sur un téléphone désigné comme peluche : le panneau renvoie à l’œil, qui montre le cercle', async () => {
+  await envoyer(M, 'peluche', 'Coucou ma puce.');
   const pl = await pagePeluche();
-  const ligne = pl.locator('#panel .ecritsLigne', { hasText: 'Mamie' });
-  assert.equal(await ligne.locator('.ecritsNon').textContent(), '1');
-  await ouvrir(pl, 'Mamie');
-  assert.equal(await pl.locator('.ecritsForm, #panel input, #panel textarea').count(), 0, 'aucun champ de saisie');
-  assert.equal(await pl.locator('.ecritsMots button').count(), 6);
-  assert.equal((await lire(M, 'peluche')).messages[0].lu, false, 'ouvrir le fil ne suffit pas');
-  await pl.evaluate(() => {
-    window.__dits = [];
-    const parler = speechSynthesis.speak.bind(speechSynthesis);
-    speechSynthesis.speak = (phrase) => { window.__dits.push(phrase.text); parler(phrase); };
-  });
-  await pl.click('[data-ecrits-ecouter]');
-  await pl.locator('#screen .say', { hasText: 'Mamie te dit :' }).waitFor();
-  await pl.locator('#screen .say', { hasText: 'Coucou ma puce.' }).waitFor({ timeout: 15000 });
-  await pl.locator('#screen .say', { hasText: 'Je pense à toi !' }).waitFor({ timeout: 15000 });
-  await pl.waitForFunction(() => !document.body.classList.contains('aEcrits'));
-  assert.deepEqual(await pl.evaluate(() => window.__dits), ['Mamie te dit :', 'Coucou ma puce.', 'Je pense à toi !'], 'dit à voix haute, phrase par phrase');
-  assert.equal(await pl.locator('#screen .say small').textContent(), 'Messages');
-  assert.equal((await lire(M, 'peluche')).messages[0].lu, true);
-  await pl.locator('.ecritsMots button', { hasText: 'Je t’aime' }).click();
-  await pl.locator('#ecritsFil .ecritsBulle.moi', { hasText: 'Je t’aime' }).waitFor();
-  assert.deepEqual((await lire(M, 'peluche')).messages.map((m) => [m.texte, m.a_moi]), [['Je t’aime ❤️', false], ['Coucou ma puce. Je pense à toi !', true]]);
-  await fermer(pl);
-});
-
-test('sur la peluche, ailleurs dans l’application : l’écrit s’annonce dans l’œil s’il est libre, et le toucher le lit', async () => {
-  // L'œil occupé par une autre application : une pastille, mais l'œil n'est pas touché.
-  const pl = await pagePeluche('clock');
-  await pause(800);
-  const avant = await pl.locator('#screen').innerHTML();
-  await envoyer(M, 'peluche', 'Coucou');
-  await pl.waitForFunction(() => document.body.classList.contains('aEcrits'), null, { timeout: 15000 });
-  await pause(600);
-  assert.equal(await pl.locator('#screen [data-ecrits-annonce]').count(), 0);
-  assert.equal((await pl.locator('#screen').innerHTML()).length > 0 && (await pl.locator('#screen .say', { hasText: 'Nouveau message' }).count()) === 0, true, 'l’horloge reste à l’écran');
-  assert.ok(avant.length > 0);
-  await filRpc(vide, 'ecrit_lu', L, { p_id: (await lire(L, 'proche', mamie.id)).messages[0].id });
-  // L'œil libre (le menu) : l'écrit s'y annonce.
-  await pl.evaluate(() => go('menu'));
-  await pause(800);
-  await envoyer(P, 'peluche', 'Bonne nuit Lina');
-  const annonce = pl.locator('#screen [data-ecrits-annonce]');
-  await annonce.waitFor({ timeout: 15000 });
-  assert.match(await annonce.textContent(), /Nouveau message de Papi/);
-  assert.equal(await pl.evaluate(() => document.body.classList.contains('aEcrits')), true);
-  // Hors de la peluche elle-même, l'œil est petit : le premier toucher l'agrandit seulement, comme pour une tuile du menu.
-  await annonce.click();
-  if (!(await pl.evaluate(() => kiosk))) {
-    assert.equal(await pl.evaluate(() => stage.classList.contains('eyeView')), true);
-    await annonce.click();
-  }
-  await pl.locator('#screen .say', { hasText: 'Papi te dit :' }).waitFor();
-  await pl.locator('#screen .say', { hasText: 'Bonne nuit Lina' }).waitFor({ timeout: 15000 });
-  await pl.waitForFunction(() => !document.body.classList.contains('aEcrits'), null, { timeout: 15000 });
-  assert.equal((await lire(P, 'peluche')).messages[0].lu, true);
+  assert.match(await pl.locator('#panel').textContent(), /tout se passe dans l’œil/);
+  assert.equal(await pl.locator('#panel .ecritsForm, #panel .ecritsListe').count(), 0);
+  assert.deepEqual(await pl.locator('#screen .eoPers span').allTextContents(), ['Sam', 'Mamie', 'Papi']);
+  assert.equal(await pl.locator('#screen .eoPers', { hasText: 'Mamie' }).locator('em').textContent(), '1');
   await fermer(pl);
 });
 
@@ -179,20 +129,13 @@ test('en anglais : l’application est traduite, pas ce que les gens écrivent',
   await pm.locator('#ecritsFil .ecritsBulle p').first().waitFor();
   await pause(600); // le traducteur passe après l'affichage
   assert.deepEqual(await bulles(pm), ['Fil', 'De rien']);
-  assert.equal(await pm.locator('.ecritsForm .btn').textContent(), 'Send');
+  assert.equal(await pm.locator('.ecritsForm .ecritsEnvoyer').textContent(), 'Send');
   assert.equal(await pm.getAttribute('.ecritsForm input[name="texte"]', 'placeholder'), 'Write a message');
   await pm.click('[data-ecrits-retour]');
   await pm.locator('#panel .ecritsListe').waitFor();
   await pause(600);
   assert.match(await pm.locator('#panel .ecritsLigne', { hasText: 'Sam' }).locator('.ecritsQui small').textContent(), /De rien/);
   await fermer(pm);
-  // Sur la peluche en anglais, les mots tout prêts sont en anglais.
-  const pl = await ouvrirPage(banc.navigateur, '/vide-inconnu', 'en-GB');
-  await pl.evaluate((v) => localStorage.setItem('boozzo.peluche', JSON.stringify(v)), peluche);
-  await pl.goto(LOCAL + '/?app=1&go=ecrits&lang=en');
-  await ouvrir(pl, 'Mamie');
-  assert.equal(await pl.locator('.ecritsMots button').first().textContent(), 'I love you ❤️');
-  await fermer(pl);
 });
 
 test('messages entre membres coupés pendant qu’une conversation est ouverte : elle se ferme avec un mot clair', async () => {
