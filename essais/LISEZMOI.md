@@ -24,3 +24,12 @@ Chaque personne a droit à 200 écrits par 24 heures. Les membres sont recréés
 et la peluche de la famille d'essai restent les mêmes : en relançant la série de nombreuses fois le même jour, ils
 atteignent ce plafond. Ce n'est pas un défaut. Vider les lignes de la famille d'essai dans `beya.ecrit_envois`,
 ou attendre le lendemain.
+
+## Beya Vidéos
+
+- `24-videos.test.js` et `25-videos-ecran.test.js`. Ajouter une vidéo de famille demande le Club : mettre la famille
+  d'essai n° 1 au Club à la main puis `ESSAI_CLUB_DEJA=1` dans `essais/.env`. Les essais du catalogue demandent de
+  désigner le compte d'essai n° 1 dans `beya.fondateurs`, le temps de l'essai seulement, puis `ESSAI_FONDATEUR=1`.
+  **Retirer ensuite cette désignation** : ce compte ne doit pas pouvoir toucher au catalogue de tous.
+- Un envoi de vidéo abandonné occupe une place « en cours » pendant deux heures (trois au plus par cercle). Si un essai
+  interrompu en laisse, effacer les fiches `public.videos` non prêtes de la famille d'essai.

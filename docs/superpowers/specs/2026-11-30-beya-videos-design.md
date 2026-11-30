@@ -1,6 +1,6 @@
 # Beya Vidéos : les vidéos de BeyaBear's, à la place de YouTube et de TikTok
 
-En attente de l'accord du fondateur (30 novembre 2026). Il a choisi l'approche « les deux rayons ».
+Approuvé par le fondateur le 30 novembre 2026 (« Oui, construis »). Il a choisi l'approche « les deux rayons ».
 
 ## Pourquoi
 
@@ -58,3 +58,20 @@ formule payante devient nécessaire dès que quelques familles s'en servent.
 ## Laissé au constructeur
 
 Mise en page de l'œil, noms des rayons, génération des vignettes, textes exacts.
+
+## Ce qui a été construit, et les écarts
+
+- Construit : `beyabears/videos.js`, `serveur/videos/index.ts`, migrations `20261130180000_videos.sql` et
+  `20261130190000_videos_relecture.sql`. Essais : `essais/24-videos.test.js`, `essais/25-videos-ecran.test.js`.
+  Images des écrans de l'œil : `docs/images/beya-videos-dans-loeil.png`.
+- « Courtes » lance tout de suite la première vidéo (un bouton ou un glissement pour la suivante) ; « Longues » et
+  « Préférées » montrent une grille de vignettes.
+- Les sept clips du catalogue de départ restent des fichiers du site (chemin `statique:…`) : ils n'occupent pas le serveur.
+- Les vignettes ont leur propre stockage (`vignettes`, 300 Ko). Budget par cercle : 40 vidéos, 300 Mo, trois envois
+  en cours. Un envoi abandonné occupe sa place deux heures.
+- Le temps de vidéo par jour se compte sur la peluche (il ne suit pas l'enfant d'un appareil à l'autre).
+- Les adresses des vidéos vivent trois heures ; l'écran les redemande toutes les demi-heures et après une erreur.
+  Une adresse déjà délivrée peut rester servie un moment après le retrait d'une vidéo (cache du réseau).
+- Le compte du fondateur est désigné à la main dans `beya.fondateurs` (jamais dans le dépôt).
+- Pas fait : modifier le titre ou le rayon d'une vidéo (on la retire et on la rajoute) ; sous-titres ; réduire une
+  vidéo trop lourde sur l'appareil.

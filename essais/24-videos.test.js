@@ -97,20 +97,29 @@ test('vidéo de famille (Club) : déposée puis confirmée, vue du seul cercle, 
   const sans = await fonctionVideos(page, O, { action: 'deposer', titre: 'Jamais déposée', duree: 10, poids: 1000, type: 'video/mp4' });
   assert.equal((await rpc(page, 'video_confirmer', { p_id: sans.data.id }, moi)).data.code, 'P0002');
   assert.equal((await liste(L)).videos.some((v) => v.titre === 'Jamais déposée'), false, 'une vidéo non déposée reste invisible');
+  // Cet envoi-là est terminé puis retiré, pour ne pas occuper une place d'envoi en cours pendant deux heures.
+  await page.evaluate(async ({ url, site }) => fetch(url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4', 'x-upsert': 'false' }, body: await (await fetch(site + '/clips/ballon.mp4')).blob() }), { url: sans.data.envoi, site: 'http://127.0.0.1:8765' });
+  assert.ok((await rpc(page, 'video_confirmer', { p_id: sans.data.id }, moi)).status < 300);
+  assert.equal((await fonctionVideos(page, O, { action: 'retirer', id: sans.data.id })).status, 200);
   await ecouter(page, peluche.canal);
+  await pause(1500);
   const courte = await envoyerVideo(page, moi, { titre: 'Lina à la plage', duree: 15 });
   assert.ok(courte.status < 300);
   assert.ok(await attendre(page, peluche.canal, 'videos'));
   const longue = await envoyerVideo(page, moi, { titre: 'Le spectacle de l’école', duree: 150 });
   const pose = await envoyerVideo(page, moi, { titre: 'Pas à lui', confirmer: false });
   assert.equal((await rpc(page, 'video_confirmer', { p_id: pose.id }, autre)).data.code, 'P0002', 'un autre organisateur ne confirme pas mon dépôt');
+  assert.equal((await fonctionVideos(page, O, { action: 'retirer', id: pose.id })).status, 403, 'un envoi non terminé ne se retire pas : son adresse de dépôt vit encore');
+  // La place de la vignette n'accepte qu'une petite image : une vidéo y est refusée par le stockage.
+  assert.ok(await page.evaluate(async ({ url, site }) => (await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4', 'x-upsert': 'true' }, body: await (await fetch(site + '/clips/ballon.mp4')).blob() })).status, { url: pose.vignette, site: 'http://127.0.0.1:8765' }) >= 400);
+  // (Trois envois en cours au plus par cercle : vérifié à la main, car un envoi abandonné occupe sa place deux heures.)
   assert.ok((await rpc(page, 'video_confirmer', { p_id: pose.id }, moi)).status < 300);
   assert.equal((await fonctionVideos(page, O, { action: 'retirer', id: pose.id })).status, 200);
   for (const acces of [L, M, O]) {
     const f = (await liste(acces)).videos.filter((v) => v.famille);
     assert.deepEqual(f.map((v) => [v.titre, v.sorte]).sort(), [['Le spectacle de l’école', 'longue'], ['Lina à la plage', 'courte']]);
     assert.match(f[0].url, /^https:\/\/.+\/storage\/v1\/object\/sign\/videos\/.+token=/);
-    assert.match(f[0].image, /token=/);
+    assert.match(f[0].image, /\/object\/sign\/vignettes\/.+token=/);
     assert.equal('chemin' in f[0], false);
   }
   assert.equal((await liste({ parent: autre })).videos.some((v) => v.famille), false, 'un autre cercle ne voit rien');

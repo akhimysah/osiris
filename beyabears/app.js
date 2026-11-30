@@ -1870,6 +1870,7 @@ async function loadFamily() {
   MSG.charger();
   FIL.charger();
   ECRITS.charger();
+  VIDEOS.oublier(); // la fiche des vidéos d'un autre compte ne reste pas en mémoire
   if (state.screen === 'videos') VIDEOS.charger();
   NOTIFS.verifier();
 }

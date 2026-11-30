@@ -34,6 +34,10 @@ const VIDEOS = (() => {
   let etat = '', envoi = false, aRetirer = '';
   let dernier = 0; // dernière position connue, pour compter le temps regardé
   let glisse = null;
+  let ficheDe = '', luLe = 0; // à qui appartient la fiche, et quand elle a été lue (ses adresses vivent trois heures)
+  let mot = ''; // un mot à dire dans l'œil (une vidéo qui ne se lit pas)
+  let minuteur = 0;
+  const FRAICHE_MS = 2 * 3600 * 1000, RELECTURE_MS = 30 * 60 * 1000;
 
   const role = () => LIGNE.moi().role;
   const langue = () => (typeof DEMO_LANG === 'string' && T[DEMO_LANG] ? DEMO_LANG : 'fr');
@@ -43,6 +47,9 @@ const VIDEOS = (() => {
   const toutes = () => (fiche?.videos || []).filter((v) => v.url && !v.masquee);
   const choix = (r = rayon) => toutes().filter((v) => (r === 'preferees' ? v.coeur : r === 'courtes' ? v.sorte === 'courte' : v.sorte === 'longue'));
   const trouver = (id) => (fiche?.videos || []).find((v) => v.id === id);
+  // Qui regarde : la fiche d'une personne ne doit jamais s'afficher pour une autre (déconnexion, peluche retirée).
+  const qui = () => { const m = LIGNE.moi(); return `${m.role}:${m.id || m.jeton || (m.role === 'parent' ? COMPTE.parent() || '' : '')}`; };
+  const simple = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
   async function fonction(corps) {
     try {
@@ -60,11 +67,16 @@ const VIDEOS = (() => {
   const acces = () => { const m = LIGNE.moi(); return { p_jeton: m.role === 'proche' ? m.jeton : null, p_peluche: m.role === 'peluche' ? m.id : null, p_secret: m.role === 'peluche' ? m.secret : null }; };
 
   async function charger() {
+    const pour = qui();
+    if (ficheDe !== pour) { fiche = null; ficheDe = ''; }
     const r = await fonction({ action: 'liste' });
+    if (pour !== qui()) return; // l'identité a changé pendant la lecture : cette réponse n'est plus pour nous
     if (r.status !== 200 || !Array.isArray(r.data.videos)) { if (!fiche) etat = TEXTES.reseau; return ouvert() && dessiner(); }
-    fiche = r.data;
-    // La vidéo en cours a été retirée ou masquée : retour à l'accueil.
-    if (vue === 'lecture' && !toutes().some((v) => v.id === courante)) vue = 'accueil';
+    fiche = r.data; ficheDe = pour; luLe = Date.now();
+    // La vidéo en cours a été retirée (ou masquée, pour l'enfant) : retour à l'accueil. La limite du jour a pu être relevée.
+    const visible = role() === 'parent' ? trouver(courante) : toutes().some((v) => v.id === courante);
+    if (vue === 'lecture' && !visible) vue = 'accueil';
+    if (vue === 'fini' && !atteinte()) vue = 'accueil';
     if (ouvert()) dessiner();
   }
   let attente = 0;
@@ -97,18 +109,21 @@ const VIDEOS = (() => {
     if (vue === 'accueil') {
       const rond = (r, signe) => (choix(r).length ? `<button class="eoPers bvRayon" type="button" data-bv-rayon="${r}"><b>${signe}</b><span>${esc(t()[r])}</span></button>` : '');
       const ronds = rond('longues', '▶') + rond('courtes', '⚡') + rond('preferees', '♥');
-      return poser(`<small>${esc(t().titre)}</small><div class="eoGens">${ronds || `<p>${esc(t().vide)}</p>`}</div><div></div>`, 'eoCercle');
+      return poser(`<small>${esc(t().titre)}</small><div class="eoGens">${ronds || `<p>${esc(t().vide)}</p>`}${mot ? `<p class="eoNote">${esc(mot)}</p>` : ''}</div><div></div>`, 'eoCercle');
     }
     const liste = choix(vue), pages = Math.max(1, Math.ceil(liste.length / PAR_PAGE));
     page %= pages;
     const vignettes = liste.slice(page * PAR_PAGE, page * PAR_PAGE + PAR_PAGE).map((v) => `<button type="button" data-bv-jouer="${v.id}">
       ${v.image ? `<img src="${esc(v.image)}" alt="">` : '<i>▶</i>'}<span>${esc(v.titre)}</span></button>`).join('');
-    poser(`<small>${esc(t()[vue])}</small><div class="bvGrille">${vignettes || `<p>${esc(t().vide)}</p>`}</div>
+    poser(`<small>${esc(t()[vue])}</small><div class="bvGrille">${vignettes || `<p>${esc(t().vide)}</p>`}${mot ? `<p class="eoNote">${esc(mot)}</p>` : ''}</div>
       <div class="eoBas">${bouton('data-bv-accueil', '‹', t().retour)}${pages > 1 ? bouton('data-bv-page', '›', t().suite) : ''}</div>`, 'bvListe');
   }
-  function jouer(id, depuis = rayon) {
+  async function jouer(id, depuis = rayon, reprise = false) {
+    // Les adresses signées vivent trois heures : passé deux heures, on les redemande avant de lancer.
+    if (!reprise && Date.now() - luLe > FRAICHE_MS) await charger();
     const v = trouver(id);
-    if (!v?.url) return;
+    if (!v?.url || !ouvert()) return;
+    mot = '';
     if (atteinte()) { vue = 'fini'; return dessinerOeil(); }
     if (typeof stopSpeaking === 'function') stopSpeaking();
     focusEye();
@@ -121,7 +136,18 @@ const VIDEOS = (() => {
     const video = screen.querySelector('.bvVideo');
     video.addEventListener('timeupdate', () => compter(video));
     video.addEventListener('ended', () => { if (vue === 'lecture' && courante === id) retour(); });
-    video.addEventListener('error', () => { if (vue !== 'lecture' || courante !== id) return; vue = rayon; toast(t().rate); dessinerOeil(); });
+    video.addEventListener('error', async () => {
+      if (vue !== 'lecture' || courante !== id) return;
+      // L'adresse a peut-être expiré : on la redemande une fois. Sinon, on le dit dans l'œil (la peluche n'a pas d'autre écran).
+      const avant = v.url;
+      if (!reprise) await charger();
+      if (vue !== 'lecture' || courante !== id) return;
+      if (!reprise && trouver(id)?.url && trouver(id).url !== avant) return jouer(id, rayon, true);
+      vue = rayon !== 'courtes' && choix(rayon).length ? rayon : 'accueil';
+      mot = t().rate;
+      dessinerOeil();
+      dessinerPanneau();
+    });
     video.addEventListener('click', () => (video.paused ? video.play().catch(() => {}) : video.pause()));
     video.play().catch(() => {});
     if (ouvert()) dessinerPanneau();
@@ -161,7 +187,14 @@ const VIDEOS = (() => {
   function dessinerPanneau() {
     if (!ouvert()) return;
     // Un formulaire en cours de saisie ou un envoi en cours n'est pas effacé par une relecture.
-    if (panel.querySelector('.bvAjout')?.contains(document.activeElement) && !envoi) return;
+    const formulaires = [...panel.querySelectorAll('.bvAjout')];
+    if (!envoi && formulaires.some((f) => f.contains(document.activeElement) || f.elements.fichier.files?.length)) {
+      const p = panel.querySelector('#bvEtat');
+      if (p) p.textContent = etat;
+      return;
+    }
+    // Un titre déjà tapé retrouve sa place après le dessin.
+    const tapes = new Map(formulaires.map((f) => [f.dataset.bvCatalogue, f.elements.titre.value]));
     if (!fiche) { panel.innerHTML = `${retourPanneau()}<h2>Vidéos</h2><p class="muted" id="bvEtat" role="status">${esc(etat || 'Chargement…')}</p>`; return; }
     const parent = role() === 'parent', liste = fiche.videos || [];
     const famille = liste.filter((v) => v.famille), catalogue = liste.filter((v) => !v.famille);
@@ -181,6 +214,7 @@ const VIDEOS = (() => {
       ${fiche.fondateur ? `<h3 class="sub">Le <em>catalogue</em></h3><p class="muted">Réservé à votre compte : ces vidéos sont proposées à toutes les familles.</p>${formulaire(true)}` : ''}
       ${role() === 'visiteur' ? '<p class="muted">Connectez-vous pour ajouter les vidéos de votre famille.</p><div class="row"><button class="btn light" type="button" data-go="call">Me connecter</button></div>' : ''}
       <p class="muted" id="bvEtat" role="status">${esc(etat)}</p>`;
+    panel.querySelectorAll('.bvAjout').forEach((f) => { if (tapes.get(f.dataset.bvCatalogue)) f.elements.titre.value = tapes.get(f.dataset.bvCatalogue); });
   }
   function dessiner() { dessinerOeil(); dessinerPanneau(); }
   const dire = (texte) => { etat = texte; const p = panel.querySelector('#bvEtat'); if (p) p.textContent = texte; else dessinerPanneau(); };
@@ -222,8 +256,9 @@ const VIDEOS = (() => {
       x.setRequestHeader('Content-Type', type);
       x.setRequestHeader('x-upsert', 'false');
       if (suivi) x.upload.onprogress = (e) => { if (e.lengthComputable) suivi(Math.round((e.loaded / e.total) * 100)); };
+      x.timeout = 15 * 60 * 1000;
       x.onload = () => resolve(x.status >= 200 && x.status < 300);
-      x.onerror = x.onabort = () => resolve(false);
+      x.onerror = x.onabort = x.ontimeout = () => resolve(false);
       x.send(fichier);
     });
   }
@@ -234,7 +269,12 @@ const VIDEOS = (() => {
     if (fichier.size > POIDS_MAX) return dire(TEXTES.lourde);
     envoi = true;
     dire('Préparation de la vidéo…');
-    const fin = (texte, relire = false) => { envoi = false; etat = texte; if (relire) return charger(); dessinerPanneau(); };
+    const fin = (texte, relire = false) => {
+      envoi = false; etat = texte;
+      if (!relire) return dire(texte);
+      panel.querySelectorAll('.bvAjout').forEach((f) => f.reset());
+      return charger();
+    };
     const lu = await lireFichier(fichier);
     if (!lu.duree) return fin(TEXTES.format);
     if (lu.duree > DUREE_MAX) return fin(TEXTES.longue);
@@ -243,7 +283,7 @@ const VIDEOS = (() => {
     if (!(await deposer(r.data.envoi, fichier, type, (p) => dire(`Envoi de la vidéo… ${p} %`)))) return fin(TEXTES.reseau);
     if (lu.image) await deposer(r.data.vignette, lu.image, 'image/jpeg');
     const { error } = await appeler('video_confirmer', { p_id: r.data.id });
-    fin(error ? TEXTES.reseau : 'Vidéo ajoutée.', true);
+    fin(error ? (error.code === '22023' ? TEXTES.format : TEXTES.reseau) : 'Vidéo ajoutée.', true);
   }
   async function retirer() {
     const id = aRetirer;
@@ -255,18 +295,29 @@ const VIDEOS = (() => {
 
   // ---------- Ouvrir, fermer ----------
   async function ouvrir({ spoken = '' } = {}) {
-    vue = 'accueil'; page = 0; courante = ''; etat = ''; aRetirer = '';
+    vue = 'accueil'; page = 0; courante = ''; etat = ''; aRetirer = ''; mot = '';
+    if (ficheDe !== qui()) { fiche = null; ficheDe = ''; }
     dessiner();
+    // L'écran peut rester ouvert des heures (une peluche posée) : les adresses sont redemandées régulièrement.
+    clearInterval(minuteur);
+    minuteur = setInterval(() => { if (!ouvert()) return clearInterval(minuteur); if (!document.hidden) charger(); }, RELECTURE_MS);
     await charger();
     if (!ouvert() || !spoken) return;
     // « BeyaBear’s, mets une vidéo » : celle dont on dit le titre, sinon une préférée, sinon la première.
-    const dit = spoken.toLowerCase(), liste = toutes();
-    const v = liste.find((x) => dit.includes(x.titre.toLowerCase())) || liste.find((x) => x.coeur) || liste[0];
+    const dit = ` ${simple(spoken)} `, liste = toutes();
+    const v = liste.find((x) => simple(x.titre).length > 2 && dit.includes(` ${simple(x.titre)} `)) || liste.find((x) => x.coeur) || liste[0];
     if (v) jouer(v.id, v.sorte === 'courte' ? 'courtes' : 'longues');
   }
   function fermer() {
+    clearInterval(minuteur);
     screen.querySelector('.bvVideo')?.pause();
-    vue = 'accueil'; courante = '';
+    vue = 'accueil'; courante = ''; mot = '';
+  }
+  // L'identité vient de changer (connexion, déconnexion, peluche retirée) : rien de l'ancienne fiche ne doit rester.
+  function oublier() {
+    if (ficheDe === qui()) return;
+    fiche = null; ficheDe = '';
+    if (ouvert()) { vue = 'accueil'; courante = ''; dessiner(); charger(); }
   }
 
   document.addEventListener('click', (evenement) => {
@@ -304,13 +355,14 @@ const VIDEOS = (() => {
     ajouter(fichier, titre, Boolean(f.dataset.bvCatalogue), f.elements.rayon?.value);
   });
   // Les courtes défilent d'un glissement du doigt, vers le haut ou vers le bas.
-  document.addEventListener('pointerdown', (e) => { glisse = ouvert() && vue === 'lecture' && e.target.closest?.('.bvVideo') ? e.clientY : null; });
+  document.addEventListener('pointerdown', (e) => { glisse = ouvert() && vue === 'lecture' && rayon === 'courtes' && e.target.closest?.('.bvVideo') ? e.clientY : null; });
   document.addEventListener('pointerup', (e) => {
     if (glisse === null) return;
     const dy = e.clientY - glisse;
     glisse = null;
-    if (Math.abs(dy) > 40 && vue === 'lecture') voisine(dy < 0 ? 1 : -1);
+    if (Math.abs(dy) > 40 && vue === 'lecture' && rayon === 'courtes') voisine(dy < 0 ? 1 : -1);
   });
+  document.addEventListener('pointercancel', () => { glisse = null; });
 
-  return { ouvrir, fermer, charger, prevenir, get vue() { return vue; }, get fiche() { return fiche; } };
+  return { ouvrir, fermer, charger, prevenir, oublier, get vue() { return vue; }, get fiche() { return fiche; } };
 })();

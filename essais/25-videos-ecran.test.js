@@ -60,6 +60,7 @@ test('dans l’œil : « Courtes » joue tout de suite, on passe à la suivante 
   const premiere = await source(pl);
   assert.match(premiere, /^clips\/[a-z]+\.mp4$/);
   assert.equal(await pl.locator('#screen .bvVideo').evaluate((v) => v.loop), true);
+  assert.equal(await pl.locator('#screen .bvVideo').evaluate((v) => getComputedStyle(v).touchAction), 'none', 'le glissement du doigt n’est pas pris pour un défilement de page');
   await photo(pl, 'v2-courte');
   await pl.click('#screen [data-bv-suivante]');
   await enLecture(pl);
@@ -180,4 +181,19 @@ test('le fondateur voit l’écran « Catalogue » ; un organisateur ordinaire n
   assert.equal(await po.locator('.bvAjout[data-bv-catalogue="1"]').count(), env.ESSAI_FONDATEUR ? 1 : 0);
   if (env.ESSAI_FONDATEUR) assert.deepEqual(await po.locator('.bvAjout[data-bv-catalogue="1"] select option').allTextContents(), ['Comptines', 'Histoires', 'Découvertes']);
   await fermer(po);
+});
+
+test('une adresse de vidéo expirée est redemandée toute seule ; un changement de compte efface la fiche de l’ancien', async () => {
+  const pl = await oeil();
+  // Comme après trois heures d'écran ouvert : les adresses gardées ne valent plus rien.
+  await pl.evaluate(() => VIDEOS.fiche.videos.forEach((v) => { v.url = v.url + '-perimee'; }));
+  await pl.click('#screen [data-bv-rayon="courtes"]');
+  await enLecture(pl);
+  assert.match(await source(pl), /^clips\/[a-z]+\.mp4$/);
+  // La peluche est retirée de cet appareil : la fiche du cercle ne reste pas en mémoire, le catalogue seul revient.
+  await pl.evaluate(() => VIDEOS.fiche.videos.push({ id: 'x', titre: 'Vidéo du cercle', sorte: 'longue', duree_s: 90, url: 'clips/ciel.mp4', image: null, famille: true }));
+  await pl.evaluate(() => { localStorage.removeItem('boozzo.peluche'); return loadFamily(); });
+  await pl.waitForFunction(() => VIDEOS.fiche?.role === 'visiteur', null, { timeout: 25000 });
+  assert.equal(await pl.evaluate(() => VIDEOS.fiche.videos.some((v) => v.famille)), false);
+  await fermer(pl);
 });

@@ -1404,7 +1404,7 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .bvGrille button { width: 21cqw; display: grid; justify-items: center; gap: .6cqw; padding: 0; background: none; }
 .screen .bvGrille img, .bvGrille i { width: 17cqw; height: 17cqw; border-radius: 50%; object-fit: cover; background: #ffffff26; box-shadow: 0 0 0 .6cqw #ffffff33; display: grid; place-items: center; font-style: normal; font-size: 7cqw; }
 .bvGrille span { max-width: 21cqw; max-height: 7.4cqw; overflow: hidden; font-size: 3.1cqw; line-height: 1.18; overflow-wrap: anywhere; }
-.screen .eo .bvVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; transform: none; }
+.screen .eo .bvVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; transform: none; touch-action: none; }
 .bvTitre { max-width: 52cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bvLecture .eoBtn.fort { background: #2e8bff; box-shadow: 0 0 0 1cqw #fff; } .eoBtn.aime { color: #ff5d7a; }
 .bvFini .eoBas { margin-top: 2cqw; } .screen .eo img.bvDodo { width: 30cqw; height: 30cqw; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 .7cqw #ffffff33; }
 .bvTitre { margin-bottom: -7cqw; }

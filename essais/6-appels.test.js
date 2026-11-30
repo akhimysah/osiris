@@ -123,8 +123,9 @@ test('parent désigne la peluche : la page devient peluche, la session parent es
   assert.equal((await rpc(vide, 'ma_famille', {}, moi)).data.peluches.length, 1);
   // Une peluche retirée par le parent le dit clairement.
   await vider(vide, moi);
-  await page.reload();
-  await page.getByText('Cette peluche n’est plus reliée. L’organisateur du cercle doit la reconnecter.').waitFor();
+  // Elle l'apprend en direct ; si le signal s'est perdu, elle l'apprend en rouvrant la page.
+  const dit = page.getByText('Cette peluche n’est plus reliée. L’organisateur du cercle doit la reconnecter.');
+  await dit.waitFor({ timeout: 8000 }).catch(async () => { await page.reload(); await dit.waitFor(); });
   assert.equal(await page.evaluate(() => LIGNE.moi().role), 'visiteur');
   await fermer(page);
 });

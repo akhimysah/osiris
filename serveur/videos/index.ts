@@ -6,6 +6,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const ORIGINES = ["https://akhimysah.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
 const BUCKET = "videos";
+const VIGNETTES = "vignettes"; // un stockage à part, limité à 300 Ko par image
 const LECTURE_S = 3 * 3600;
 const STATIQUE = "statique:";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -43,11 +44,12 @@ function refus(code: string | undefined, origine: string | null) {
   console.error("videos : erreur inattendue", code);
   return rep({ erreur: "indisponible" }, 503, origine);
 }
-// Les fichiers restés sans fiche sont effacés de temps en temps, au fil des dépôts.
+// Les fichiers restés sans fiche (envoi abandonné, cercle supprimé) sont effacés au fil des dépôts.
 async function menage() {
   try {
     const { data } = await admin.rpc("videos_orphelins");
-    if (Array.isArray(data) && data.length) await admin.storage.from(BUCKET).remove(data);
+    if (Array.isArray(data?.videos) && data.videos.length) await admin.storage.from(BUCKET).remove(data.videos);
+    if (Array.isArray(data?.vignettes) && data.vignettes.length) await admin.storage.from(VIGNETTES).remove(data.vignettes);
   } catch (e) {
     console.error("videos : ménage", e);
   }
@@ -68,10 +70,11 @@ Deno.serve(async (req: Request) => {
       const { data, error } = anonyme ? await admin.rpc("videos_catalogue") : await admin.rpc("videos_liste", acces);
       if (error) return refus(error.code, origine);
       const videos: Record<string, unknown>[] = Array.isArray(data?.videos) ? data.videos : [];
-      const chemins = videos.flatMap((v) => [v.chemin, v.vignette]).filter((x): x is string => typeof x === "string" && !x.startsWith(STATIQUE));
       const adresses = new Map<string, string>();
-      if (chemins.length) {
-        const signees = await admin.storage.from(BUCKET).createSignedUrls(chemins, LECTURE_S);
+      for (const [stockage, champ] of [[BUCKET, "chemin"], [VIGNETTES, "vignette"]]) {
+        const chemins = videos.map((v) => v[champ]).filter((x): x is string => typeof x === "string" && !x.startsWith(STATIQUE));
+        if (!chemins.length) continue;
+        const signees = await admin.storage.from(stockage).createSignedUrls(chemins, LECTURE_S);
         if (signees.error) return refus(undefined, origine);
         for (const s of signees.data ?? []) if (s.path && s.signedUrl) adresses.set(s.path, s.signedUrl);
       }
@@ -81,13 +84,13 @@ Deno.serve(async (req: Request) => {
     }
     if (c.action === "deposer") {
       if (!organisateur) return rep({ erreur: "refuse" }, 403, origine);
-      if (Math.random() < 0.1) await menage();
+      await menage();
       const { data, error } = await admin.rpc("video_preparer", {
         p_titre: typeof c.titre === "string" ? c.titre.slice(0, 80) : "", p_duree: entier(c.duree), p_poids: entier(c.poids), p_type: texte(c.type, 40),
         p_catalogue: c.catalogue === true, p_rayon: texte(c.rayon, 20), p_parent: organisateur,
       });
       if (error) return refus(error.code, origine);
-      const [video, image] = await Promise.all([admin.storage.from(BUCKET).createSignedUploadUrl(data.chemin), admin.storage.from(BUCKET).createSignedUploadUrl(data.vignette)]);
+      const [video, image] = await Promise.all([admin.storage.from(BUCKET).createSignedUploadUrl(data.chemin), admin.storage.from(VIGNETTES).createSignedUploadUrl(data.vignette)]);
       if (video.error || image.error) return refus(undefined, origine);
       return rep({ id: data.id, envoi: video.data.signedUrl, vignette: image.data.signedUrl }, 200, origine);
     }
@@ -95,7 +98,10 @@ Deno.serve(async (req: Request) => {
       if (!organisateur || !uuid(c.id)) return rep({ erreur: "refuse" }, 403, origine);
       const { data, error } = await admin.rpc("video_retirer", { p_id: c.id, p_parent: organisateur });
       if (error) return refus(error.code, origine);
-      if (Array.isArray(data) && data.length) await admin.storage.from(BUCKET).remove(data);
+      const chemins: string[] = Array.isArray(data) ? data : [];
+      const images = chemins.filter((x) => x.endsWith(".jpg")), films = chemins.filter((x) => !x.endsWith(".jpg"));
+      if (films.length) await admin.storage.from(BUCKET).remove(films);
+      if (images.length) await admin.storage.from(VIGNETTES).remove(images);
       return rep({ fait: true }, 200, origine);
     }
   } catch (e) {

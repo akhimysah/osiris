@@ -191,7 +191,7 @@ async function envoyerVideo(page, parent, { titre = 'Vidéo d’essai', duree = 
     return Math.max(a.status, b.status);
   }, { envoi: depot.data.envoi, vignette: depot.data.vignette, type, site: LOCAL });
   if (pose >= 300) return { status: pose, data: null };
-  if (!confirmer) return { status: 200, id: depot.data.id };
+  if (!confirmer) return { status: 200, id: depot.data.id, vignette: depot.data.vignette };
   const fin = await rpc(page, 'video_confirmer', { p_id: depot.data.id }, parent);
   return { ...fin, id: depot.data.id };
 }
