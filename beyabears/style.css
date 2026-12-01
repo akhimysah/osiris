@@ -1466,3 +1466,5 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .c-ytk { background: linear-gradient(#ffb14e, #ff5a4e); }
 .eoPers.ytTheme { width: 22cqw; } .eoPers.ytTheme b { width: 15cqw; height: 15cqw; background: linear-gradient(140deg, #ffd45e, #ff7a4e); font-size: 7.6cqw; }
 .eoPers.ytTheme span { max-width: 22cqw; white-space: normal; font-size: 3.3cqw; line-height: 1.12; }
+/* YouTube : avec de vrais titres sur deux lignes, les vignettes sont un peu plus petites pour laisser la place aux flèches */
+.yt .bvGrille { gap: .6cqw 2cqw; } .screen .yt .bvGrille img, .yt .bvGrille i { width: 14.5cqw; height: 14.5cqw; } .yt .bvGrille span { max-height: 6.6cqw; font-size: 2.9cqw; }

@@ -24,10 +24,13 @@ function entetes(origine: string | null) {
 const rep = (corps: unknown, statut: number, origine: string | null) => new Response(JSON.stringify(corps), { status: statut, headers: entetes(origine) });
 const propre = (t: string) => t.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(0, 120);
 
-// La clé de l'API YouTube, posée par le fondateur dans les secrets du serveur. (La clé Google de la traduction
-// a été essayée : YouTube la refuse.)
+// La clé de l'API YouTube, posée par le fondateur dans les secrets du serveur. Il l'a enregistrée sous le nom
+// « youtube » suivi d'une espace : on accepte YOUTUBE_API_KEY ou youtube, sans tenir compte de la casse ni des
+// espaces autour. (La clé Google de la traduction a été essayée : YouTube la refuse.)
 function cles() {
-  const env = Deno.env.get("YOUTUBE_API_KEY");
+  const tout = Deno.env.toObject();
+  const nom = Object.keys(tout).find((n) => /^(youtube_api_key|youtube)$/i.test(n.trim()));
+  const env = (nom ? tout[nom] : "").trim();
   return env ? [env] : [];
 }
 
