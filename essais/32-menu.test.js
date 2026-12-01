@@ -79,3 +79,21 @@ test('la peluche se voit en entier : deux photos, la bleue et la verte, l’œil
   assert.equal(await p.locator('#plushSwap').isVisible(), false);
   await p.context().close();
 });
+
+test('chaque tuile porte sa propre mascotte : la planche d’images n’est pas décalée, et les icônes ajoutées se chargent', async () => {
+  const p = await ouvrirPage(banc.navigateur, '/?app=1');
+  // La planche mascottes.jpg range ses images cinq par rangée, dans l'ordre de la liste : cet ordre ne doit pas bouger.
+  assert.deepEqual(await p.evaluate(() => MASCOTS), ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'videos', 'torch', 'weather', 'messages', 'youtube']);
+  const place = (id) => p.evaluate((x) => /background-position:([^"]+)"/.exec(ICON[x])?.[1], id);
+  assert.equal(await place('torch'), '0% 100%');
+  assert.equal(await place('weather'), '25% 100%');
+  assert.equal(await place('ecrits'), '50% 100%');
+  assert.equal(await place('youtube'), '75% 100%');
+  // Les icônes à part : WhatsApp, Netflix, Disney+, Famille. Chacune a son image, qui se charge.
+  for (const id of ['whatsapp', 'netflix', 'disney', 'groupe']) {
+    const adresse = await p.evaluate((x) => /src="([^"]+)"/.exec(ICON[x])?.[1], id);
+    assert.match(adresse || '', new RegExp(`^m/${id}\\.webp`), id);
+    assert.equal(await p.evaluate(async (a) => { const i = new Image(); i.src = a; await i.decode(); return i.naturalWidth > 100; }, adresse), true, id);
+  }
+  await p.context().close();
+});

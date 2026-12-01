@@ -95,7 +95,9 @@ const APPS = [
 const EXTERNAL = [];
 // Les mascottes remplacent les pictogrammes : une image ronde par application.
 // Toutes les mascottes tiennent dans une seule image : un seul chargement, donc jamais d'icône vide isolée.
-const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'videos', 'youtube', 'whatsapp', 'torch', 'weather', 'messages', '_libre'];
+// L'ordre de cette liste est celui de la planche d'images mascottes.jpg (cinq par rangée) : ne rien insérer au
+// milieu, sinon toutes les mascottes suivantes se décalent. Les mascottes ajoutées depuis ont chacune leur image.
+const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'videos', 'torch', 'weather', 'messages', 'youtube'];
 MASCOTS.forEach((id, n) => { ICON['m_' + id] = `<span class="masc" style="background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 25}%"></span>`; });
 ICON.mic = ICON.m_mic; // le bouton « Parler » porte la mascotte au micro
 APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_' + app[0]]; app[2] = 'c-masc'; } });
@@ -105,6 +107,10 @@ ICON.ecrits = ICON.m_messages; // la mascotte au téléphone
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
+// WhatsApp garde sa mascotte au téléphone ; Netflix, Disney+ et Famille portent les icônes fournies par le fondateur
+// (des carrés arrondis, montrés en entier).
+ICON.whatsapp = '<img class="mascImg" src="m/whatsapp.webp" alt="">'; APPS.find(([id]) => id === 'whatsapp')[2] = 'c-masc';
+for (const id of ['netflix', 'disney', 'groupe']) { ICON[id] = `<img class="mascImg" src="m/${id}.webp?v=1" alt="">`; APPS.find((app) => app[0] === id)[2] = 'c-icone'; }
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
 const newTab = (url) => (/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : '');
 const externalTile = ([, label, color, icon, url], cls = '') => `<a class="${cls}" href="${url}"${newTab(url)}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
