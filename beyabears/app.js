@@ -243,6 +243,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
+  DEFILE.regler();
   ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), ytkids: () => YOUTUBE.ouvrir({ ...options, enfants: true }), whatsapp: () => WHATSAPP.ouvrir(options), netflix: () => AILLEURS.ouvrir('netflix'), disney: () => AILLEURS.ouvrir('disney'), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
@@ -259,6 +260,31 @@ setInterval(() => {
   elue.classList.add('saute');
   setTimeout(() => elue.classList.remove('saute'), 1000);
 }, 2400);
+// Le défilé de l'œil au repos. Sur l'accueil, les mascottes passent l'une après l'autre : à chaque tour de l'animation
+// (style.css : defileTour), la suivante prend la place. Dans une application dont l'œil reste libre (Messages ou Appels
+// sur un téléphone, par exemple), c'est la mascotte de cette application qui reste et qui bouge.
+// L'image suivante est chargée d'avance, pour que le changement ne clignote pas.
+const DEFILE = (() => {
+  const TOUR = ['core', 'call', 'messages', 'photo', 'music', 'story', 'games', 'weather', 'fil', 'clock', 'dream', 'locate', 'memory', 'chat', 'face', 'videos'];
+  const A_SOI = { ecrits: 'messages', call: 'call', fil: 'fil', groupe: 'groupe', chat: 'chat', store: 'core', esim: 'esim', secure: 'secure', link: 'link', locate: 'locate', memory: 'memory', photo: 'photo', games: 'games', edu: 'edu', story: 'story', music: 'music', videos: 'videos', youtube: 'youtube', whatsapp: 'whatsapp' };
+  const boite = document.getElementById('defile'), image = boite?.querySelector('img');
+  if (!image) return { regler() {} };
+  let rang = 0;
+  const adresse = (i) => `m/${TOUR[i % TOUR.length]}.webp`;
+  const poser = (src) => { if (image.getAttribute('src') !== src) image.src = src; };
+  function regler() {
+    const seule = A_SOI[state.screen];
+    boite.classList.toggle('seule', Boolean(seule));
+    poser(seule ? `m/${seule}.webp` : adresse(rang));
+    if (!seule) new Image().src = adresse(rang + 1);
+  }
+  boite.addEventListener('animationiteration', (evenement) => {
+    if (evenement.target !== boite || boite.classList.contains('seule')) return;
+    rang = (rang + 1) % TOUR.length;
+    regler();
+  });
+  return { regler };
+})();
 function openMenu({ page = 0 } = {}) {
   const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const tiles = [

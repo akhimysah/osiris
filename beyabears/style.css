@@ -1536,3 +1536,18 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .inviteQr { margin: 12px 0 4px; border: 1px dashed var(--line); border-radius: 16px; padding: 10px 14px; }
 .inviteQr summary { cursor: pointer; font-weight: 700; color: var(--muted); } .inviteQr[open] summary { margin-bottom: 10px; color: var(--ink); }
 .inviteQr .qr { display: block; width: min(220px, 70%); margin: 0 auto; }
+
+/* Le défilé : quand l'œil est au repos (rien à l'écran), les mascottes passent l'une après l'autre dans la pupille.
+   Chacune arrive d'un bond, regarde autour d'elle, puis laisse la place à la suivante (app.js change l'image à chaque tour). */
+.defile { position: absolute; left: 50%; top: 50%; width: 46cqw; height: 46cqw; margin: -23cqw 0 0 -23cqw; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 1;
+  background: #050a22; box-shadow: 0 0 0 1cqw #2e8bff, 0 0 7cqw rgba(46, 139, 255, .75), 0 0 0 2.2cqw rgba(5, 10, 34, .55); animation: defileTour 3.6s cubic-bezier(.3, 1.2, .5, 1) infinite; will-change: transform; }
+.defile img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; animation: mascRegarde 3.6s ease-in-out infinite; }
+.screen:not(:empty) ~ .defile, .eye:has(.kb) .defile { display: none; }
+@keyframes defileTour { 0% { transform: scale(.12) rotate(-40deg); opacity: 0; } 12% { transform: scale(1.12) rotate(6deg); opacity: 1; } 18% { transform: scale(1) rotate(0); }
+  38% { transform: translateY(-5%) rotate(-3deg) scale(1.04); } 56% { transform: translateY(0) rotate(2.5deg) scale(1); } 66% { transform: translateY(-9%) scale(1.07, .95) rotate(-4deg); } 76% { transform: translateY(0) scale(.97, 1.04) rotate(0); }
+  88% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: scale(.12) rotate(40deg); opacity: 0; } }
+.defile.seule { animation: mascArrive .55s cubic-bezier(.3, 1.4, .5, 1) both, mascAnnonce 3.2s ease-in-out .6s infinite; }
+@media (prefers-reduced-motion: reduce) { .defile, .defile img { animation: none; } }
+/* Messages dans l'œil : la mascotte à l'enveloppe accueille, à côté du titre. */
+.screen .eo .ecritsTete img { box-shadow: 0 0 0 .5cqw #2e8bff, 0 0 3cqw rgba(46, 139, 255, .7); animation: mascAnnonce 3.2s ease-in-out infinite; }
+.ecritsTete small { font-size: 4.2cqw; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }

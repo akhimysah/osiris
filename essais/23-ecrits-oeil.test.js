@@ -271,14 +271,14 @@ test('un écrit arrive, l’œil est libre : la mascotte l’annonce ; un touche
 test('en anglais et en espagnol : l’œil parle la langue de l’application, pas ce que les gens écrivent', async () => {
   await envoyer(M, 'peluche', 'Coucou ma puce.');
   const en = await oeil('ecrits', { langue: 'en-US' });
-  assert.equal(await en.locator('#screen .eo > small').textContent(), 'Messages');
+  assert.equal(await en.locator('#screen .eo .ecritsTete small').textContent(), 'Messages');
   await pers(en, 'Mamie').click();
   await en.waitForFunction(() => window.__dits.length >= 2);
   assert.deepEqual(await dits(en), ['Mamie says:', 'Coucou ma puce.']);
   assert.equal(await en.locator('#screen [data-eo-parler]').getAttribute('aria-label'), 'Speak');
   await fermer(en);
   const es = await oeil('ecrits', { langue: 'es-ES' });
-  assert.equal(await es.locator('#screen .eo > small').textContent(), 'Mensajes');
+  assert.equal(await es.locator('#screen .eo .ecritsTete small').textContent(), 'Mensajes');
   await pers(es, 'Mamie').click();
   await centre(es).locator('p', { hasText: 'Coucou ma puce.' }).waitFor();
   await es.click('#screen [data-eo-autos]');

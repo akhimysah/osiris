@@ -72,7 +72,7 @@ const ECRITS_OEIL = (() => {
     const ronds = gens.slice(page * PAR_PAGE, page * PAR_PAGE + PAR_PAGE).map((c) => `<button class="eoPers" type="button" data-eo-qui="${esc(E().cle(c))}">
       <b>${esc(nomDe(c).slice(0, 1).toUpperCase())}</b><span>${esc(nomDe(c))}</span>${c.non_lus ? `<em>${c.non_lus}</em>` : ''}</button>`).join('');
     const suite = pages > 1 ? `<button class="eoPers eoSuite" type="button" data-eo-page><b>›</b><span>${esc(t().suite)}</span></button>` : '';
-    poser(`<small>${esc(t().titre)}</small><div class="eoGens">${ronds ? ronds + suite : `<p>${esc(note || t().vide)}</p>`}</div><div class="eoAide">${ronds ? esc(t().touche) : ''}</div>`, 'eoCercle');
+    poser(`<div class="waTete ecritsTete"><img src="m/messages.webp" alt=""><small>${esc(t().titre)}</small></div><div class="eoGens">${ronds ? ronds + suite : `<p>${esc(note || t().vide)}</p>`}</div><div class="eoAide">${ronds ? esc(t().touche) : ''}</div>`, 'eoCercle');
   }
   const imagePhoto = (id) => (E().adresse(id) ? `<button class="eoPhotoBtn" type="button" data-eo-pleine="${id}" aria-label="📷"><img class="eoPhoto" src="${esc(E().adresse(id))}" alt=""></button>` : '<p>📷</p>');
   function contenu(m) {
