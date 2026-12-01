@@ -215,3 +215,30 @@ test('relais vidéo à soi : la fonction donne son adresse à qui y a droit, et 
   assert.ok((await rpc(vide, 'relais_lire', {})).status >= 400);
   assert.equal((await rpc(vide, 'relais_enregistrer', { p_passe: 'ab'.repeat(32), p_hote: 'exemple.fr', p_secret: 'x'.repeat(40) })).data, false);
 });
+
+test('la page qui a demandé l’e-mail a été rechargée entre-temps (iPhone) : rouverte, elle prend quand même la connexion', async () => {
+  const a = await ouvrirPage(banc.navigateur, '/?app=1');
+  const { relai, nombre } = await demander(a);
+  // La page est rechargée : plus de formulaire, plus rien en mémoire ; seul le passage gardé sur l'appareil reste.
+  await a.goto(LOCAL + '/?app=1&go=call');
+  await a.locator('#callCompte input[name="email"]').waitFor();
+  const b = await ouvrirPage(banc.navigateur, '/vide-pas-encore');
+  await b.goto(lien(await sessionParent(vide, 1), relai));
+  await b.fill('.passage input[name="nombre"]', nombre);
+  await b.click('.passage [data-passage="valider"]');
+  await b.getByText('C’est fait. Retournez sur l’autre écran : il est connecté.').waitFor();
+  await a.waitForFunction(() => COMPTE.parent() !== null, null, { timeout: 15000 });
+  // L'écran suit sans recharger : le cercle de l'organisateur s'affiche.
+  await a.locator('#contactForm').waitFor({ timeout: 15000 });
+  // La page d'un invité ne prend jamais une connexion.
+  const c = await ouvrirPage(banc.navigateur, '/?app=1');
+  const autre = await demander(c);
+  await c.goto(LOCAL + '/?appel=' + require('node:crypto').randomUUID());
+  await b.goto(lien(await sessionParent(vide, 1), autre.relai));
+  await b.fill('.passage input[name="nombre"]', autre.nombre);
+  await b.click('.passage [data-passage="valider"]');
+  await b.getByText('C’est fait.').waitFor();
+  await pause(7000);
+  assert.equal(await c.evaluate(() => COMPTE.parent()), null);
+  await Promise.all([a, b, c].map((p) => p.context().close()));
+});

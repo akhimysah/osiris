@@ -50,6 +50,10 @@ const COMPTE = (() => {
     // messagerie) : on propose de connecter aussi cet écran.
     // Seulement à l'arrivée par le lien : une session déjà là ne suffit pas (le serveur le vérifie aussi).
     if (relai && parent() && lire('passage', null)?.relai !== relai) demanderNombre(!lienRecu);
+    // Reprise : l'écran qui a demandé l'e-mail a pu être rechargé ou quitté entre-temps (c'est courant sur
+    // iPhone). Tant que son passage vaut, toute page du site rouverte dans ce navigateur vient prendre la connexion.
+    const enAttente = lire('passage', null);
+    if (!pageInvite && !parent() && enAttente?.passe && Date.now() - (enAttente.le || 0) < PASSAGE_MS) guetterPassage(enAttente);
   }, () => {});
   client.auth.onAuthStateChange((_evenement, nouvelle) => {
     const avant = session?.user?.id;
@@ -105,7 +109,7 @@ const COMPTE = (() => {
       const empreinte = hexa(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(passe))));
       const { data, error } = await client.rpc('connexion_ouvrir', { p_passe: passe, p_email: email });
       if (error || !data) return null;
-      return { passe, relai: empreinte, nombre: String(data) };
+      return { passe, relai: empreinte, nombre: String(data), le: Date.now() };
     } catch {
       return null;
     }
@@ -124,6 +128,27 @@ const COMPTE = (() => {
     if (r.data?.session) { session = r.data.session; return 'connecte'; }
     const reseau = !r.error?.status || r.error.status >= 500;
     return reseau && ++passage.tentatives < 5 ? 'attente' : 'fini';
+  }
+  // Un seul guet par page : toutes les trois secondes tant que la page est visible, un quart d'heure au plus.
+  // Les formulaires ouverts sont prévenus de l'issue ('connecte' ou 'fini').
+  const PASSAGE_MS = 15 * 60000;
+  let veille = 0;
+  const attentes = new Set();
+  function guetterPassage(passage) {
+    clearInterval(veille);
+    let enCours = false;
+    veille = setInterval(async () => {
+      if (parent() || Date.now() - (passage.le || 0) > PASSAGE_MS) return clearInterval(veille);
+      if (enCours || document.hidden) return;
+      enCours = true;
+      const issue = await prendrePassage(passage).catch(() => 'attente');
+      enCours = false;
+      if (issue === 'attente') return;
+      clearInterval(veille);
+      // Le compte connecté est celui du navigateur où le lien s'est ouvert.
+      if (issue === 'connecte') await noterCompte(session?.user?.email || '').catch(() => null);
+      attentes.forEach((fn) => { try { fn(issue); } catch {} });
+    }, 3000);
   }
   // ancien : le lien touché était un vieil e-mail (refusé) ; on le dit, sans rien demander.
   function demanderNombre(ancien = false) {
@@ -247,13 +272,14 @@ const COMPTE = (() => {
   const LIEN_REFUSE = 'Ce lien a déjà servi ou a expiré. Ouvrez le dernier e-mail reçu, ou demandez-en un nouveau.';
   function formulaire(element, options = {}) {
     let email = (options.email || lire('account', null)?.email || lire('email', '') || '').trim();
-    let occupe = false, minuteur = 0, guet = 0;
+    let occupe = false, minuteur = 0, attente = null;
+    const oublier = () => { if (attente) attentes.delete(attente); attente = null; };
     const dire = (texte) => { const ligne = element.querySelector('[data-compte="message"]'); if (ligne) ligne.textContent = texte; };
 
     function etapeEmail(message = '') {
       clearInterval(minuteur);
       // Retour par un lien expiré ou déjà utilisé : on le dit une fois, à la place du formulaire vide.
-      clearInterval(guet);
+      oublier();
       if (!message && lienRefuse) { message = LIEN_REFUSE; lienRefuse = false; }
       element.innerHTML = `<div class="compte">
         <label><span>Votre e-mail</span><input name="email" type="email" maxlength="80" placeholder="prenom@exemple.fr" aria-label="Votre adresse e-mail" autocomplete="email" value="${echapper(email)}"></label>
@@ -279,29 +305,24 @@ const COMPTE = (() => {
         if (!bouton) return clearInterval(minuteur);
         if (Date.now() - debut >= ATTENTE_RENVOI_S * 1000) { bouton.disabled = false; clearInterval(minuteur); }
       }, 1000);
-      // Le lien a pu s'ouvrir ailleurs : cet écran guette la connexion qu'on lui passe, un quart d'heure au plus.
-      clearInterval(guet);
+      // Le lien a pu s'ouvrir ailleurs : cet écran guette la connexion qu'on lui passe.
+      oublier();
       if (!passage) return;
-      let enCours = false;
-      guet = setInterval(async () => {
-        if (!element.querySelector('input[name="code"]') || parent() || Date.now() - debut > 15 * 60000) return clearInterval(guet);
-        if (enCours || occupe || document.hidden) return;
-        enCours = true;
-        const issue = await prendrePassage(passage).catch(() => 'attente');
-        enCours = false;
-        if (issue === 'attente') return;
-        clearInterval(guet);
+      attente = async (issue) => {
+        oublier();
+        if (!element.querySelector('input[name="code"]')) return;
         if (issue !== 'connecte') return dire('La connexion n’a pas abouti. Demandez un nouvel e-mail.');
         clearInterval(minuteur);
         occupe = true;
         try {
-          // Le compte connecté est celui du navigateur où le lien s'est ouvert.
           const fiche = await noterCompte(session?.user?.email || email, options);
           if (options.surConnecte) options.surConnecte(fiche);
         } catch {} finally {
           occupe = false;
         }
-      }, 3000);
+      };
+      attentes.add(attente);
+      guetterPassage(passage);
     }
     async function envoyer() {
       if (occupe) return;
@@ -331,7 +352,7 @@ const COMPTE = (() => {
         await verifierCode(email, code);
         const fiche = await noterCompte(email, options);
         clearInterval(minuteur);
-        clearInterval(guet);
+        oublier();
         if (options.surConnecte) options.surConnecte(fiche);
       } catch (erreur) {
         dire(erreur.message);
