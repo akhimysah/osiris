@@ -26,6 +26,7 @@ const ICON = {
   store: svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M12 11.5v5M9.5 14h5"/>'),
   call: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
   videos: svg('<path d="M8 5v14l11-7z"/>', true),
+  youtube: svg('<path d="M8 5v14l11-7z"/>', true),
   groupe: svg('<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7.5-3.3"/>'),
   photo: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
@@ -50,7 +51,8 @@ const APPS = [
   ['groupe', 'Famille', 'c-call'], // groupe.js : l'appel à plusieurs
   ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
   ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
-  ['videos', 'Vidéos', 'c-yt'], // videos.js : les vidéos de la famille et de BeyaBear's
+  ['youtube', 'YouTube', 'c-yt'], // youtube.js : remis à la demande du fondateur
+  ['videos', 'Vidéos', 'c-vid'], // videos.js : les vidéos de la famille et de BeyaBear's
   ['games', 'Jeux', 'c-games'],
   LAB_APPS[0], // Émotions : l'œil vivant, en première page du menu
   ['photo', 'Photo', 'c-photo'],
@@ -73,7 +75,7 @@ const APPS = [
 const EXTERNAL = [];
 // Les mascottes remplacent les pictogrammes : une image ronde par application.
 // Toutes les mascottes tiennent dans une seule image : un seul chargement, donc jamais d'icône vide isolée.
-const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'videos', 'torch', 'weather', 'messages', '_libre'];
+const MASCOTS = ['call', 'chat', 'clock', 'core', 'dream', 'emo', 'esim', 'face', 'games', 'holo', 'iris', 'link', 'locate', 'memory', 'mic', 'music', 'phone', 'photo', 'story', 'videos', 'youtube', 'torch', 'weather', 'messages', '_libre'];
 MASCOTS.forEach((id, n) => { ICON['m_' + id] = `<span class="masc" style="background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 25}%"></span>`; });
 ICON.mic = ICON.m_mic; // le bouton « Parler » porte la mascotte au micro
 APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_' + app[0]]; app[2] = 'c-masc'; } });
@@ -109,7 +111,7 @@ const stage = $('#stage');
 
 const DEMO_ONLY = 'Démonstration : cette fonction demande la version complète, avec son serveur.';
 const state = {
-  screen: 'home', // home (iris) | menu | call | videos | photo | chat | iris | phone
+  screen: 'home', // home (iris) | menu | call | videos | youtube | photo | chat | iris | phone
   color: COLORS[store.get('color')] ? store.get('color') : 'Azur',
   assistant: false,
   server: true, // faux quand la page est servie seule, sans le serveur BeyaBear’s (démonstration)
@@ -143,7 +145,7 @@ function sayInEye(text, label = '') {
   // Une histoire en cours garde sa scène animée : seul le texte change (histoires.js).
   if (label === 'Histoire' && typeof storyEye === 'function' && storyEye(text)) return;
   // En attendant, l'œil montre l'iris néon et la mascotte de l'application.
-  const media = { Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
+  const media = { YouTube: 'youtube', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
   screen.innerHTML = `<div class="say${text.length > 90 ? ' long' : ''}${label === 'Histoire' ? ' story' : ''}${media ? ' assist media m-' + media : label !== 'Histoire' && state.screen === 'chat' ? ' assist' : ''}"><span>${media ? `<img class="mediaMasc" src="m/${media}.webp" alt="" width="220" height="220">` : ''}${label ? `<small>${esc(L(label))}</small>` : ''}${esc(text)}</span></div>`;
 }
 function applyColor() {
@@ -213,7 +215,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -975,7 +977,8 @@ function command(spoken) {
   if (/\braccroche[rz]?\b|termine l.appel/.test(text)) return call.role || call.busy ? (endCall(), true) : false;
   if (/\b(arr[êe]te|stop|ferme|accueil|silence|tais-toi)\b/.test(text)) return go('home'), true;
   if (state.screen === 'photo' && state.camera && /\b(prends|prendre|clic|ouistiti|cheese)\b/.test(text)) return snap(), true;
-  if (/you ?tube|tik ?tok/.test(text) || (order && /\bvid[ée]os?\b/.test(text))) return go('videos', { spoken }), true;
+  if (/you ?tube/.test(text)) return go('youtube', { spoken }), true;
+  if (/tik ?tok/.test(text) || (order && /\bvid[ée]os?\b/.test(text))) return go('videos', { spoken }), true;
   const external = EXTERNAL.find(([id]) => text.replace(/\s/g, '').includes(id));
   if (external) return go('home'), offerExternal(external), true;
   if (order && /\b(t[ée]l[ée]phone|portable|iphone)\b/.test(text) && !/\btelephone a\b/.test(text)) return go('phone'), true;

@@ -154,13 +154,14 @@ test('le temps se compte pendant la lecture : la vidéo s’arrête quand la lim
   await fermer(pl);
 });
 
-test('sans compte : la tuile « Vidéos » remplace YouTube et TikTok, et le catalogue se regarde ; en anglais, l’œil est traduit', async () => {
+test('sans compte : la tuile « Vidéos » est là, à côté de YouTube ; TikTok a disparu, et le catalogue se regarde ; en anglais, l’œil est traduit', async () => {
   const page = await ouvrirPage(banc.navigateur, '/?app=1&go=menu');
   await page.locator('#screen .app').first().waitFor();
   const tuiles = [];
   for (let i = 0; i < 6; i++) { tuiles.push(...await page.locator('#screen .app').allTextContents()); await page.evaluate(() => openMenu({ page: state.menuPage + 1 })); }
   assert.equal(tuiles.includes('Vidéos'), true);
-  assert.equal(tuiles.some((x) => /youtube|tiktok/i.test(x)), false);
+  assert.equal(tuiles.some((x) => /tiktok/i.test(x)), false);
+  assert.equal(tuiles.includes('YouTube'), true, 'YouTube est revenu le 1er décembre 2026, à la demande du fondateur');
   await page.evaluate(() => go('videos'));
   await page.locator('#panel .bvFavs li').first().waitFor({ timeout: 25000 });
   assert.equal(await page.locator('#panel .bvFavs li').count() >= 7, true);
