@@ -1295,8 +1295,7 @@ function renderCall() {
       ${relink ? `<div class="invite"><p><strong>Remplacer le lien de ${esc(relink.name)} ?</strong></p><p class="muted">L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.</p><div class="row"><button class="btn" type="button" data-relink-yes="${relink.id}">Oui, nouveau lien</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>` : ''}
       ${
         fresh
-          ? `<div class="invite"><p><strong>Lien de ${esc(fresh.name)}</strong></p>
-             <p>Envoyez ce lien : il suffit de le toucher, où que l’on soit dans le monde, pour entrer dans votre cercle. Rien à installer, rien à remplir.</p>
+          ? `<div class="invite"><p class="inviteQui">Envoyez ce lien à <strong data-brut>${esc(fresh.name)}</strong> : il suffit de le toucher, où que l’on soit dans le monde, pour entrer dans votre cercle. Rien à installer, rien à remplir.</p>
              <div class="row"><a class="btn waEnvoi" href="${esc(waLien(fresh))}" target="_blank" rel="noopener">${ICON.waTrait}Envoyer par WhatsApp</a><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer autrement</button></div>
              <details class="inviteQr"><summary>À côté de vous ? Faites scanner ce code</summary>${qrSvg(contactLink(fresh.jeton))}</details>
              <p class="muted">Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau. La personne le garde, c’est sa porte d’entrée.</p></div>`

@@ -264,6 +264,8 @@
     "Nombre à deux chiffres": ["Two-digit number", "Número de dos cifras"],
     "Envoyez ce lien : il suffit de le toucher, où que l’on soit dans le monde, pour entrer dans votre cercle. Rien à installer, rien à remplir.": ["Send this link: tapping it, anywhere in the world, is all it takes to join your circle. Nothing to install, nothing to fill in.", "Envía este enlace: basta con tocarlo, en cualquier lugar del mundo, para entrar en tu círculo. Nada que instalar, nada que rellenar."],
     "Envoyer par WhatsApp": ["Send by WhatsApp", "Enviar por WhatsApp"], "Envoyer autrement": ["Send another way", "Enviar de otra forma"],
+    "Envoyez ce lien à": ["Send this link to", "Envía este enlace a"],
+    ": il suffit de le toucher, où que l’on soit dans le monde, pour entrer dans votre cercle. Rien à installer, rien à remplir.": [": tapping it, anywhere in the world, is all it takes to join your circle. Nothing to install, nothing to fill in.", ": basta con tocarlo, en cualquier lugar del mundo, para entrar en tu círculo. Nada que instalar, nada que rellenar."],
     "À côté de vous ? Faites scanner ce code": ["Next to you? Have them scan this code", "¿A tu lado? Que escanee este código"],
     "Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau. La personne le garde, c’est sa porte d’entrée.": ["This link is shown only once: to see it again you will have to create a new one. The person keeps it: it is their way in.", "Este enlace solo se muestra una vez: para volver a verlo habrá que crear uno nuevo. La persona lo guarda: es su puerta de entrada."],
     "Après l’envoi, revenez sur cette page": ["After sending, come back to this page", "Después de enviarlo, vuelve a esta página"],

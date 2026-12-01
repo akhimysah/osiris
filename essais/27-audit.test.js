@@ -180,7 +180,7 @@ test('organisateur : le prénom qu’il tape n’est pas effacé quand le pannea
   assert.equal(await champ.inputValue(), prenom, 'la saisie et le curseur survivent au nouveau dessin');
   await page.evaluate(() => renderCall());
   await page.click('#contactForm button');
-  await page.getByText('Lien de ' + prenom).waitFor();
+  await page.locator('.inviteQui strong', { hasText: prenom }).waitFor();
   assert.equal(await champ.inputValue(), '');
   const moi = (await rpc(vide, 'ma_famille', {}, s.access_token)).data.proches.find((p) => p.prenom === prenom);
   assert.ok(moi);
@@ -252,7 +252,7 @@ test('lien d’un membre : l’envoi est mis en avant (WhatsApp, puis un autre m
   const prenom = 'Loin' + Date.now().toString().slice(-5);
   await page.fill('#contactForm input[name="name"]', prenom);
   await page.click('#contactForm button');
-  const bloc = page.locator('.invite', { hasText: 'Lien de ' + prenom });
+  const bloc = page.locator('.invite', { hasText: prenom });
   await bloc.waitFor();
   // Le premier bouton envoie par WhatsApp, avec le lien du membre dans le message ; le second par un autre moyen.
   const boutons = await bloc.locator('.row > *').allTextContents();

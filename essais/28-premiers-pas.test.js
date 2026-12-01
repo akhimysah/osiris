@@ -88,7 +88,7 @@ test('organisateur : le guide suit le cercle. Prénoms enregistrés, premier mem
   await page.waitForFunction(() => document.activeElement?.name === 'name' && document.activeElement.form?.id === 'contactForm');
   await page.keyboard.type('Mamie');
   await page.click('#contactForm button');
-  await page.getByText('Lien de Mamie').waitFor();
+  await page.locator('.inviteQui strong', { hasText: 'Mamie' }).waitFor();
   assert.equal(await etat(page), 'prenoms:fait membre:fait peluche:ici');
   assert.equal((await page.locator('.pasTete span').textContent()).trim(), '2 / 3');
 

@@ -87,7 +87,7 @@ test('parent : ajoute « Mamie » et voit son lien, la renomme, renouvelle son l
   const page = await pageParent();
   await page.fill('#contactForm input[name="name"]', 'Mamie');
   await page.click('#contactForm button');
-  await page.getByText('Lien de Mamie').waitFor();
+  await page.locator('.inviteQui strong', { hasText: 'Mamie' }).waitFor();
   const lien = await page.locator('[data-share]').first().getAttribute('data-share');
   assert.match(lien, /\?proche=[0-9a-f]{64}$/);
   // Le lien fonctionne tout de suite sur un autre appareil.
@@ -100,7 +100,7 @@ test('parent : ajoute « Mamie » et voit son lien, la renomme, renouvelle son l
   await page.getByRole('button', { name: 'Nouveau lien pour Mamie Jo' }).click();
   await page.getByRole('button', { name: 'Oui, nouveau lien' }).click();
   await page.waitForFunction((ancien) => { const b = document.querySelector('#panel [data-share]'); return b && b.dataset.share !== ancien; }, lien);
-  await page.getByText('Lien de Mamie Jo', { exact: true }).waitFor();
+  await page.locator('.inviteQui strong').filter({ hasText: /^Mamie Jo$/ }).waitFor();
   const lien2 = await page.locator('[data-share]').first().getAttribute('data-share');
   assert.match(lien2, /\?proche=[0-9a-f]{64}$/);
   await b.evaluate(() => LIGNE.relire());
