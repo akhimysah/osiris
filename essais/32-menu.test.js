@@ -1,7 +1,7 @@
 // Le menu de l'œil, rangé par familles (1er décembre 2026), et les abonnements de la maison : Netflix, Disney+.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { demarrer, ouvrirPage } = require('./outils');
+const { demarrer, ouvrirPage, pause } = require('./outils');
 
 let banc;
 before(async () => { banc = await demarrer(); });
@@ -95,4 +95,28 @@ test('chaque tuile porte sa propre mascotte : la planche d’images n’est pas 
     assert.equal(await p.evaluate(async (a) => { const i = new Image(); i.src = a; await i.decode(); return i.naturalWidth > 100; }, adresse), true, id);
   }
   await p.context().close();
+});
+
+test('les mascottes vivent : elles bougent dans le menu, l’une saute de temps en temps, et une tuile se touche toujours', async () => {
+  const p = await ouvrirPage(banc.navigateur, '/?app=1');
+  await p.evaluate(() => { setView(true); go('menu'); });
+  const pose = () => p.evaluate(() => getComputedStyle(document.querySelector('.menu .app i')).transform);
+  await pause(900);
+  const avant = await pose();
+  await pause(700);
+  assert.notEqual(await pose(), avant, 'la mascotte respire');
+  await p.waitForFunction(() => document.querySelector('.menu .app i.saute'), null, { timeout: 9000 });
+  // Toucher une mascotte en plein mouvement ouvre bien son application. (En vue peluche, le premier toucher ne
+  // fait qu'agrandir l'œil : c'est le second qui ouvre.)
+  const tuile = p.locator('#screen .app', { hasText: 'Assistant' });
+  await tuile.click();
+  if (await p.evaluate(() => state.screen) === 'menu') await tuile.click();
+  assert.equal(await p.evaluate(() => state.screen), 'chat');
+  await p.context().close();
+  // Mouvement réduit demandé sur l'appareil : plus aucune animation.
+  const calme = await (await banc.navigateur.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 800 } })).newPage();
+  await calme.goto(require('./outils').LOCAL + '/?app=1');
+  await calme.evaluate(() => { setView(true); go('menu'); });
+  assert.equal(await calme.evaluate(() => getComputedStyle(document.querySelector('.menu .app i')).animationName), 'none');
+  await calme.context().close();
 });

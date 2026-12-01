@@ -248,6 +248,15 @@ function openHome() {
   renderHome();
 }
 // Le menu de l'œil tient sur deux pages de six grandes tuiles, lisibles sur un petit écran rond.
+// Les mascottes vivent : toutes les deux à trois secondes, l'une de celles du menu saute (style.css : mascSaut).
+setInterval(() => {
+  if (state.screen !== 'menu' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const mascottes = [...screen.querySelectorAll('.menu .app i.c-masc, .menu .app i.c-icone')];
+  const elue = mascottes[Math.floor(Math.random() * mascottes.length)];
+  if (!elue || elue.classList.contains('saute')) return;
+  elue.classList.add('saute');
+  setTimeout(() => elue.classList.remove('saute'), 1000);
+}, 2400);
 function openMenu({ page = 0 } = {}) {
   const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const tiles = [

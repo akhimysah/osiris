@@ -1489,3 +1489,27 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .c-icone img.mascImg { border-radius: 0; transform: scale(1.07); }
 .apps i.c-icone { width: 78px; height: 78px; } @media (max-width: 700px) { .apps i.c-icone { width: 72px; height: 72px; } }
 .menu .app i.c-icone { box-shadow: 0 0 0 .5cqw #2e8bff, 0 0 3cqw rgba(46, 139, 255, .7) !important; }
+
+/* ---------- Les mascottes vivent (1er décembre 2026) ----------
+   Dans le menu de l'œil : elles arrivent une à une en rebondissant, respirent chacune à son rythme, regardent autour
+   d'elles dans leur bulle, et de temps en temps l'une d'elles saute (app.js). Sous le doigt, elles s'écrasent.
+   Tout passe par des transformations : rien ne se redessine, même sur un petit appareil. */
+.menu .grid .app:nth-child(1) { --n: 0; } .menu .grid .app:nth-child(2) { --n: 1; } .menu .grid .app:nth-child(3) { --n: 2; }
+.menu .grid .app:nth-child(4) { --n: 3; } .menu .grid .app:nth-child(5) { --n: 4; } .menu .grid .app:nth-child(6) { --n: 5; }
+@keyframes mascArrive { 0% { transform: scale(.15) rotate(-30deg); opacity: 0; } 65% { transform: scale(1.14) rotate(5deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes mascRespire { 0%, 100% { transform: translateY(0) rotate(0) scale(1); } 50% { transform: translateY(-5%) rotate(-2.5deg) scale(1.04); } }
+@keyframes mascRegarde { 0%, 100% { transform: scale(1.12) translate(0, 0); } 18% { transform: scale(1.12) translate(3%, -2%); } 42% { transform: scale(1.16) translate(-3%, 1.5%); } 68% { transform: scale(1.12) translate(2%, 2.5%); } 84% { transform: scale(1.14) translate(-1.5%, -2%); } }
+@keyframes mascSaut { 0%, 100% { transform: translateY(0) scale(1) rotate(0); } 22% { transform: translateY(-26%) scale(1.1, .92) rotate(-8deg); } 44% { transform: translateY(0) scale(.92, 1.08) rotate(0); } 60% { transform: translateY(-10%) scale(1.03) rotate(5deg); } 78% { transform: translateY(0) scale(.98, 1.02); } }
+.menu .app i.c-masc, .menu .app i.c-icone { animation: mascArrive .55s cubic-bezier(.3, 1.4, .5, 1) both, mascRespire 3.4s ease-in-out infinite; animation-delay: calc(var(--n, 0) * 70ms), calc(.62s + var(--n, 0) * 310ms); will-change: transform; }
+.menu .app i.c-masc > *, .menu .app i.c-icone > * { animation: mascRegarde 6.5s ease-in-out infinite; animation-delay: calc(var(--n, 0) * -1100ms); }
+.menu .app i.c-masc.saute, .menu .app i.c-icone.saute { animation: mascSaut .95s cubic-bezier(.3, 1.2, .5, 1); }
+.menu .app:active i.c-masc, .menu .app:active i.c-icone { animation: none; transform: scale(.84); transition: transform .08s; }
+.menu .app { -webkit-tap-highlight-color: transparent; }
+/* Sur l'accueil et dans la liste des applications : elles flottent doucement, chacune décalée de sa voisine. */
+.apps i.c-masc, .apps i.c-icone { animation: mascRespire 4.2s ease-in-out infinite; }
+.apps > :nth-child(3n+2) i { animation-delay: -1.3s; } .apps > :nth-child(3n) i { animation-delay: -2.6s; } .apps > :nth-child(2n) i { animation-duration: 4.9s; }
+.apps button:hover i.c-masc, .apps a:hover i.c-masc, .apps button:active i.c-masc, .apps button:hover i.c-icone, .apps button:active i.c-icone { animation: none; transform: scale(1.1) rotate(-4deg); }
+/* Dans l'œil, la mascotte qui annonce quelque chose respire et se balance, au lieu de monter et descendre seulement. */
+@keyframes mascAnnonce { 0%, 100% { transform: translateY(0) rotate(0) scale(1); } 30% { transform: translateY(-1.8cqw) rotate(-3deg) scale(1.03); } 62% { transform: translateY(-.6cqw) rotate(2.5deg) scale(1.015); } }
+.screen img.mediaMasc { animation: mascAnnonce 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .menu .app i, .menu .app i > *, .apps i, .screen img.mediaMasc { animation: none !important; } }
