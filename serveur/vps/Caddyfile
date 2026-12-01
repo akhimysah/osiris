@@ -7,6 +7,10 @@ srv2187348.hstgr.cloud {
 	root * /var/www/beyabears
 
 	handle /functions/v1/* {
+		# Certaines fonctions (la traduction en direct) ne répondent qu'aux adresses connues du site. Une page de CE
+		# site leur est présentée sous l'adresse connue ; une page venue d'ailleurs garde la sienne, et reste refusée.
+		@dIci header Origin https://srv2187348.hstgr.cloud
+		request_header @dIci Origin https://akhimysah.github.io
 		reverse_proxy https://bhvnhgyutxtbfydersda.supabase.co {
 			header_up Host bhvnhgyutxtbfydersda.supabase.co
 		}

@@ -106,7 +106,10 @@ const TRAD = (() => {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.jeton) return j;
-    const code = j.erreur === 'quota' && j.membre === false ? 'quota_club' : j.erreur || 'serveur';
+    // Sans cercle (visiteur, ou invité par un lien) : la traduction n'est pas ouverte, et on le dit tel quel
+    // plutôt que de parler d'un essai « déjà utilisé ».
+    const sansCercle = moi.role === 'visiteur' || moi.role === 'invite';
+    const code = j.erreur === 'quota' && j.membre === false ? (sansCercle ? 'cercle' : 'quota_club') : j.erreur || 'serveur';
     throw Object.assign(new Error(code), { code });
   }
 
@@ -146,7 +149,7 @@ const TRAD = (() => {
   function echec(erreur) {
     const code = erreur?.code || erreur?.message;
     arreter();
-    dire(code === 'quota' || code === 'quota_club' ? code : code === 'cle_absente' ? 'bientot' : 'erreur');
+    dire(code === 'quota' || code === 'quota_club' || code === 'cercle' ? code : code === 'cle_absente' ? 'bientot' : 'erreur');
   }
 
   function demarrer(remote, element) {
