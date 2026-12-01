@@ -262,6 +262,7 @@
     "Vous avez demandé cet e-mail depuis un autre écran, comme l’application BeyaBear’s ? Recopiez le nombre qu’il affiche pour le connecter aussi.": ["Did you ask for this e-mail from another screen, such as the BeyaBear’s app? Type the number it shows to sign it in too.", "¿Pediste este correo desde otra pantalla, como la aplicación BeyaBear’s? Escribe el número que muestra para conectarla también."],
     "Nombre affiché sur l’autre écran": ["Number shown on the other screen", "Número que muestra la otra pantalla"],
     "Nombre à deux chiffres": ["Two-digit number", "Número de dos cifras"],
+    "Parlez-lui comme à quelqu’un : une question, une idée de repas, une histoire, une explication. Il répond à voix haute.": ["Talk to it as you would to someone: a question, a meal idea, a story, an explanation. It answers out loud.", "Háblale como a una persona: una pregunta, una idea de comida, un cuento, una explicación. Responde en voz alta."],
     "YouTube dans l’œil": ["YouTube in the eye", "YouTube en el ojo"],
     "Chercher une vidéo (ex. comptines)": ["Search for a video (e.g. nursery rhymes)", "Buscar un vídeo (p. ej. canciones infantiles)"],
     "Chercher sur YouTube": ["Search on YouTube", "Buscar en YouTube"],

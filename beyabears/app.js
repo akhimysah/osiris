@@ -856,7 +856,7 @@ function openChat() {
 }
 function renderChat() {
   panel.innerHTML = `${backButton}<h2>Assistant</h2>
-    ${state.assistant ? '' : '<p class="notice"><strong>Mode démonstration.</strong> BeyaBear’s répond ici avec quelques réponses et histoires intégrées. La conversation libre, sur n’importe quel sujet, s’active quand l’assistant est branché (voir README).</p>'}
+    <p class="muted">Parlez-lui comme à quelqu’un : une question, une idée de repas, une histoire, une explication. Il répond à voix haute.</p>
     <div class="talk" id="talk">${state.talk.map((m) => `<div class="${m.role}">${esc(m.content)}</div>`).join('')}</div>
     <div class="row"><button class="btn" data-listen type="button">${ICON.mic}Parler</button><button class="btn light" id="quiet" type="button">Silence</button></div>
     <form class="line" id="chatForm"><input name="text" maxlength="500" required placeholder="Ou écrivez ici…" aria-label="Message pour BeyaBear’s" autocomplete="off"><button class="btn">Envoyer</button></form>`;
@@ -928,6 +928,26 @@ const CHAT_ERRORS = {
   cle_invalide: 'La clé de l’assistant est refusée.',
   trop_de_demandes: 'Trop de demandes pour l’instant. Réessayez dans une minute.',
 };
+// L'assistant en ligne : une vraie IA, par la fonction « assistant » du serveur (la clé reste là-bas). Deux essais
+// si elle est momentanément saturée ; en dernier recours, les réponses et histoires intégrées.
+async function assistantReply(text) {
+  const messages = state.talk.slice(-12).map(({ role, content }) => ({ role, content }));
+  const maintenant = new Date().toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  for (let essai = 0; essai < 2; essai++) {
+    try {
+      const r = await fetch(COMPTE.FONCTIONS + '/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: COMPTE.CLE, Authorization: 'Bearer ' + COMPTE.CLE },
+        body: JSON.stringify({ messages, maintenant }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.reply) return { reply: data.reply };
+      if (r.status === 400 || r.status === 429) break;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+  return builtInReply(text);
+}
 async function ask(text) {
   if (call.role || call.busy || GROUPE.actif) return toast('Dites « raccroche » pour terminer l’appel.');
   if (state.incoming) return;
@@ -947,7 +967,7 @@ async function ask(text) {
     await serverReady;
     const { reply } = state.assistant
       ? await api('api/chat', { device: deviceId, messages: state.talk.slice(-12).filter((m, i, list) => i > 0 || m.role === 'user') })
-      : await builtInReply(text);
+      : await assistantReply(text);
     const story = /\b(histoire|conte)\b/.test(plain(text));
     state.talk.push({ role: 'assistant', content: reply });
     if (state.screen !== 'chat' || run !== speechRun) return;
