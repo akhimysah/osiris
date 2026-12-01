@@ -107,11 +107,12 @@ ICON.ecrits = '<img class="mascImg" src="m/messages.webp?v=2" alt="">'; // la ma
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
-// WhatsApp garde sa mascotte au téléphone ; Netflix, Disney+ et Famille portent les icônes fournies par le fondateur
-// (des carrés arrondis, montrés en entier).
+// WhatsApp garde sa mascotte au téléphone. Netflix et Disney+ portent les icônes fournies par le fondateur, des
+// carrés arrondis montrés en entier ; Famille porte la sienne dans un rond, comme les autres mascottes.
 ICON.waTrait = ICON.whatsapp; // le pictogramme au trait reste pour les boutons
 ICON.whatsapp = '<img class="mascImg" src="m/whatsapp.webp" alt="">'; APPS.find(([id]) => id === 'whatsapp')[2] = 'c-masc';
-for (const id of ['netflix', 'disney', 'groupe']) { ICON[id] = `<img class="mascImg" src="m/${id}.webp?v=1" alt="">`; APPS.find((app) => app[0] === id)[2] = 'c-icone'; }
+for (const id of ['netflix', 'disney']) { ICON[id] = `<img class="mascImg" src="m/${id}.webp?v=1" alt="">`; APPS.find((app) => app[0] === id)[2] = 'c-icone'; }
+ICON.groupe = '<img class="mascImg" src="m/groupe.webp?v=2" alt="">'; APPS.find((app) => app[0] === 'groupe')[2] = 'c-masc';
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
 const newTab = (url) => (/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : '');
 const externalTile = ([, label, color, icon, url], cls = '') => `<a class="${cls}" href="${url}"${newTab(url)}><i class="${color}">${ICON[icon]}</i>${label}</a>`;
