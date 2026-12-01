@@ -1458,3 +1458,7 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .yt.ytLecture .eoBas { position: relative; z-index: 2; }
 .yt.ytLecture .eoBtn { background: #000a; box-shadow: 0 0 0 .5cqw #ffffff55; }
 .say.assist.m-youtube .mediaMasc { box-shadow: 0 0 0 .7cqw #fff3, 0 0 6cqw #ff4d4d99; } .say.assist.m-youtube::before { filter: hue-rotate(150deg) saturate(1.3); }
+
+/* WhatsApp depuis l'œil (whatsapp.js) */
+.c-wa { background: linear-gradient(#57d98a, #128c4a); }
+.eoPers.waPers b { background: linear-gradient(140deg, #57d98a, #128c4a); } .eoBtn.waOuvrir { background: #1faf4b; box-shadow: 0 0 4cqw #1faf4b99; overflow: hidden; }

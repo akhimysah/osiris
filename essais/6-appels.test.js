@@ -59,19 +59,20 @@ test('visiteur sans compte : l’écran Appels propose la connexion, les autres 
   await fermer(page);
 });
 
-test('tout se passe dans BeyaBear’s : aucune tuile ni aucun bouton n’ouvre WhatsApp, et aucun numéro de téléphone n’est demandé', async () => {
+test('le cercle ne demande aucun numéro de téléphone et n’ouvre pas WhatsApp ; la musique reste celle de BeyaBear’s', async () => {
   const page = await pageParent();
   assert.equal(await page.locator('#contactForm input[name="phone"]').count(), 0);
   assert.equal(await page.locator('a[href*="wa.me"], a[href^="whatsapp"], a[href*="whatsapp.com"], [data-go="whatsapp"], [data-wa]').count(), 0);
   assert.match(await page.locator('#startCall').textContent(), /^Appeler avec un lien$/);
   await page.evaluate(() => { localStorage.setItem('boozzo.phones', '{"x":"33600000000"}'); go('menu'); });
-  assert.equal(await page.locator('#screen a.app, #screen [data-go="whatsapp"]').count(), 0, 'le menu de l’œil ne contient que des applications maison');
+  assert.equal(await page.locator('#screen a.app').count(), 0, 'aucune tuile du menu n’est un lien vers l’extérieur');
   assert.equal(await page.locator('#screen .app').count() > 0, true);
   // La musique : la tuile s'appelle « Musique », joue les morceaux de BeyaBear's, et n'ouvre aucun autre service.
   const tuiles = [];
   for (let i = 0; i < 6; i++) { tuiles.push(...await page.locator('#screen .app').allTextContents()); await page.evaluate(() => openMenu({ page: state.menuPage + 1 })); }
   assert.equal(tuiles.includes('Musique'), true);
-  assert.equal(tuiles.some((t) => /spotify|whatsapp/i.test(t)), false);
+  assert.equal(tuiles.some((t) => /spotify/i.test(t)), false);
+  assert.equal(tuiles.includes('WhatsApp'), true, 'WhatsApp est revenu le 1er décembre 2026, à la demande du fondateur');
   await page.evaluate(() => go('music'));
   await page.locator('#panel .musList button').first().waitFor();
   assert.equal(await page.locator('#panel a[href^="http"]').count(), 0);
