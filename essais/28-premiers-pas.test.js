@@ -161,3 +161,35 @@ test('en anglais : le guide et le bandeau sont traduits', async () => {
   await page.getByText('Invite a first member').waitFor();
   await contexte.close();
 });
+
+test('relier la peluche avec un QR code : l’organisateur le fait apparaître, l’appareil qui l’ouvre devient la peluche sans rien taper', async () => {
+  await vider(vide, moi);
+  await rpc(vide, 'ajouter_proche', { p_prenom: 'Mamie' }, moi);
+  const page = await organisateur();
+  await page.locator('.pas [data-plush-lien]').click();
+  const code = page.locator('.invite', { hasText: 'QR code de la peluche' });
+  await code.waitFor();
+  assert.equal(await code.locator('svg.qr').count(), 1);
+  const adresse = await code.locator('[data-share]').getAttribute('data-share');
+  assert.match(adresse, /\?app=1#peluche=[0-9a-f-]{36}\.[^.#&\s]{20,}$/);
+  // Le guide est terminé : la peluche existe.
+  await page.waitForFunction(() => !document.querySelector('.pas'));
+
+  // L'appareil de la peluche : un navigateur neuf, sans compte. Il ouvre le lien du QR code.
+  const peluche = await ouvrir('/vide-pas-encore');
+  await peluche.goto(adresse + '&go=call'.replace('&go=call', ''));
+  await peluche.getByText('Cet appareil est maintenant la peluche.').waitFor();
+  assert.ok(!(await peluche.evaluate(() => location.href)).includes('peluche='), 'le secret ne reste pas dans l’adresse');
+  assert.equal(await peluche.evaluate(() => LIGNE.moi().role), 'peluche');
+  await peluche.evaluate(() => go('call'));
+  await peluche.locator('#panel button[data-contact]', { hasText: 'Mamie' }).waitFor();
+  // Rechargée, elle reste la peluche.
+  await peluche.reload();
+  assert.equal(await peluche.evaluate(() => LIGNE.moi().role), 'peluche');
+
+  // Un lien de peluche collé derrière le lien d'un membre n'en fait pas une peluche.
+  const membre = await ouvrir('/?proche=' + 'a'.repeat(64) + adresse.slice(adresse.indexOf('#')));
+  await pause(500);
+  assert.equal(await membre.evaluate(() => localStorage.getItem('boozzo.peluche')), null);
+  await Promise.all([page, peluche, membre].map((p) => p.context().close()));
+});

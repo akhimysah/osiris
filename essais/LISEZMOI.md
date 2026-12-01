@@ -53,3 +53,10 @@ technique, le type d'appareil, le site ; rien en local) : `select * from beya.in
 `27-audit.test.js` ouvre de vraies sessions pour le compte d'essai n° 1 (la fonction `connexion` fabrique un jeton
 de connexion sans envoyer d'e-mail). Le dernier essai fait passer une liaison par le relais vidéo installé sur
 le serveur du site (`serveur/vps/relais.sh`) : il échoue si ce relais est arrêté.
+
+## Démonstration prête à l'emploi
+
+`node essais/demo.js <adresse du site> <fichier.html>` refait le cercle de démonstration (compte
+`demo@essais.beyabears.invalid`, au Club, même mot de passe que les comptes d'essai) et écrit une page avec trois
+QR codes : la peluche, Mamie, Papa. On en scanne un par appareil, sans compte ni e-mail. La page contient les liens
+d'accès de ce cercle : elle reste sur l'ordinateur, jamais dans le dépôt. Chaque lancement remplace les liens.

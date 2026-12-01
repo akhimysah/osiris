@@ -11,6 +11,19 @@ const LIGNE = (() => {
   const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem('boozzo.' + cle)) ?? defaut; } catch { return defaut; } };
   const client = COMPTE.client;
 
+  // Relier la peluche en ouvrant un lien, ou en scannant son QR code : après le #, il porte l'identifiant et le
+  // secret que le serveur vient de délivrer à l'organisateur. Ce qui suit le # ne part jamais vers un serveur ;
+  // aussitôt lu, c'est gardé sur l'appareil et retiré de l'adresse. Rien à taper, aucun compte sur la peluche.
+  const liaison = !jeton && !appelInvite && /^#peluche=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([^.#&\s]{20,200})$/i.exec(location.hash);
+  let reliee = false;
+  if (liaison) {
+    try {
+      localStorage.setItem('boozzo.peluche', JSON.stringify({ id: liaison[1].toLowerCase(), secret: decodeURIComponent(liaison[2]) }));
+      reliee = true;
+    } catch {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  }
+
   function moi() {
     if (jeton) return { role: 'proche', jeton };
     if (appelInvite) return { role: 'invite', appel: appelInvite };
@@ -182,5 +195,5 @@ const LIGNE = (() => {
     }
   }
 
-  return { moi, etat, relire, arreter, surSonnerie, sonner, annuler, repondre, ouvrirAppel, fermerAppel, canalAppel, serveursIce };
+  return { moi, etat, relire, arreter, surSonnerie, sonner, annuler, repondre, ouvrirAppel, fermerAppel, canalAppel, serveursIce, reliee };
 })();

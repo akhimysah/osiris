@@ -122,6 +122,7 @@ const state = {
   handled: '', // dernier appel entrant accepté ou refusé
   me: null, // côté proche : sa fiche
   newContact: null, // proche dont on affiche le lien : { id, name, jeton }
+  newPlush: '', // lien de la peluche qu'on vient de créer, montré une fois en QR code
   family: null, // famille du parent connecté, ou proches que la peluche peut appeler
   renaming: '', // proche en cours de renommage
   relink: '', // proche dont on confirme le nouveau lien
@@ -1244,7 +1245,12 @@ function renderCall() {
       ${
         state.asPlush
           ? `<div class="invite"><p><strong>Faire de cet appareil la peluche ?</strong></p><p class="muted">Il pourra appeler vos proches et recevoir leurs appels, sans pouvoir modifier la liste. Votre session de parent se fermera sur cet appareil.</p><div class="row"><button class="btn" type="button" data-plush="yes">Oui, c’est la peluche</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>`
-          : `<div class="row"><button class="btn" type="button" data-plush="ask" ${busy}>Cet appareil est la peluche de ${esc(child || 'mon enfant')}</button></div><p class="muted">À faire sur l’appareil placé dans la peluche, pas sur votre téléphone. La peluche est facultative.</p>`
+          : `${state.newPlush ? `<div class="invite"><p><strong>QR code de la peluche</strong></p>${qrSvg(state.newPlush)}
+               <p class="muted">Scannez-le avec l’appareil glissé dans la peluche : il devient la peluche, sans rien taper. Ce code ne s’affiche qu’une fois.</p>
+               <div class="row"><button class="btn light" data-share="${esc(state.newPlush)}" type="button">Envoyer le lien</button></div></div>` : ''}
+             <div class="row"><button class="btn" type="button" data-plush-lien ${busy}>Relier la peluche avec un QR code</button></div>
+             <p class="muted">Le plus simple : le QR code s’affiche ici, vous le scannez avec l’appareil de la peluche. La peluche est facultative.</p>
+             <div class="row"><button class="btn light" type="button" data-plush="ask" ${busy}>Cet appareil est la peluche de ${esc(child || 'mon enfant')}</button></div><p class="muted">À faire sur l’appareil placé dans la peluche, pas sur votre téléphone.</p>`
       }
       ${linkCall}${tools}`;
     } else if (me.role === 'peluche') {
@@ -1717,6 +1723,16 @@ async function newLink(id) {
   renderCall();
 }
 // Cet appareil devient la peluche : il reçoit son propre accès, réduit, et la session du parent se ferme ici.
+// La peluche se relie en scannant un QR code : l'organisateur le fait apparaître ici, sur son téléphone.
+async function linkPlush() {
+  try {
+    const plush = await COMPTE.designerPeluche(uuid(), 'BeyaBear’s');
+    state.newPlush = `${pageUrl}?app=1#peluche=${plush.id}.${encodeURIComponent(plush.secret)}`;
+  } catch (error) {
+    toast(error.message);
+  }
+  await loadFamily();
+}
 async function becomePlush() {
   state.asPlush = false;
   try {
@@ -1937,6 +1953,7 @@ document.addEventListener('click', (event) => {
   if (data.relink) return (state.relink = data.relink), (state.renaming = ''), renderCall();
   if (data.relinkYes) return newLink(data.relinkYes);
   if ('cancel' in data) return (state.renaming = state.relink = ''), (state.asPlush = false), renderCall();
+  if ('plushLien' in data) return linkPlush();
   if (data.plush) return data.plush === 'yes' ? becomePlush() : ((state.asPlush = true), renderCall());
   if (data.unplush) return removePlush(data.unplush);
   if (data.forget) return forgetContact(data.forget);
@@ -2054,6 +2071,7 @@ const serverReady = api('api/config')
   });
 
 applyColor();
+if (LIGNE.reliee) setTimeout(() => toast('Cet appareil est maintenant la peluche.'), 600);
 document.body.classList.toggle('kiosk', kiosk);
 document.body.classList.toggle('guest', guestMode);
 if (guestMode) $('.brand').href = location.href;

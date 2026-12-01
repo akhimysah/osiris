@@ -94,8 +94,8 @@ const PAS = (() => {
       return `<p class="muted">Mamie, Papi, un oncle, une amie : chaque membre reçoit un lien et n’installe rien.</p>
         <div class="row"><button class="btn" type="button" data-pas="membre">Ajouter un membre</button></div>`;
     }
-    return `<p class="muted">Sur l’appareil glissé dans la peluche : ouvrez BeyaBear’s, connectez-vous avec le même e-mail, puis touchez « Cet appareil est la peluche ».</p>
-      <div class="row"><button class="btn light" type="button" data-pas="peluche">Voir où toucher</button><button class="btn light" type="button" data-pas="masquer">Je n’ai pas encore la peluche</button></div>`;
+    return `<p class="muted">Faites apparaître le QR code de la peluche, puis scannez-le avec l’appareil glissé dedans : rien à taper.</p>
+      <div class="row"><button class="btn" type="button" data-plush-lien>Relier la peluche avec un QR code</button><button class="btn light" type="button" data-pas="masquer">Je n’ai pas encore la peluche</button></div>`;
   }
   function invitation() {
     if (installee() || dansUneAppli() || lire('installer') === 'non') return '';
@@ -171,7 +171,6 @@ const PAS = (() => {
     if (!action) return;
     if (action === 'masquer') { ecrire('pas', famille()); redessiner(); }
     if (action === 'membre') montrer('#contactForm input[name="name"]', true);
-    if (action === 'peluche') montrer('[data-plush]', false);
     if (action === 'plus-tard') { ecrire('installer', 'non'); redessiner(); }
     if (action === 'installer' && invite) {
       const demande = invite;
