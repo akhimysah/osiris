@@ -44,9 +44,11 @@ main { max-width: 1040px; margin: 0 auto; padding: 8px 16px 48px; display: grid;
    l'écran rond de chaque photo : position et taille mesurées sur l'image. */
 .stage, .l-bear { --pl-ratio: 900 / 1298; --eye-l: 31.68%; --eye-t: 24.25%; --eye-w: 38.31%; }
 .stage[data-look="verte"] { --pl-ratio: 900 / 1132; --eye-l: 36.64%; --eye-t: 23.67%; --eye-w: 32.53%; }
+.stage[data-look="facteur"] { --pl-ratio: 900 / 1328; --eye-l: 32.67%; --eye-t: 25.54%; --eye-w: 38%; }
 .plushBox { position: relative; width: 100%; max-width: 460px; aspect-ratio: var(--pl-ratio); overflow: hidden; }
 .plushSwap { position: absolute; right: 3%; bottom: 3%; z-index: 2; display: flex; gap: 5px; padding: 9px 11px; border-radius: 999px; background: #ffffffe6; box-shadow: 0 6px 18px rgba(8, 28, 80, .25); }
-.plushSwap i { width: 14px; height: 14px; border-radius: 50%; background: #1c3fa8; } .plushSwap i + i { background: #2e9b4f; }
+.plushSwap i { width: 14px; height: 14px; border-radius: 50%; background: #1c3fa8; opacity: .45; } .plushSwap i + i { background: #2e9b4f; } .plushSwap i + i + i { background: #7fb2e6; }
+.stage[data-look="bleue"] .plushSwap i:nth-child(1), .stage[data-look="verte"] .plushSwap i:nth-child(2), .stage[data-look="facteur"] .plushSwap i:nth-child(3) { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px currentColor; color: #081c50; }
 .stage.eyeView .plushSwap, body.kiosk .plushSwap, body.guest .plushSwap { display: none; }
 .plush { position: absolute; width: 100%; height: 100%; left: 0; top: 0; object-fit: cover; pointer-events: none; user-select: none; }
 .eye { position: absolute; left: var(--eye-l); top: var(--eye-t); width: var(--eye-w); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #0b1410; container-type: size; cursor: pointer; isolation: isolate; }
@@ -1513,3 +1515,16 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 @keyframes mascAnnonce { 0%, 100% { transform: translateY(0) rotate(0) scale(1); } 30% { transform: translateY(-1.8cqw) rotate(-3deg) scale(1.03); } 62% { transform: translateY(-.6cqw) rotate(2.5deg) scale(1.015); } }
 .screen img.mediaMasc { animation: mascAnnonce 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .menu .app i, .menu .app i > *, .apps i, .screen img.mediaMasc { animation: none !important; } }
+
+/* WhatsApp et l'œil (whatsapp.js) : la mascotte accueille en haut, rien en bas (c'est la place de la touche du clavier) */
+.waTete { display: flex; align-items: center; justify-content: center; gap: 2.2cqw; align-self: end; padding-bottom: 1cqw; }
+.screen .eo .waTete img { position: static; width: 11cqw; height: 11cqw; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 .5cqw #1faf4b; }
+.eo.waVide .eoCentre { display: grid; justify-items: center; gap: 0; }
+.screen .eo img.waMasc { position: static; width: 30cqw; height: 30cqw; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 .8cqw #1faf4b, 0 0 6cqw #1faf4b99; animation: mascAnnonce 3.2s ease-in-out infinite; }
+.waGros { margin-top: 3.4cqw; padding: 2.6cqw 6.5cqw; border-radius: 99cqw; background: #1faf4b; color: #fff; font-size: 5cqw; font-weight: 800; box-shadow: 0 0 5cqw #1faf4b99; }
+.waGros:active, .eoPers.waPers:active { transform: scale(.94); }
+/* Pendant l'attente d'un appel lancé depuis WhatsApp : le bouton vert qui envoie l'invitation, au milieu de l'œil */
+.screen a.waDansOeil { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 2cqw; padding: 2.4cqw 5cqw; border-radius: 99cqw; background: #1faf4b; color: #fff; font-size: 4.6cqw; font-weight: 800; text-decoration: none; white-space: nowrap; box-shadow: 0 0 6cqw #1faf4bcc; }
+.screen a.waDansOeil svg { width: 5.4cqw; height: 5.4cqw; flex: 0 0 auto; }
+.btn.waEnvoi { background: #1faf4b; border-color: #1faf4b; color: #fff; } .waListe .waEcrire { flex: 0 0 auto; padding: 10px 14px; font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) { .screen .eo img.waMasc { animation: none; } }

@@ -109,6 +109,7 @@ ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
 // WhatsApp garde sa mascotte au téléphone ; Netflix, Disney+ et Famille portent les icônes fournies par le fondateur
 // (des carrés arrondis, montrés en entier).
+ICON.waTrait = ICON.whatsapp; // le pictogramme au trait reste pour les boutons
 ICON.whatsapp = '<img class="mascImg" src="m/whatsapp.webp" alt="">'; APPS.find(([id]) => id === 'whatsapp')[2] = 'c-masc';
 for (const id of ['netflix', 'disney', 'groupe']) { ICON[id] = `<img class="mascImg" src="m/${id}.webp?v=1" alt="">`; APPS.find((app) => app[0] === id)[2] = 'c-icone'; }
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
@@ -1231,7 +1232,7 @@ function renderCall() {
     // Le lien de l'appel, à envoyer par le partage du téléphone : le proche le touche et l'appel démarre.
     const invite =
       !guestMode && !call.ring && call.role === 'eye' && !call.connected
-        ? `<div class="row"><button class="btn" data-share="${esc(callLink())}" type="button">${ICON.chat}Envoyer le lien</button></div>
+        ? `<div class="row">${call.wa ? `<a class="btn waEnvoi" href="${esc(waInvite())}" target="_blank" rel="noopener">${ICON.waTrait}Envoyer${call.wa.name ? ' à <span data-brut>' + esc(call.wa.name) + '</span>' : ''} par WhatsApp</a>` : ''}<button class="btn${call.wa ? ' light' : ''}" data-share="${esc(callLink())}" type="button">${ICON.chat}${call.wa ? 'Autre envoi' : 'Envoyer le lien'}</button></div>
            <p class="muted"><strong>Après l’envoi, revenez sur cette page</strong> : c’est ici que l’appel arrive. Dès que votre proche touche le lien, son visage apparaît dans l’œil. Il peut aussi scanner ce code.</p>${qrSvg(callLink())}`
         : '';
     body = `<p><strong>${esc(call.status)}</strong></p>
@@ -1362,7 +1363,11 @@ const signal = (type, sdp) => call.line?.envoyer(type, sdp);
 const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() => {});
 
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
-async function startCall(role, { callId = '', contact = null, libre = false } = {}) {
+// L'invitation prête à partir dans WhatsApp : le proche touche le lien, et son visage apparaît dans l'œil.
+// Avec un numéro, sa conversation s'ouvre ; sans numéro, WhatsApp demande à qui l'envoyer.
+const waInvite = () => `https://wa.me/${call.wa?.phone || ''}?text=${encodeURIComponent(`Appel vidéo BeyaBear’s : touche ce lien pour me rejoindre. ${callLink()}`)}`;
+// wa : la personne à inviter par WhatsApp ({ name, phone }), ou {} pour choisir dans WhatsApp (whatsapp.js).
+async function startCall(role, { callId = '', contact = null, libre = false, wa = null } = {}) {
   if (call.role || call.busy || GROUPE.actif) return;
   MSG.annuler();
   MSG.stopLecture();
@@ -1409,7 +1414,7 @@ async function startCall(role, { callId = '', contact = null, libre = false } = 
     if (run !== call.run) return;
     const line = await LIGNE.canalAppel(id, (message) => call.id === id && onSignal(message));
     if (run !== call.run) return line.fermer();
-    Object.assign(call, { id, role, line, ice, busy: false, connected: false, muted: false, ring: '', offerAt: 0, deadline: Date.now() + 120000, failure: 'BeyaBear’s ne répond pas. Demandez un nouveau lien.' });
+    Object.assign(call, { id, role, line, ice, wa, busy: false, connected: false, muted: false, ring: '', offerAt: 0, deadline: Date.now() + 120000, failure: 'BeyaBear’s ne répond pas. Demandez un nouveau lien.' });
     resetDiag();
     diag.relay = true;
     if (role === 'guest') {
@@ -1443,6 +1448,8 @@ async function startCall(role, { callId = '', contact = null, libre = false } = 
   const waiting = role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}…` : 'En attente de ton proche';
   if (role === 'eye' && kiosk && !call.ring) screen.innerHTML = qrSvg(callLink());
   else showLocalInEye(waiting);
+  // Appel lancé depuis WhatsApp : dans l'œil, un bouton vert envoie l'invitation, sans passer par le panneau.
+  if (call.wa) screen.insertAdjacentHTML('beforeend', `<a class="waDansOeil" href="${esc(waInvite())}" target="_blank" rel="noopener" data-brut>${ICON.waTrait}<span>${esc(call.wa.name || 'WhatsApp')}</span></a>`);
   setCallStatus(role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}… ça sonne.` : 'Appel ouvert. Envoyez le lien, puis revenez sur cette page.');
 }
 // Côté invité : redemande à entrer tant que la liaison n'est pas en route, puis renonce passé le délai.
@@ -1689,7 +1696,7 @@ function endCall(sendBye = true, show = true) {
   TRAD.arreter();
   MASC.arreter();
   call.tradPeer = false;
-  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, status: 'Appel terminé.' });
+  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, wa: null, status: 'Appel terminé.' });
   screen.replaceChildren();
   keepAwake(false);
   if (show && state.screen === 'call') renderCall();
@@ -2133,8 +2140,8 @@ const serverReady = api('api/config')
   });
 
 applyColor();
-// Deux peluches à montrer, la bleue et la verte : un bouton passe de l'une à l'autre, le choix reste sur l'appareil.
-const LOOKS = { bleue: 'peluche-bleue.webp?v=1', verte: 'peluche-verte.webp?v=1' };
+// Trois peluches à montrer (la bleue, la verte, le facteur) : un bouton passe de l'une à la suivante, le choix reste sur l'appareil.
+const LOOKS = { bleue: 'peluche-bleue.webp?v=1', verte: 'peluche-verte.webp?v=1', facteur: 'peluche-facteur.webp?v=1' };
 function setLook(name) {
   const look = LOOKS[name] ? name : 'bleue';
   stage.dataset.look = look;
@@ -2143,7 +2150,7 @@ function setLook(name) {
   store.set('look', look);
 }
 setLook(store.get('look', 'bleue'));
-$('#plushSwap')?.addEventListener('click', (event) => { event.stopPropagation(); setLook(stage.dataset.look === 'bleue' ? 'verte' : 'bleue'); });
+$('#plushSwap')?.addEventListener('click', (event) => { event.stopPropagation(); const noms = Object.keys(LOOKS); setLook(noms[(noms.indexOf(stage.dataset.look) + 1) % noms.length]); });
 if (LIGNE.reliee) setTimeout(() => toast('Cet appareil est maintenant la peluche.'), 600);
 document.body.classList.toggle('kiosk', kiosk);
 document.body.classList.toggle('guest', guestMode);

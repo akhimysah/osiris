@@ -59,7 +59,7 @@ test('Netflix et Disney+ : un gros bouton dans l’œil ouvre le service avec l�
   await p.context().close();
 });
 
-test('la peluche se voit en entier : deux photos, la bleue et la verte, l’œil calé sur leur écran rond ; le choix est gardé', async () => {
+test('la peluche se voit en entier : trois photos (la bleue, la verte, le facteur), l’œil calé sur leur écran rond ; le choix est gardé', async () => {
   const p = await ouvrirPage(banc.navigateur, '/?app=1');
   await p.evaluate(() => setView(false));
   const photo = p.locator('#stage img.plush');
@@ -72,8 +72,17 @@ test('la peluche se voit en entier : deux photos, la bleue et la verte, l’œil
   await p.click('#plushSwap');
   assert.match(await photo.getAttribute('src'), /^peluche-verte\.webp/);
   proche(await mesure(), [0.366, 0.237, 0.325, 1]);
+  // La troisième : le facteur. Puis on revient à la bleue.
+  await p.click('#plushSwap');
+  assert.match(await photo.getAttribute('src'), /^peluche-facteur\.webp/);
+  await p.waitForFunction(() => document.querySelector('#stage img.plush').naturalWidth === 900 && document.querySelector('#stage img.plush').complete);
+  proche(await mesure(), [0.327, 0.255, 0.38, 1]);
+  assert.equal(await p.locator('#plushSwap i').count(), 3);
   await p.reload();
-  assert.equal(await p.evaluate(() => document.querySelector('#stage').dataset.look), 'verte');
+  assert.equal(await p.evaluate(() => document.querySelector('#stage').dataset.look), 'facteur');
+  await p.evaluate(() => setView(false));
+  await p.click('#plushSwap');
+  assert.equal(await p.evaluate(() => document.querySelector('#stage').dataset.look), 'bleue');
   // L'œil agrandi ne montre plus la photo ni le bouton.
   await p.evaluate(() => setView(true));
   assert.equal(await p.locator('#plushSwap').isVisible(), false);

@@ -1,8 +1,8 @@
-// WhatsApp depuis l'œil. Remis le 1er décembre 2026 à la demande du fondateur : c'est ce que tout le monde connaît.
-// WhatsApp interdit qu'on l'affiche à l'intérieur d'une autre page (son site répond « X-Frame-Options: DENY »), et
-// n'offre aucun lecteur à intégrer comme le fait YouTube. On fait donc le plus direct possible : dans l'œil, un
-// rond par personne ; on le touche, et le vrai WhatsApp s'ouvre sur sa conversation, d'où l'on écrit ou l'on
-// appelle en vidéo. Les numéros restent sur l'appareil. Chargé après youtube.js, avant app.js.
+// WhatsApp et l'œil. Remis le 1er décembre 2026 à la demande du fondateur, « comme avant » : on appelle en vidéo
+// DANS l'œil de BeyaBear's, et c'est WhatsApp qui porte l'invitation. On touche une personne : l'appel s'ouvre dans
+// l'œil, WhatsApp reçoit un message tout prêt avec le lien ; le proche le touche, et son visage apparaît dans l'œil.
+// WhatsApp lui-même ne peut pas s'afficher dans l'œil (son site répond « X-Frame-Options: DENY ») : pour écrire, on
+// ouvre sa conversation dans WhatsApp. Les numéros restent sur l'appareil. Chargé après youtube.js, avant app.js.
 
 const WHATSAPP = (() => {
   const MAX = 12;
@@ -22,38 +22,48 @@ const WHATSAPP = (() => {
   function partir(adresse) {
     if (/^https:/.test(adresse)) { if (!window.open(adresse, '_blank', 'noopener')) location.href = adresse; } else location.href = adresse;
   }
+  // L'appel vidéo dans l'œil : BeyaBear's ouvre l'appel, puis propose d'envoyer l'invitation par WhatsApp
+  // (un bouton vert dans l'œil et dans le panneau : app.js, startCall). Sans compte, c'est un appel par lien ponctuel.
+  function appeler(personne) {
+    return startCall('eye', { libre: true, wa: personne ? { name: personne.name, phone: personne.phone } : {} });
+  }
 
   function dessinerOeil() {
     if (!ouvert()) return;
     const gens = carnet();
-    const ronds = gens.map((p, i) => `<button class="eoPers waPers" type="button" data-wa-vers="${i}"><b data-brut>${esc(p.name.slice(0, 1).toUpperCase())}</b><span data-brut>${esc(p.name)}</span></button>`).join('');
-    screen.innerHTML = `<div class="eo wa eoCercle"><small data-brut>WhatsApp</small>
-      <div class="eoGens">${ronds || '<p>Touche le rond vert pour ouvrir WhatsApp.</p>'}</div>
-      <div class="eoBas"><button class="eoBtn waOuvrir" type="button" data-wa-ouvrir aria-label="Ouvrir WhatsApp">${ICON.whatsapp}</button></div></div>`;
+    // Rien en bas de l'œil : c'est la place de la touche du clavier. La mascotte de WhatsApp accueille en haut.
+    const ronds = gens.slice(0, 6).map((p, i) => `<button class="eoPers waPers" type="button" data-wa-appel="${i}" aria-label="Appeler ${esc(p.name)} en vidéo"><b data-brut>${esc(p.name.slice(0, 1).toUpperCase())}</b><span data-brut>${esc(p.name)}</span></button>`).join('');
+    screen.innerHTML = gens.length
+      ? `<div class="eo wa eoCercle"><div class="waTete"><img src="m/whatsapp.webp" alt=""><small>Appel vidéo</small></div><div class="eoGens">${ronds}</div><div></div></div>`
+      : `<div class="eo wa waVide"><small data-brut>WhatsApp</small><div class="eoCentre"><img class="waMasc" src="m/whatsapp.webp" alt=""><button class="waGros" type="button" data-wa-appel="">Appel vidéo</button></div><div></div></div>`;
   }
   function dessinerPanneau(message = '') {
     const gens = carnet();
     panel.innerHTML = `${backButton}<h2>WhatsApp</h2>
-      <p>Touchez une personne : le vrai WhatsApp s’ouvre sur sa conversation, pour lui écrire ou l’appeler en vidéo.</p>
-      ${gens.length ? `<ul class="favs">${gens.map((p, i) => `<li><button class="btn light" type="button" data-wa-vers="${i}">${ICON.whatsapp}<span data-brut>${esc(p.name)}</span></button><button class="x" type="button" data-wa-retirer="${i}" aria-label="Retirer ${esc(p.name)}">×</button></li>`).join('')}</ul>` : ''}
+      <p>Appelez en vidéo dans l’œil de BeyaBear’s : l’application ouvre l’appel et prépare un message WhatsApp avec le lien. Votre proche le touche, et son visage apparaît dans l’œil.</p>
+      ${gens.length ? `<ul class="favs waListe">${gens.map((p, i) => `<li><button class="btn" type="button" data-wa-appel="${i}">${ICON.call}<span data-brut>${esc(p.name)}</span></button><button class="btn light waEcrire" type="button" data-wa-vers="${i}" aria-label="Écrire à ${esc(p.name)} dans WhatsApp">Écrire</button><button class="x" type="button" data-wa-retirer="${i}" aria-label="Retirer ${esc(p.name)}">×</button></li>`).join('')}</ul>` : ''}
+      <div class="row"><button class="btn${gens.length ? ' light' : ''}" type="button" data-wa-appel="">${ICON.call}Appel vidéo par lien WhatsApp</button></div>
+      <h3 class="sub">Ajouter <em>une personne</em></h3>
       <form class="stack" id="waForm"><input name="name" maxlength="30" required placeholder="Prénom (ex. Mamie)" aria-label="Prénom" autocomplete="off"><input name="phone" type="tel" maxlength="22" required placeholder="Numéro WhatsApp (ex. 06 12 34 56 78)" aria-label="Numéro WhatsApp" autocomplete="off"><button class="btn light">Ajouter cette personne</button></form>
       <p class="muted" id="waEtat" role="status">${esc(message)}</p>
-      <div class="row"><button class="btn" type="button" data-wa-ouvrir>${ICON.whatsapp}Ouvrir WhatsApp</button></div>
-      <p class="muted">WhatsApp s’ouvre dans sa propre application : il n’autorise pas qu’on l’affiche à l’intérieur de l’œil. Revenez à BeyaBear’s quand vous avez fini. Les numéros restent sur cet appareil.</p>`;
+      <div class="row"><button class="btn light" type="button" data-wa-ouvrir>${ICON.waTrait}Ouvrir WhatsApp</button></div>
+      <p class="muted">L’appel vidéo se passe dans l’œil. Pour écrire, WhatsApp s’ouvre dans sa propre application : il n’autorise pas qu’on l’affiche à l’intérieur de l’œil. Les numéros restent sur cet appareil.</p>`;
   }
 
   function ouvrir({ spoken = '' } = {}) {
     dessinerPanneau();
     dessinerOeil();
-    // « Beya, écris à Mamie sur WhatsApp » : sa conversation s'ouvre.
+    // « Beya, appelle Mamie sur WhatsApp » : l'appel s'ouvre dans l'œil. « Écris à Mamie… » : sa conversation s'ouvre.
     const dit = spoken.toLowerCase();
     const nomme = dit && carnet().find((p) => dit.includes(p.name.toLowerCase()));
-    if (nomme) partir(lien(nomme.phone));
+    if (!nomme) return;
+    if (/appel/.test(dit)) appeler(nomme); else partir(lien(nomme.phone));
   }
 
   document.addEventListener('click', (evenement) => {
     if (!ouvert()) return;
     const d = evenement.target.closest?.('button')?.dataset || {};
+    if (d.waAppel !== undefined) return appeler(d.waAppel === '' ? null : carnet()[Number(d.waAppel)]);
     if (d.waVers !== undefined) { const p = carnet()[Number(d.waVers)]; if (p) partir(lien(p.phone)); return; }
     if ('waOuvrir' in d) return partir(appli());
     if (d.waRetirer !== undefined) {
@@ -68,17 +78,16 @@ const WHATSAPP = (() => {
     evenement.preventDefault();
     const nom = f.name.value.trim(), n = numero(f.phone.value);
     if (!nom) return;
-    if (!n) return dessinerPanneauAvec(f, 'Numéro incomplet. Écrivez-le en entier, par exemple 06 12 34 56 78 ou +33 6 12 34 56 78.');
+    if (!n) {
+      // Un numéro refusé ne fait pas perdre ce qui vient d'être tapé.
+      const etat = document.getElementById('waEtat');
+      if (etat) etat.textContent = 'Numéro incomplet. Écrivez-le en entier, par exemple 06 12 34 56 78 ou +33 6 12 34 56 78.';
+      return f.phone.focus();
+    }
     store.set('wa', [...carnet().filter((p) => p.phone !== n), { name: nom, phone: n }].slice(-MAX));
     dessinerPanneau();
     dessinerOeil();
   });
-  // Un numéro refusé ne fait pas perdre ce qui vient d'être tapé.
-  function dessinerPanneauAvec(f, message) {
-    const etat = document.getElementById('waEtat');
-    if (etat) etat.textContent = message;
-    f.phone.focus();
-  }
 
   return { ouvrir, numero };
 })();
