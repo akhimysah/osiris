@@ -87,12 +87,11 @@ test('chaque tuile porte sa propre mascotte : la planche d’images n’est pas 
   const place = (id) => p.evaluate((x) => /background-position:([^"]+)"/.exec(ICON[x])?.[1], id);
   assert.equal(await place('torch'), '0% 100%');
   assert.equal(await place('weather'), '25% 100%');
-  assert.equal(await place('ecrits'), '50% 100%');
   assert.equal(await place('youtube'), '75% 100%');
-  // Les icônes à part : WhatsApp, Netflix, Disney+, Famille. Chacune a son image, qui se charge.
-  for (const id of ['whatsapp', 'netflix', 'disney', 'groupe']) {
+  // Les icônes à part : WhatsApp, Netflix, Disney+, Famille, et Messages (la mascotte à l'enveloppe). Chacune se charge.
+  for (const [id, fichier] of [['whatsapp', 'whatsapp'], ['netflix', 'netflix'], ['disney', 'disney'], ['groupe', 'groupe'], ['ecrits', 'messages']]) {
     const adresse = await p.evaluate((x) => /src="([^"]+)"/.exec(ICON[x])?.[1], id);
-    assert.match(adresse || '', new RegExp(`^m/${id}\\.webp`), id);
+    assert.match(adresse || '', new RegExp(`^m/${fichier}\\.webp`), id);
     assert.equal(await p.evaluate(async (a) => { const i = new Image(); i.src = a; await i.decode(); return i.naturalWidth > 100; }, adresse), true, id);
   }
   await p.context().close();

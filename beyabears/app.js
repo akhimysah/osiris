@@ -103,7 +103,7 @@ ICON.mic = ICON.m_mic; // le bouton « Parler » porte la mascotte au micro
 APPS.forEach((app) => { if (MASCOTS.includes(app[0])) { ICON[app[0]] = ICON['m_' + app[0]]; app[2] = 'c-masc'; } });
 ICON.edu = '<img class="mascImg" src="m/edu.webp" alt="">';
 ICON.filTrait = ICON.fil; // le pictogramme au trait reste pour les boutons
-ICON.ecrits = ICON.m_messages; // la mascotte au téléphone
+ICON.ecrits = '<img class="mascImg" src="m/messages.webp?v=2" alt="">'; // la mascotte à l'enveloppe, fournie par le fondateur
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
