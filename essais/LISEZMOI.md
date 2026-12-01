@@ -51,5 +51,5 @@ technique, le type d'appareil, le site ; rien en local) : `select * from beya.in
 ## Connexion passée d'un écran à l'autre (27)
 
 `27-audit.test.js` ouvre de vraies sessions pour le compte d'essai n° 1 (la fonction `connexion` fabrique un jeton
-de connexion sans envoyer d'e-mail). Le relais vidéo des appels n'est pas essayé : il n'y en a aucun tant que la
-clé du relais n'est pas posée (voir `serveur/relais-jeton`).
+de connexion sans envoyer d'e-mail). Le dernier essai fait passer une liaison par le relais vidéo installé sur
+le serveur du site (`serveur/vps/relais.sh`) : il échoue si ce relais est arrêté.

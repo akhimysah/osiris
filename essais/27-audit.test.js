@@ -187,3 +187,31 @@ test('organisateur : le prénom qu’il tape n’est pas effacé quand le pannea
   await rpc(vide, 'retirer_proche', { p_id: moi.id }, s.access_token);
   await page.context().close();
 });
+
+test('relais vidéo à soi : la fonction donne son adresse à qui y a droit, et une liaison forcée par le relais passe', async () => {
+  assert.equal((await requete(vide, '/functions/v1/relais-jeton', { corps: {} })).status, 403);
+  const s = await sessionParent(vide, 1);
+  const r = await requete(vide, '/functions/v1/relais-jeton', { corps: {}, jeton: s.access_token });
+  assert.equal(r.data.relais, true);
+  const adresses = r.data.iceServers.flatMap((x) => [].concat(x.urls));
+  assert.ok(adresses.some((u) => /^turn:[a-z0-9.-]+:3478\?transport=udp$/.test(u)) && adresses.some((u) => /transport=tcp$/.test(u)));
+  // Les deux bouts n'ont le droit de passer que par le relais : si le message arrive, le relais fait son travail.
+  const issue = await vide.evaluate(async (ice) => {
+    const reglage = { iceServers: ice, iceTransportPolicy: 'relay' };
+    const a = new RTCPeerConnection(reglage), b = new RTCPeerConnection(reglage);
+    a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate);
+    b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
+    const canal = a.createDataChannel('essai');
+    const recu = new Promise((ok) => { b.ondatachannel = (e) => { e.channel.onmessage = (m) => ok(m.data); }; });
+    canal.onopen = () => canal.send('bonjour');
+    await a.setLocalDescription(await a.createOffer());
+    await b.setRemoteDescription(a.localDescription);
+    await b.setLocalDescription(await b.createAnswer());
+    await a.setRemoteDescription(b.localDescription);
+    return Promise.race([recu, new Promise((ok) => setTimeout(() => ok('rien'), 15000))]);
+  }, r.data.iceServers);
+  assert.equal(issue, 'bonjour');
+  // La clé du relais ne se lit pas, et ne se remplace pas sans le passe posé à la main.
+  assert.ok((await rpc(vide, 'relais_lire', {})).status >= 400);
+  assert.equal((await rpc(vide, 'relais_enregistrer', { p_passe: 'ab'.repeat(32), p_hote: 'exemple.fr', p_secret: 'x'.repeat(40) })).data, false);
+});

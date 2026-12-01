@@ -1,7 +1,8 @@
 // BeyaBear's : distribue des identifiants de courte durée pour le relais vidéo (TURN).
 // Quand deux réseaux ne peuvent pas se joindre directement (4G, certaines box), la vidéo passe par ce relais.
-// La clé du relais reste ici, dans les secrets du serveur. Seuls y ont droit : un appel en cours,
-// un proche (jeton de son lien), une peluche (son secret) ou un parent connecté.
+// Deux relais possibles : celui de Cloudflare (sa clé est dans les secrets du serveur), sinon le relais à soi
+// (serveur/vps/relais.sh), dont la clé a été déposée dans la base par le serveur du relais lui-même.
+// Seuls y ont droit : un appel en cours, un proche (jeton de son lien), une peluche (son secret) ou un parent connecté.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ORIGINES = ["https://akhimysah.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
@@ -64,6 +65,28 @@ async function serveursRelais() {
   }
 }
 
+// Le relais à soi (coturn, clé partagée) : l'identifiant porte sa date de fin, le mot de passe est sa signature.
+let garde: { hote: string; secret: string; lu: number } | null = null;
+async function relaisASoi() {
+  const url = Deno.env.get("SUPABASE_URL"), role = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !role) return null;
+  try {
+    if (!garde || Date.now() - garde.lu > 5 * 60_000) {
+      const r = await fetch(`${url}/rest/v1/rpc/relais_lire`, { method: "POST", headers: { apikey: role, Authorization: `Bearer ${role}`, "Content-Type": "application/json" }, body: "{}" });
+      const fiche = r.ok ? await r.json().catch(() => null) : null;
+      garde = fiche?.hote && fiche?.secret ? { hote: fiche.hote, secret: fiche.secret, lu: Date.now() } : null;
+    }
+    if (!garde) return null;
+    const identifiant = `${Math.floor(Date.now() / 1000) + DUREE_S}:beyabears`;
+    const cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(garde.secret), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+    const signature = new Uint8Array(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(identifiant)));
+    const motDePasse = btoa(String.fromCharCode(...signature));
+    return [...SECOURS, { urls: [`turn:${garde.hote}:3478?transport=udp`, `turn:${garde.hote}:3478?transport=tcp`], username: identifiant, credential: motDePasse }];
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   const origine = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: entetes(origine) });
@@ -71,6 +94,6 @@ Deno.serve(async (req: Request) => {
   const corps = await req.json().catch(() => ({}));
   const permis = (corps && typeof corps === "object" && (await accesValide(corps))) || (await parentConnecte(req.headers.get("authorization")));
   if (!permis) return rep({ erreur: "refuse" }, 403, origine);
-  const relais = await serveursRelais();
+  const relais = (await serveursRelais()) ?? (await relaisASoi());
   return rep({ iceServers: relais ?? SECOURS, relais: Boolean(relais) }, 200, origine);
 });
