@@ -1462,3 +1462,7 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 /* WhatsApp depuis l'œil (whatsapp.js) */
 .c-wa { background: linear-gradient(#57d98a, #128c4a); }
 .eoPers.waPers b { background: linear-gradient(140deg, #57d98a, #128c4a); } .eoBtn.waOuvrir { background: #1faf4b; box-shadow: 0 0 4cqw #1faf4b99; overflow: hidden; }
+/* YouTube Kids (youtube.js, côté enfants) */
+.c-ytk { background: linear-gradient(#ffb14e, #ff5a4e); }
+.eoPers.ytTheme { width: 22cqw; } .eoPers.ytTheme b { width: 15cqw; height: 15cqw; background: linear-gradient(140deg, #ffd45e, #ff7a4e); font-size: 7.6cqw; }
+.eoPers.ytTheme span { max-width: 22cqw; white-space: normal; font-size: 3.3cqw; line-height: 1.12; }

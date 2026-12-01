@@ -1,7 +1,8 @@
 // BeyaBear's : recherche YouTube pour l'œil de la peluche. La clé de l'API reste sur le serveur (secret
-// YOUTUBE_API_KEY ; à défaut, la clé Google déjà utilisée pour la traduction, si YouTube y est activé).
+// YOUTUBE_API_KEY).
 // Recherche filtrée (mode strict de YouTube), vidéos lisibles hors de YouTube seulement. Les résultats sont
 // gardés sept jours et les recherches neuves plafonnées par jour : le quota gratuit est de cent par jour.
+// Mode enfants (« enfants »: true) : seules restent les vidéos que YouTube lui-même classe « conçues pour les enfants ».
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -23,13 +24,11 @@ function entetes(origine: string | null) {
 const rep = (corps: unknown, statut: number, origine: string | null) => new Response(JSON.stringify(corps), { status: statut, headers: entetes(origine) });
 const propre = (t: string) => t.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(0, 120);
 
-async function cles() {
-  const liste: string[] = [];
+// La clé de l'API YouTube, posée par le fondateur dans les secrets du serveur. (La clé Google de la traduction
+// a été essayée : YouTube la refuse.)
+function cles() {
   const env = Deno.env.get("YOUTUBE_API_KEY");
-  if (env) liste.push(env);
-  const autre = Deno.env.get("GEMINI_API_KEY") ?? (await admin.rpc("lire_cle_gemini")).data;
-  if (typeof autre === "string" && autre && !liste.includes(autre)) liste.push(autre);
-  return liste;
+  return env ? [env] : [];
 }
 
 Deno.serve(async (req: Request) => {
@@ -39,27 +38,35 @@ Deno.serve(async (req: Request) => {
   const c = await req.json().catch(() => null);
   const q = typeof c?.q === "string" ? c.q.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80) : "";
   if (q.length < 2) return rep({ erreur: "requete" }, 400, origine);
+  const enfants = c.enfants === true, reserve = (enfants ? "enfants:" : "") + q;
   try {
-    const garde = (await admin.rpc("youtube_cache_lire", { p_q: q })).data;
+    const garde = (await admin.rpc("youtube_cache_lire", { p_q: reserve })).data;
     if (Array.isArray(garde)) return rep({ videos: garde }, 200, origine);
-    const liste = await cles();
+    const liste = cles();
     if (!liste.length) return rep({ erreur: "cle" }, 503, origine);
     if ((await admin.rpc("youtube_compter", { p_max: MAX_PAR_JOUR })).data !== true) return rep({ erreur: "quota" }, 429, origine);
     let dernier = 0;
     for (const cle of liste) {
-      const adresse = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&safeSearch=strict&maxResults=8"
+      const adresse = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&safeSearch=strict&maxResults=${enfants ? 25 : 8}`
         + `&relevanceLanguage=${c.langue === "en" || c.langue === "es" ? c.langue : "fr"}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(cle)}`;
       const r = await fetch(adresse);
       dernier = r.status;
       if (!r.ok) continue;
       const items = (await r.json())?.items ?? [];
-      const videos = items.map((i: { id?: { videoId?: string }; snippet?: { title?: string } }) => ({ id: i.id?.videoId ?? "", title: propre(i.snippet?.title ?? "") }))
+      let videos = items.map((i: { id?: { videoId?: string }; snippet?: { title?: string } }) => ({ id: i.id?.videoId ?? "", title: propre(i.snippet?.title ?? "") }))
         .filter((v: { id: string; title: string }) => /^[\w-]{11}$/.test(v.id) && v.title);
-      await admin.rpc("youtube_cache_garder", { p_q: q, p_videos: videos });
+      if (enfants && videos.length) {
+        // YouTube dit, vidéo par vidéo, si elle est « conçue pour les enfants » : on ne garde que celles-là.
+        const fiches = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${videos.map((v: { id: string }) => v.id).join(",")}&key=${encodeURIComponent(cle)}`);
+        if (!fiches.ok) { dernier = fiches.status; continue; }
+        const pourEnfants = new Set(((await fiches.json())?.items ?? []).filter((f: { status?: { madeForKids?: boolean } }) => f.status?.madeForKids === true).map((f: { id: string }) => f.id));
+        videos = videos.filter((v: { id: string }) => pourEnfants.has(v.id)).slice(0, 12);
+      }
+      await admin.rpc("youtube_cache_garder", { p_q: reserve, p_videos: videos });
       return rep({ videos }, 200, origine);
     }
     console.error("youtube : refus de l'API", dernier);
-    return rep({ erreur: dernier === 403 ? "cle" : "indisponible" }, 503, origine);
+    return rep({ erreur: dernier === 401 || dernier === 403 || dernier === 400 ? "cle" : "indisponible" }, 503, origine);
   } catch (e) {
     // Le message d'une erreur réseau peut contenir l'adresse appelée, donc la clé : on ne l'écrit pas.
     console.error("youtube : erreur", e instanceof Error ? e.name : "inconnue");

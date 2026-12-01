@@ -117,3 +117,46 @@ test('le serveur : une recherche trop courte est refusée ; les réserves de la 
   }
   await pause(100);
 });
+
+test('YouTube Kids : six thèmes à toucher dans l’œil, rien à écrire ; la recherche part en mode enfants ; retour aux thèmes', async () => {
+  const page = await ouvrirPage(banc.navigateur, '/?app=1');
+  const vu = await simuler(page);
+  await page.evaluate(() => go('menu'));
+  const tuiles = [];
+  for (let i = 0; i < 6; i++) { tuiles.push(...await page.locator('#screen .app').allTextContents()); await page.evaluate(() => openMenu({ page: state.menuPage + 1 })); }
+  assert.equal(tuiles.includes('YouTube Kids'), true);
+  await page.evaluate(() => go('ytkids'));
+  await page.getByRole('heading', { name: 'YouTube Kids' }).waitFor();
+  const themes = page.locator('#screen .ytTheme');
+  assert.deepEqual(await themes.locator('span').allTextContents(), ['Comptines', 'Dessins animés', 'Histoires', 'Animaux', 'Camions', 'Berceuses']);
+  assert.equal(await page.locator('#screen .bvGrille').count(), 0, 'ni favoris ni exemples côté enfants : seulement ce que YouTube classe pour eux');
+  await themes.nth(0).click();
+  await page.locator('#screen .bvGrille button').first().waitFor();
+  assert.deepEqual(vu.demandes, [{ q: 'comptines pour enfants', langue: 'fr', enfants: true }]);
+  await page.locator('#screen .bvGrille button').first().click();
+  assert.match(await lecture(page), /embed\/dQw4w9WgXcQ\?/);
+  await page.locator('#screen [data-yt-retour]').click();
+  await page.locator('#screen [data-yt-themes]').click();
+  assert.equal(await themes.count(), 6);
+  // Le YouTube des grands n'envoie pas le mode enfants, et repart sans les résultats de l'autre.
+  await page.evaluate(() => go('youtube'));
+  assert.deepEqual(await page.locator('#screen .bvGrille button span').allTextContents(), ['Baby Shark', 'Big Buck Bunny']);
+  await page.fill('#ytCherche input[name="q"]', 'recette de crêpes');
+  await page.click('#ytCherche button');
+  await page.locator('#ytResultats .favs li').first().waitFor();
+  assert.deepEqual(vu.demandes[1], { q: 'recette de crêpes', langue: 'fr' });
+  // À la voix.
+  await page.evaluate(() => { go('menu'); command('beya mets youtube kids'); });
+  assert.equal(await page.evaluate(() => state.screen), 'ytkids');
+  assert.equal(await page.getByRole('link', { name: 'Ouvrir la vraie application YouTube Kids' }).getAttribute('href'), 'https://www.youtubekids.com/');
+  await page.context().close();
+});
+
+test('le serveur, sans clé YouTube : il le dit, en mode enfants comme en mode normal, sans entamer le quota du jour', async () => {
+  for (const corps of [{ q: 'essai sans clé ' + Date.now() }, { q: 'essai sans clé ' + Date.now(), enfants: true }]) {
+    const r = await requete(vide, '/functions/v1/youtube', { corps });
+    if (r.status === 200) continue; // la clé est posée : rien à vérifier ici
+    assert.equal(r.status, 503);
+    assert.equal(r.data.erreur, 'cle');
+  }
+});
