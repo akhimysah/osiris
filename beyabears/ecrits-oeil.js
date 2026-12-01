@@ -6,7 +6,7 @@
 const ECRITS_OEIL = (() => {
   const T = {
     fr: {
-      titre: 'Messages', vide: 'Personne à qui écrire pour l’instant.', instant: 'Un instant…', parents: 'Mes parents', suite: 'Suite', toi: 'Toi :',
+      titre: 'Messages', touche: 'Touche quelqu’un', vide: 'Personne à qui écrire pour l’instant.', instant: 'Un instant…', parents: 'Mes parents', suite: 'Suite', toi: 'Toi :',
       dit: (n) => `${n} te dit :`, ecrit: (n) => `${n} t’a écrit !`, bonjour: (n) => `Dis bonjour à ${n} !`, auto: (n, m) => `${n} t’envoie un autocollant : ${m}`,
       ecoute: 'Je t’écoute…', rien: 'Je n’ai rien entendu. Touche le micro.', veux: 'Tu veux dire :', veuxDit: (x) => `Tu veux dire : ${x} ?`,
       envoye: (n) => `Envoyé à ${n} !`, rate: 'Ça n’est pas parti. Réessaie.', trop: 'Trop de messages aujourd’hui. À demain !', coupe: 'Les messages sont coupés pour l’instant.',
@@ -15,7 +15,7 @@ const ECRITS_OEIL = (() => {
       b: { retour: 'Retour', ecouter: 'Écouter', parler: 'Parler', autos: 'Autocollants', reagir: 'Réagir', oui: 'Envoyer', encore: 'Recommencer', mots: 'Mots tout prêts', photo: 'Prendre une photo', clic: 'Clic !' },
     },
     en: {
-      titre: 'Messages', vide: 'No one to write to yet.', instant: 'One moment…', parents: 'My parents', suite: 'More', toi: 'You:',
+      titre: 'Messages', touche: 'Tap someone', vide: 'No one to write to yet.', instant: 'One moment…', parents: 'My parents', suite: 'More', toi: 'You:',
       dit: (n) => `${n} says:`, ecrit: (n) => `${n} wrote to you!`, bonjour: (n) => `Say hello to ${n}!`, auto: (n, m) => `${n} sends you a sticker: ${m}`,
       ecoute: 'I’m listening…', rien: 'I didn’t hear anything. Tap the microphone.', veux: 'You mean:', veuxDit: (x) => `You mean: ${x}?`,
       envoye: (n) => `Sent to ${n}!`, rate: 'It didn’t go. Try again.', trop: 'Too many messages today. See you tomorrow!', coupe: 'Messages are turned off for now.',
@@ -24,7 +24,7 @@ const ECRITS_OEIL = (() => {
       b: { retour: 'Back', ecouter: 'Listen', parler: 'Speak', autos: 'Stickers', reagir: 'React', oui: 'Send', encore: 'Try again', mots: 'Ready-made words', photo: 'Take a photo', clic: 'Click!' },
     },
     es: {
-      titre: 'Mensajes', vide: 'Nadie a quien escribir por ahora.', instant: 'Un momento…', parents: 'Mis padres', suite: 'Más', toi: 'Tú:',
+      titre: 'Mensajes', touche: 'Toca a alguien', vide: 'Nadie a quien escribir por ahora.', instant: 'Un momento…', parents: 'Mis padres', suite: 'Más', toi: 'Tú:',
       dit: (n) => `${n} te dice:`, ecrit: (n) => `¡${n} te ha escrito!`, bonjour: (n) => `¡Saluda a ${n}!`, auto: (n, m) => `${n} te manda una pegatina: ${m}`,
       ecoute: 'Te escucho…', rien: 'No he oído nada. Toca el micrófono.', veux: 'Quieres decir:', veuxDit: (x) => `¿Quieres decir: ${x}?`,
       envoye: (n) => `¡Enviado a ${n}!`, rate: 'No se ha enviado. Inténtalo otra vez.', trop: 'Demasiados mensajes hoy. ¡Hasta mañana!', coupe: 'Los mensajes están apagados por ahora.',
@@ -72,7 +72,7 @@ const ECRITS_OEIL = (() => {
     const ronds = gens.slice(page * PAR_PAGE, page * PAR_PAGE + PAR_PAGE).map((c) => `<button class="eoPers" type="button" data-eo-qui="${esc(E().cle(c))}">
       <b>${esc(nomDe(c).slice(0, 1).toUpperCase())}</b><span>${esc(nomDe(c))}</span>${c.non_lus ? `<em>${c.non_lus}</em>` : ''}</button>`).join('');
     const suite = pages > 1 ? `<button class="eoPers eoSuite" type="button" data-eo-page><b>›</b><span>${esc(t().suite)}</span></button>` : '';
-    poser(`<small>${esc(t().titre)}</small><div class="eoGens">${ronds ? ronds + suite : `<p>${esc(note || t().vide)}</p>`}</div><div></div>`, 'eoCercle');
+    poser(`<small>${esc(t().titre)}</small><div class="eoGens">${ronds ? ronds + suite : `<p>${esc(note || t().vide)}</p>`}</div><div class="eoAide">${ronds ? esc(t().touche) : ''}</div>`, 'eoCercle');
   }
   const imagePhoto = (id) => (E().adresse(id) ? `<button class="eoPhotoBtn" type="button" data-eo-pleine="${id}" aria-label="📷"><img class="eoPhoto" src="${esc(E().adresse(id))}" alt=""></button>` : '<p>📷</p>');
   function contenu(m) {

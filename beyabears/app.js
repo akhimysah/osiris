@@ -1255,7 +1255,8 @@ function renderCall() {
   } else if (contactId) {
     body = state.me
       ? `<p>${esc(call.status || `Bonjour ${state.me.name} ! Vous êtes relié à la peluche BeyaBear’s.`)}</p>
-         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.filTrait}Le Fil</button><button class="btn light ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Messages</button></div>${GROUPE.bloc()}
+         <div class="row"><button class="btn" id="callBoozzo" type="button" ${busy}>${ICON.call}Appeler BeyaBear’s</button><button class="btn ecritsEntree" data-go="ecrits" type="button" ${busy}>${ICON.chat}Écrire un message</button></div>
+         <div class="row"><button class="btn light filEntree" data-go="fil" type="button" ${busy}>${ICON.filTrait}Le Fil</button></div>${GROUPE.bloc()}
          ${state.me.membres?.length ? `<h3 class="sub">Votre <em>cercle</em></h3><ul class="favs">${state.me.membres.map((m) => `<li><button class="btn light" type="button" data-membre="${m.id}" ${busy}>${ICON.call}${esc(m.prenom)}</button></li>`).join('')}</ul>` : ''}
          ${MSG.bloc()}
          ${NOTIFS.bloc()}

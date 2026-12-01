@@ -92,7 +92,7 @@ const MSG = (() => {
     const r = role();
     if (!['parent', 'peluche', 'proche'].includes(r)) return '';
     const enfant = state.me?.enfant || 'BeyaBear’s';
-    const nouveau = r === 'proche' ? `<div class="row"><button class="btn light" type="button" data-msg-new="">${ICON.chat}Laisser un message à ${esc(enfant)}</button></div>` : '';
+    const nouveau = r === 'proche' ? `<div class="row"><button class="btn light" type="button" data-msg-new="">${ICON.chat}Message vidéo ou vocal pour ${esc(enfant)}</button></div>` : '';
     const lecteur = lecture
       ? `<div class="msgLecture">${lecture.sorte === 'video' ? `<video id="msgLecteur" controls autoplay playsinline src="${esc(lecture.url)}"></video>` : `<audio id="msgLecteur" controls autoplay src="${esc(lecture.url)}"></audio>`}</div>`
       : '';

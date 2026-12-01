@@ -1389,6 +1389,9 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .eoPers em { position: absolute; top: -1cqw; right: 1.6cqw; min-width: 6.4cqw; height: 6.4cqw; padding: 0 1.4cqw; border-radius: 3.2cqw; background: #e0362c; font-style: normal; font-size: 3.8cqw; display: grid; place-items: center; animation: eoPop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
 .eoPers.eoSuite b { background: #ffffff26; }
 .eoGens p { font-size: 5.2cqw; margin: 0; }
+.eoAide { align-self: start; font-size: 4.4cqw; opacity: .8; }
+.ecritsAide { margin: 4px 0 0; }
+.ecritsReglage { margin-top: 18px; }
 .eoMicro { width: 20cqw; height: 20cqw; border-radius: 50%; display: grid; place-items: center; background: #ffffff1f; } .eoMicro svg { width: 50%; height: 50%; }
 .eoParler.ecoute .eoMicro { background: #2e8bff; animation: eoOnde 1.2s ease-out infinite; } .eoParler .eoCentre p { font-size: 5cqw; }
 .eoMots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.8cqw; width: 66cqw; }

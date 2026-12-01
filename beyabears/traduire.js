@@ -71,6 +71,12 @@
     "Conversations de": ["Conversations of", "Conversaciones de"], "L’organisateur": ["The organiser", "El organizador"],
     "Vous relisez cette conversation. Vous pouvez y supprimer n’importe quel message ; un message supprimé par son auteur vous reste visible 30 jours.": ["You are reviewing this conversation. You can delete any message in it; a message deleted by its author stays visible to you for 30 days.", "Estás revisando esta conversación. Puedes eliminar cualquier mensaje; un mensaje eliminado por su autor sigue visible para ti durante 30 días."],
     "Écrivez aux personnes de votre cercle : seuls les membres que vous invitez peuvent vous écrire.": ["Write to the people in your circle: only the members you invite can write to you.", "Escribe a las personas de tu círculo: solo los miembros que invitas pueden escribirte."],
+    "Ici, la famille s’écrit : vous, vos proches et la peluche, qui lit les messages à voix haute.": ["This is where the family writes to each other: you, your relatives and the plush, which reads messages aloud.", "Aquí la familia se escribe: tú, tus seres queridos y el peluche, que lee los mensajes en voz alta."],
+    "Seules les personnes que vous invitez peuvent vous écrire.": ["Only the people you invite can write to you.", "Solo las personas que invitas pueden escribirte."],
+    "Touchez un prénom pour lire et écrire.": ["Tap a name to read and write.", "Toca un nombre para leer y escribir."],
+    "Ce que l’enfant échange avec chacun. Vous pouvez tout relire.": ["What the child exchanges with each person. You can read everything.", "Lo que el niño intercambia con cada uno. Puedes leerlo todo."],
+    "Appeler BeyaBear’s": ["Call BeyaBear’s", "Llamar a BeyaBear’s"],
+    "Heures calmes de la peluche": ["The plush’s quiet hours", "Horas tranquilas del peluche"],
     "Ajoutez un membre à votre cercle pour lui écrire.": ["Add a member to your circle to write to them.", "Añade un miembro a tu círculo para escribirle."],
     "Personne à qui écrire pour l’instant.": ["No one to write to yet.", "Nadie a quien escribir por ahora."],
     "Ce message ne peut pas être lu pour l’instant.": ["This message can’t be played right now.", "Este mensaje no se puede reproducir por ahora."],
@@ -763,6 +769,7 @@
   const days = { en: 'en-GB', es: 'es-ES' }[lang];
   const RULES = [
     [/^Laisser un message à (.+)$/, (m) => [`Leave a message for ${m[1]}`, `Dejar un mensaje a ${m[1]}`][col]],
+    [/^Message vidéo ou vocal pour (.+)$/, (m) => [`Video or voice message for ${m[1]}`, `Mensaje de vídeo o de voz para ${m[1]}`][col]],
     [/^Message pour (.+)$/, (m) => [`Message for ${m[1]}`, `Mensaje para ${m[1]}`][col]],
     [/^(.+) est déjà en ligne\. Réessayez dans un instant\.$/, (m) => [`${m[1]} is already on a call. Try again in a moment.`, `${m[1]} ya está en una llamada. Inténtalo de nuevo en un momento.`][col]],
     [/^(\d+) contenus signalés attendent votre décision\.$/, (m) => [`${m[1]} reported items are waiting for your decision.`, `${m[1]} contenidos denunciados esperan tu decisión.`][col]],

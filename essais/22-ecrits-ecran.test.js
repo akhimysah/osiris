@@ -323,6 +323,8 @@ test('message programmé : Mamie écrit maintenant son bonsoir, il attend son he
 
 test('heures calmes : l’organisateur les règle ; pendant ces heures l’œil n’annonce rien, la pastille attend', async () => {
   const po = await pageOrganisateur();
+  // Le réglage est rangé sous un titre : on le déplie, et il reste déplié quand l'écran se redessine.
+  await po.locator('.ecritsReglage summary').click();
   await po.locator('#ecritsCalmeEtat', { hasText: 'Aucune heure calme pour l’instant.' }).waitFor();
   await po.fill('.ecritsCalme input[name="debut"]', '00:00');
   await po.fill('.ecritsCalme input[name="fin"]', '23:59');

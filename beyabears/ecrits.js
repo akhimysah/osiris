@@ -311,7 +311,7 @@ const ECRITS = (() => {
   function dessiner() {
     if (!ouvert()) return;
     if (!membre()) {
-      panel.innerHTML = `${retour()}<h2>Messages</h2><p>Écrivez aux personnes de votre cercle : seuls les membres que vous invitez peuvent vous écrire.</p>
+      panel.innerHTML = `${retour()}<h2>Messages</h2><p>Ici, la famille s’écrit : vous, vos proches et la peluche, qui lit les messages à voix haute.</p><p class="muted">Seules les personnes que vous invitez peuvent vous écrire.</p>
         <div class="row"><button class="btn" type="button" data-go="call">Me connecter</button></div>`;
       return;
     }
@@ -330,16 +330,18 @@ const ECRITS = (() => {
     if (!ouverte) {
       if (panel.querySelector('.ecritsCalme')?.contains(document.activeElement)) return; // un réglage en cours de saisie
       const reglage = liste.calme_reglage;
-      const calme = role() !== 'parent' ? '' : `<h3 class="sub"><span>Heures</span> <em>calmes</em></h3>
+      const deplie = panel.querySelector('.ecritsReglage')?.open ? ' open' : '';
+      const calme = role() !== 'parent' ? '' : `<details class="inviteQr ecritsReglage"${deplie}><summary><span>Heures calmes de la peluche</span>${reglage ? ` · <span data-brut>${esc(reglage.debut)} – ${esc(reglage.fin)}</span>` : ''}</summary>
         <p class="muted">Pendant ces heures, la peluche n’annonce aucun message : ils attendent son réveil.</p>
         <form class="ecritsCalme"><label><span>De</span> <input type="time" name="debut" value="${esc(reglage?.debut || '20:30')}" required></label><label><span>à</span> <input type="time" name="fin" value="${esc(reglage?.fin || '07:30')}" required></label>
           <button class="btn light">Enregistrer</button>${reglage ? '<button class="btn light" type="button" data-ecrits-calme-non>Désactiver</button>' : ''}</form>
-        <p class="muted" id="ecritsCalmeEtat">${reglage ? `<span>Heures calmes activées :</span> <span data-brut>${esc(reglage.debut)} – ${esc(reglage.fin)}</span>` : 'Aucune heure calme pour l’instant.'}</p>`;
+        <p class="muted" id="ecritsCalmeEtat">${reglage ? `<span>Heures calmes activées :</span> <span data-brut>${esc(reglage.debut)} – ${esc(reglage.fin)}</span>` : 'Aucune heure calme pour l’instant.'}</p></details>`;
       const personnes = liste.conversations.map((c) => ligne(c, cle(c))).join('');
       const enfant = liste.enfant.length ? `<h3 class="sub"><span>Conversations de</span> <em data-brut>${esc(nomEnfant())}</em></h3>
+        <p class="muted">Ce que l’enfant échange avec chacun. Vous pouvez tout relire.</p>
         <ul class="ecritsListe">${liste.enfant.map((e) => ligne({ ...e, avec: 'proche', enfant: true, non_lus: 0 }, 'enfant:proche:' + e.proche)).join('')}</ul>` : '';
       panel.innerHTML = `${retour()}<h2>Messages</h2>
-        ${personnes ? `<ul class="ecritsListe">${personnes}</ul>` : `<p class="muted">${role() === 'parent' ? 'Ajoutez un membre à votre cercle pour lui écrire.' : 'Personne à qui écrire pour l’instant.'}</p>`}
+        ${personnes ? `<p class="muted ecritsAide">Touchez un prénom pour lire et écrire.</p><ul class="ecritsListe">${personnes}</ul>` : `<p class="muted">${role() === 'parent' ? 'Ajoutez un membre à votre cercle pour lui écrire.' : 'Personne à qui écrire pour l’instant.'}</p>`}
         ${enfant}${calme}<p class="muted" id="ecritsEtat" role="status">${esc(etat)}</p>`;
       return;
     }
