@@ -242,3 +242,31 @@ test('la page qui a demandé l’e-mail a été rechargée entre-temps (iPhone) 
   assert.equal(await c.evaluate(() => COMPTE.parent()), null);
   await Promise.all([a, b, c].map((p) => p.context().close()));
 });
+
+test('lien d’un membre : l’envoi est mis en avant (WhatsApp, puis un autre moyen), le QR code est replié', async () => {
+  const s = await sessionParent(vide, 1);
+  const page = await ouvrirPage(banc.navigateur, '/vide-pas-encore');
+  await page.goto(lien(s));
+  await page.locator('#contactForm input[name="name"]').waitFor();
+  await pause(1500);
+  const prenom = 'Loin' + Date.now().toString().slice(-5);
+  await page.fill('#contactForm input[name="name"]', prenom);
+  await page.click('#contactForm button');
+  const bloc = page.locator('.invite', { hasText: 'Lien de ' + prenom });
+  await bloc.waitFor();
+  // Le premier bouton envoie par WhatsApp, avec le lien du membre dans le message ; le second par un autre moyen.
+  const boutons = await bloc.locator('.row > *').allTextContents();
+  assert.deepEqual(boutons.map((t) => t.trim()), ['Envoyer par WhatsApp', 'Envoyer autrement']);
+  const adresse = decodeURIComponent(await bloc.locator('a.waEnvoi').getAttribute('href'));
+  const direct = await bloc.locator('[data-share]').getAttribute('data-share');
+  assert.match(direct, /\?proche=[0-9a-f]{64}$/);
+  assert.ok(adresse.startsWith('https://wa.me/?text=Bonjour ' + prenom) && adresse.endsWith(direct), adresse);
+  // Le QR code est là, mais replié : il ne sert que si la personne est à côté.
+  assert.equal(await bloc.locator('details.inviteQr').evaluate((d) => d.open), false);
+  assert.equal(await bloc.locator('details.inviteQr svg.qr').isVisible(), false);
+  await bloc.locator('details.inviteQr summary').click();
+  assert.equal(await bloc.locator('details.inviteQr svg.qr').isVisible(), true);
+  const moi = (await rpc(vide, 'ma_famille', {}, s.access_token)).data.proches.find((p) => p.prenom === prenom);
+  await rpc(vide, 'retirer_proche', { p_id: moi.id }, s.access_token);
+  await page.context().close();
+});

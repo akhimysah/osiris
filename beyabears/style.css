@@ -1528,3 +1528,8 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .screen a.waDansOeil svg { width: 5.4cqw; height: 5.4cqw; flex: 0 0 auto; }
 .btn.waEnvoi { background: #1faf4b; border-color: #1faf4b; color: #fff; } .waListe .waEcrire { flex: 0 0 auto; padding: 10px 14px; font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { .screen .eo img.waMasc { animation: none; } }
+
+/* Le lien d'un membre ou d'un appel : l'envoi d'abord, le QR code replié (il ne sert que si la personne est à côté) */
+.inviteQr { margin: 12px 0 4px; border: 1px dashed var(--line); border-radius: 16px; padding: 10px 14px; }
+.inviteQr summary { cursor: pointer; font-weight: 700; color: var(--muted); } .inviteQr[open] summary { margin-bottom: 10px; color: var(--ink); }
+.inviteQr .qr { display: block; width: min(220px, 70%); margin: 0 auto; }

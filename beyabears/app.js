@@ -1235,7 +1235,8 @@ function renderCall() {
     const invite =
       !guestMode && !call.ring && call.role === 'eye' && !call.connected
         ? `<div class="row">${call.wa ? `<a class="btn waEnvoi" href="${esc(waInvite())}" target="_blank" rel="noopener">${ICON.waTrait}Envoyer${call.wa.name ? ' à <span data-brut>' + esc(call.wa.name) + '</span>' : ''} par WhatsApp</a>` : ''}<button class="btn${call.wa ? ' light' : ''}" data-share="${esc(callLink())}" type="button">${ICON.chat}${call.wa ? 'Autre envoi' : 'Envoyer le lien'}</button></div>
-           <p class="muted"><strong>Après l’envoi, revenez sur cette page</strong> : c’est ici que l’appel arrive. Dès que votre proche touche le lien, son visage apparaît dans l’œil. Il peut aussi scanner ce code.</p>${qrSvg(callLink())}`
+           <p class="muted"><strong>Après l’envoi, revenez sur cette page</strong> : c’est ici que l’appel arrive. Dès que votre proche touche le lien, son visage apparaît dans l’œil.</p>
+           <details class="inviteQr"><summary>À côté de vous ? Faites scanner ce code</summary>${qrSvg(callLink())}</details>`
         : '';
     body = `<p><strong>${esc(call.status)}</strong></p>
       <div class="row"><video class="self" id="self" autoplay playsinline muted></video></div>
@@ -1294,9 +1295,11 @@ function renderCall() {
       ${relink ? `<div class="invite"><p><strong>Remplacer le lien de ${esc(relink.name)} ?</strong></p><p class="muted">L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.</p><div class="row"><button class="btn" type="button" data-relink-yes="${relink.id}">Oui, nouveau lien</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>` : ''}
       ${
         fresh
-          ? `<div class="invite"><p><strong>Lien de ${esc(fresh.name)}</strong></p>${qrSvg(contactLink(fresh.jeton))}
-             <p class="muted">À ouvrir sur le téléphone de ${esc(fresh.name)}, qui garde la page. Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau.</p>
-             <div class="row"><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer le lien</button></div></div>`
+          ? `<div class="invite"><p><strong>Lien de ${esc(fresh.name)}</strong></p>
+             <p>Envoyez ce lien : il suffit de le toucher, où que l’on soit dans le monde, pour entrer dans votre cercle. Rien à installer, rien à remplir.</p>
+             <div class="row"><a class="btn waEnvoi" href="${esc(waLien(fresh))}" target="_blank" rel="noopener">${ICON.waTrait}Envoyer par WhatsApp</a><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer autrement</button></div>
+             <details class="inviteQr"><summary>À côté de vous ? Faites scanner ce code</summary>${qrSvg(contactLink(fresh.jeton))}</details>
+             <p class="muted">Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau. La personne le garde, c’est sa porte d’entrée.</p></div>`
           : ''
       }
       <form class="stack" id="contactForm"><input name="name" maxlength="30" required placeholder="Prénom du membre (ex. Mamie)" aria-label="Prénom du membre" autocomplete="off"><button class="btn light">Ajouter ce proche</button></form>
@@ -1367,6 +1370,8 @@ const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() =
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
 // L'invitation prête à partir dans WhatsApp : le proche touche le lien, et son visage apparaît dans l'œil.
 // Avec un numéro, sa conversation s'ouvre ; sans numéro, WhatsApp demande à qui l'envoyer.
+// Le message WhatsApp qui porte le lien d'un membre : il suffit de choisir la personne dans WhatsApp.
+const waLien = (membre) => `https://wa.me/?text=${encodeURIComponent(`Bonjour ${membre.name} ! Voici ton lien BeyaBear’s, pour nous appeler en vidéo et nous écrire. Touche-le et garde-le : ${contactLink(membre.jeton)}`)}`;
 const waInvite = () => `https://wa.me/${call.wa?.phone || ''}?text=${encodeURIComponent(`Appel vidéo BeyaBear’s : touche ce lien pour me rejoindre. ${callLink()}`)}`;
 // wa : la personne à inviter par WhatsApp ({ name, phone }), ou {} pour choisir dans WhatsApp (whatsapp.js).
 async function startCall(role, { callId = '', contact = null, libre = false, wa = null } = {}) {
