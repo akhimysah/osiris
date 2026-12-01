@@ -262,6 +262,8 @@
     "Vous avez demandé cet e-mail depuis un autre écran, comme l’application BeyaBear’s ? Recopiez le nombre qu’il affiche pour le connecter aussi.": ["Did you ask for this e-mail from another screen, such as the BeyaBear’s app? Type the number it shows to sign it in too.", "¿Pediste este correo desde otra pantalla, como la aplicación BeyaBear’s? Escribe el número que muestra para conectarla también."],
     "Nombre affiché sur l’autre écran": ["Number shown on the other screen", "Número que muestra la otra pantalla"],
     "Nombre à deux chiffres": ["Two-digit number", "Número de dos cifras"],
+    "Voir l’autre peluche": ["See the other plush", "Ver el otro peluche"],
+    "La peluche BeyaBear’s, avec son écran rond au milieu du visage": ["The BeyaBear’s plush, with its round screen in the middle of its face", "El peluche BeyaBear’s, con su pantalla redonda en medio de la cara"],
     "Touche pour regarder": ["Tap to watch", "Toca para ver"],
     "Vous avez déjà": ["Do you already have", "¿Ya tienes"], "à la maison ? Touchez pour l’ouvrir avec votre abonnement.": ["at home? Tap to open it with your subscription.", "en casa? Toca para abrirlo con tu suscripción."],
     "Ouvrir": ["Open", "Abrir"],

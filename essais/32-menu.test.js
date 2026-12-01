@@ -58,3 +58,24 @@ test('Netflix et Disney+ : un gros bouton dans l’œil ouvre le service avec l�
   assert.equal(await p.evaluate(() => state.screen), 'disney', 'Disney+, lui, n’est pas verrouillé');
   await p.context().close();
 });
+
+test('la peluche se voit en entier : deux photos, la bleue et la verte, l’œil calé sur leur écran rond ; le choix est gardé', async () => {
+  const p = await ouvrirPage(banc.navigateur, '/?app=1');
+  await p.evaluate(() => setView(false));
+  const photo = p.locator('#stage img.plush');
+  assert.match(await photo.getAttribute('src'), /^peluche-bleue\.webp/);
+  assert.equal(await p.evaluate(() => document.querySelector('#stage img.plush').naturalWidth), 900, 'la photo se charge');
+  // L'œil tient dans la photo, et ses proportions suivent l'écran rond mesuré sur l'image.
+  const mesure = () => p.evaluate(() => { const b = document.querySelector('.plushBox').getBoundingClientRect(), o = document.querySelector('#eye').getBoundingClientRect(); return [(o.x - b.x) / b.width, (o.y - b.y) / b.height, o.width / b.width, o.width / o.height].map((v) => Math.round(v * 1000) / 1000); });
+  const proche = (vu, attendu) => vu.forEach((v, i) => assert.ok(Math.abs(v - attendu[i]) <= 0.004, `mesure ${i} : ${v} au lieu de ${attendu[i]}`));
+  proche(await mesure(), [0.317, 0.243, 0.383, 1]);
+  await p.click('#plushSwap');
+  assert.match(await photo.getAttribute('src'), /^peluche-verte\.webp/);
+  proche(await mesure(), [0.366, 0.237, 0.325, 1]);
+  await p.reload();
+  assert.equal(await p.evaluate(() => document.querySelector('#stage').dataset.look), 'verte');
+  // L'œil agrandi ne montre plus la photo ni le bouton.
+  await p.evaluate(() => setView(true));
+  assert.equal(await p.locator('#plushSwap').isVisible(), false);
+  await p.context().close();
+});

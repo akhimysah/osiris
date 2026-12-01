@@ -2118,6 +2118,17 @@ const serverReady = api('api/config')
   });
 
 applyColor();
+// Deux peluches à montrer, la bleue et la verte : un bouton passe de l'une à l'autre, le choix reste sur l'appareil.
+const LOOKS = { bleue: 'peluche-bleue.webp?v=1', verte: 'peluche-verte.webp?v=1' };
+function setLook(name) {
+  const look = LOOKS[name] ? name : 'bleue';
+  stage.dataset.look = look;
+  const photo = $('.plush', stage);
+  if (photo && !photo.src.endsWith(LOOKS[look])) photo.src = LOOKS[look];
+  store.set('look', look);
+}
+setLook(store.get('look', 'bleue'));
+$('#plushSwap')?.addEventListener('click', (event) => { event.stopPropagation(); setLook(stage.dataset.look === 'bleue' ? 'verte' : 'bleue'); });
 if (LIGNE.reliee) setTimeout(() => toast('Cet appareil est maintenant la peluche.'), 600);
 document.body.classList.toggle('kiosk', kiosk);
 document.body.classList.toggle('guest', guestMode);

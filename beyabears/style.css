@@ -40,9 +40,16 @@ main { max-width: 1040px; margin: 0 auto; padding: 8px 16px 48px; display: grid;
 /* --- La peluche et son œil --- */
 .stage { background: #070d24; border-radius: 28px; overflow: hidden; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .55), 0 0 120px rgba(46, 139, 255, .12); }
 /* Cadrage de la photo de référence : identique à celui du Lab. */
-.plushBox { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1081 / 1008; overflow: hidden; }
+/* Deux photos de la vraie peluche (la bleue, la verte), montrées en entier. L'œil de l'application est calé sur
+   l'écran rond de chaque photo : position et taille mesurées sur l'image. */
+.stage, .l-bear { --pl-ratio: 900 / 1298; --eye-l: 31.68%; --eye-t: 24.25%; --eye-w: 38.31%; }
+.stage[data-look="verte"] { --pl-ratio: 900 / 1132; --eye-l: 36.64%; --eye-t: 23.67%; --eye-w: 32.53%; }
+.plushBox { position: relative; width: 100%; max-width: 460px; aspect-ratio: var(--pl-ratio); overflow: hidden; }
+.plushSwap { position: absolute; right: 3%; bottom: 3%; z-index: 2; display: flex; gap: 5px; padding: 9px 11px; border-radius: 999px; background: #ffffffe6; box-shadow: 0 6px 18px rgba(8, 28, 80, .25); }
+.plushSwap i { width: 14px; height: 14px; border-radius: 50%; background: #1c3fa8; } .plushSwap i + i { background: #2e9b4f; }
+.stage.eyeView .plushSwap, body.kiosk .plushSwap, body.guest .plushSwap { display: none; }
 .plush { position: absolute; width: 100%; height: 100%; left: 0; top: 0; object-fit: cover; pointer-events: none; user-select: none; }
-.eye { position: absolute; left: 30.7%; top: 44.75%; width: 43.3%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #0b1410; container-type: size; cursor: pointer; isolation: isolate; }
+.eye { position: absolute; left: var(--eye-l); top: var(--eye-t); width: var(--eye-w); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #0b1410; container-type: size; cursor: pointer; isolation: isolate; }
 .stage.eyeView { background: radial-gradient(circle at 50% 50%, rgba(46, 139, 255, .28), transparent 62%) var(--card); padding: 30px; }
 .stage.eyeView .plushBox { aspect-ratio: 1; overflow: visible; max-width: min(100%, 520px); }
 .stage.eyeView .plush { display: none; }
@@ -440,7 +447,8 @@ html { scroll-behavior: smooth; }
 .l-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; background: linear-gradient(90deg, #1464e6, #2aa7ff); transform-origin: 0 50%; transform: scaleX(0); }
 .l-bear { position: relative; border-radius: 34px; overflow: hidden; box-shadow: 0 40px 90px rgba(20, 100, 230, .28), 0 0 0 1px rgba(8, 28, 80, .06); transition: transform .2s ease-out; will-change: transform; }
 .l-visual .l-bear img { display: block; box-shadow: none; border-radius: 0; }
-.l-bear .live { position: absolute; left: 30.7%; top: 44.75%; width: 43.3%; aspect-ratio: 1; }
+.l-bear .live { position: absolute; left: var(--eye-l); top: var(--eye-t); width: var(--eye-w); aspect-ratio: 1; }
+.l-visual .l-bear img { width: 100%; height: auto; background: #fff; }
 .live { border-radius: 50%; overflow: hidden; container-type: inline-size; background: #03060f; }
 .eyeball.live { display: block; position: relative; }
 .live .v { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4cqw; text-align: center; color: #fff; opacity: 0; transform: scale(1.08); transition: opacity .5s, transform .5s; }
