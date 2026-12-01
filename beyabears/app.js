@@ -243,8 +243,8 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  DEFILE.regler();
   ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), ytkids: () => YOUTUBE.ouvrir({ ...options, enfants: true }), whatsapp: () => WHATSAPP.ouvrir(options), netflix: () => AILLEURS.ouvrir('netflix'), disney: () => AILLEURS.ouvrir('disney'), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  DEFILE.regler(); // une fois l'écran posé : la vidéo du repos ne se charge que si l'œil reste libre
 }
 
 function openHome() {
@@ -260,6 +260,9 @@ setInterval(() => {
   elue.classList.add('saute');
   setTimeout(() => elue.classList.remove('saute'), 1000);
 }, 2400);
+// L'œil au repos montre d'abord la vidéo du fondateur (index.html : #repos), sans son et en boucle. Elle ne se charge
+// qu'au moment de jouer, et s'arrête dès que l'œil montre autre chose ou que la page est cachée.
+// Si l'appareil refuse de la jouer, on retombe sur les mascottes :
 // Le défilé de l'œil au repos. Sur l'accueil, les mascottes passent l'une après l'autre : à chaque tour de l'animation
 // (style.css : defileTour), la suivante prend la place. Dans une application dont l'œil reste libre (Messages ou Appels
 // sur un téléphone, par exemple), c'est la mascotte de cette application qui reste et qui bouge.
@@ -269,6 +272,20 @@ const DEFILE = (() => {
   const A_SOI = { ecrits: 'messages', call: 'call', fil: 'fil', groupe: 'groupe', chat: 'chat', store: 'core', esim: 'esim', secure: 'secure', link: 'link', locate: 'locate', memory: 'memory', photo: 'photo', games: 'games', edu: 'edu', story: 'story', music: 'music', videos: 'videos', youtube: 'youtube', whatsapp: 'whatsapp' };
   const boite = document.getElementById('defile'), image = boite?.querySelector('img');
   if (!image) return { regler() {} };
+  const oeil = document.getElementById('eye'), video = document.getElementById('repos');
+  let sansVideo = !video || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renoncer = () => { sansVideo = true; oeil.classList.remove('enVideo'); video?.pause(); };
+  function jouer() {
+    oeil.classList.toggle('enVideo', !sansVideo);
+    if (sansVideo) return;
+    if (screen.childElementCount || document.hidden) return video.pause();
+    // Une lecture interrompue par une pause n'est pas un refus : seuls un refus ou un format illisible font renoncer.
+    video.play()?.catch((erreur) => { if (['NotAllowedError', 'NotSupportedError'].includes(erreur?.name)) renoncer(); });
+  }
+  // Une source illisible passe la main à la suivante ; on ne renonce que si la dernière échoue (l'erreur ne remonte pas : écoute en capture).
+  video?.addEventListener('error', (evenement) => { if (evenement.target === video || evenement.target === video.querySelector('source:last-of-type')) renoncer(); }, true);
+  new MutationObserver(jouer).observe(screen, { childList: true });
+  document.addEventListener('visibilitychange', jouer);
   let rang = 0;
   const adresse = (i) => `m/${TOUR[i % TOUR.length]}.webp`;
   const poser = (src) => { if (image.getAttribute('src') !== src) image.src = src; };
@@ -276,7 +293,8 @@ const DEFILE = (() => {
     const seule = A_SOI[state.screen];
     boite.classList.toggle('seule', Boolean(seule));
     poser(seule ? `m/${seule}.webp` : adresse(rang));
-    if (!seule) new Image().src = adresse(rang + 1);
+    if (!seule && sansVideo) new Image().src = adresse(rang + 1);
+    jouer();
   }
   boite.addEventListener('animationiteration', (evenement) => {
     if (evenement.target !== boite || boite.classList.contains('seule')) return;
