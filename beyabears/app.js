@@ -237,6 +237,7 @@ function renderHome() {
     ${homeHero()}
     <div class="row"><button class="btn go" data-listen type="button">${ICON.mic}Parler à BeyaBear’s</button></div>
     ${account() ? '' : '<div class="setup"><b>Première mise en route</b><span>Créez votre compte pour télécharger d’autres applications.</span><button class="btn" data-go="store" type="button">Créer mon compte</button></div>'}
+    ${PAS.carte()}
     <h3 class="sub">Idées <em>du moment</em></h3>
     ${homeIdeas()}
     ${homeExtras()}
@@ -1221,6 +1222,7 @@ function renderCall() {
       const plushes = state.family?.peluches || [];
       const child = state.family?.prenom_enfant || '';
       body = `<p>${esc(call.status || 'Votre cercle : chaque membre reçoit un lien et n’installe rien.')}</p>
+      ${PAS.bloc()}
       ${list.length ? `<ul class="favs">${list.map((c) => `<li><b class="who">${esc(c.name)}</b><button class="x" type="button" data-rename="${c.id}" aria-label="Renommer ${esc(c.name)}" title="Renommer">✎</button><button class="x" type="button" data-relink="${c.id}" aria-label="Nouveau lien pour ${esc(c.name)}" title="Nouveau lien">QR</button><button class="x" type="button" data-forget="${c.id}" aria-label="Retirer ${esc(c.name)}">×</button></li>`).join('')}</ul>` : ''}
       ${renaming ? `<form class="stack" id="renameForm"><input name="name" maxlength="30" required aria-label="Nouveau prénom" value="${esc(renaming.name)}" autocomplete="off"><div class="row"><button class="btn light">Enregistrer le prénom</button><button class="btn light" type="button" data-cancel>Annuler</button></div></form>` : ''}
       ${relink ? `<div class="invite"><p><strong>Remplacer le lien de ${esc(relink.name)} ?</strong></p><p class="muted">L’ancien lien cessera de fonctionner tout de suite, sur tous ses appareils.</p><div class="row"><button class="btn" type="button" data-relink-yes="${relink.id}">Oui, nouveau lien</button><button class="btn light" type="button" data-cancel>Annuler</button></div></div>` : ''}
