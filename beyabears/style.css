@@ -1468,3 +1468,10 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .eoPers.ytTheme span { max-width: 22cqw; white-space: normal; font-size: 3.3cqw; line-height: 1.12; }
 /* YouTube : avec de vrais titres sur deux lignes, les vignettes sont un peu plus petites pour laisser la place aux flèches */
 .yt .bvGrille { gap: .6cqw 2cqw; } .screen .yt .bvGrille img, .yt .bvGrille i { width: 14.5cqw; height: 14.5cqw; } .yt .bvGrille span { max-height: 6.6cqw; font-size: 2.9cqw; }
+
+/* Les abonnements de la maison (ailleurs.js) et l'entrée YouTube Kids dans YouTube */
+.c-nfx { background: linear-gradient(#2a2a2e, #0b0b0d); color: #e50914; } .c-dsn { background: linear-gradient(#1b3a8f, #0a1a4d); color: #fff; }
+.eo.ailleurs .eoCentre { display: grid; justify-items: center; gap: 3cqw; } .eo.ailleurs .eoCentre p { margin: 0; font-size: 5cqw; }
+.eo.ai-netflix .eoBtn.fort { background: #e50914; box-shadow: 0 0 6cqw #e5091499; } .eo.ai-disney .eoBtn.fort { background: #2a5bd7; box-shadow: 0 0 6cqw #2a5bd799; }
+.eoBtn.ytKids { background: linear-gradient(140deg, #ffd45e, #ff7a4e); font-size: 5.6cqw; }
+.ytTete { display: flex; align-items: center; justify-content: center; gap: 2.4cqw; align-self: end; padding-bottom: 1cqw; } .ytTete .eoBtn { width: 8.4cqw; height: 8.4cqw; font-size: 4.6cqw; }

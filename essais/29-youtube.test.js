@@ -124,8 +124,11 @@ test('YouTube Kids : six thèmes à toucher dans l’œil, rien à écrire ; la 
   await page.evaluate(() => go('menu'));
   const tuiles = [];
   for (let i = 0; i < 6; i++) { tuiles.push(...await page.locator('#screen .app').allTextContents()); await page.evaluate(() => openMenu({ page: state.menuPage + 1 })); }
-  assert.equal(tuiles.includes('YouTube Kids'), true);
-  await page.evaluate(() => go('ytkids'));
+  assert.equal(tuiles.includes('YouTube Kids'), false, 'YouTube Kids n’a plus sa tuile : il est rangé dans YouTube');
+  // On y entre depuis YouTube : par l'ourson dans l'œil, ou par le bouton du panneau.
+  await page.evaluate(() => go('youtube'));
+  await page.getByRole('button', { name: 'YouTube Kids : pour les petits' }).waitFor();
+  await page.locator('#screen [data-yt-kids]').click();
   await page.getByRole('heading', { name: 'YouTube Kids' }).waitFor();
   const themes = page.locator('#screen .ytTheme');
   assert.deepEqual(await themes.locator('span').allTextContents(), ['Comptines', 'Dessins animés', 'Histoires', 'Animaux', 'Camions', 'Berceuses']);
@@ -138,6 +141,11 @@ test('YouTube Kids : six thèmes à toucher dans l’œil, rien à écrire ; la 
   await page.locator('#screen [data-yt-retour]').click();
   await page.locator('#screen [data-yt-themes]').click();
   assert.equal(await themes.count(), 6);
+  // Et l'on en sort vers YouTube, depuis l'œil.
+  await page.locator('#screen [data-yt-grands]').click();
+  await page.getByRole('heading', { name: 'YouTube dans l’œil' }).waitFor();
+  await page.locator('#panel [data-go="ytkids"]').click();
+  await page.getByRole('heading', { name: 'YouTube Kids' }).waitFor();
   // Le YouTube des grands n'envoie pas le mode enfants, et repart sans les résultats de l'autre.
   await page.evaluate(() => go('youtube'));
   assert.deepEqual(await page.locator('#screen .bvGrille button span').allTextContents(), ['Baby Shark', 'Big Buck Bunny']);

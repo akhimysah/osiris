@@ -28,6 +28,8 @@ const ICON = {
   videos: svg('<path d="M8 5v14l11-7z"/>', true),
   youtube: svg('<path d="M8 5v14l11-7z"/>', true),
   ytkids: svg('<path d="M8 5v14l11-7z"/>', true),
+  netflix: svg('<text x="12" y="18" text-anchor="middle" font-size="17" font-weight="900" font-family="Arial, sans-serif">N</text>', true),
+  disney: svg('<text x="12" y="17" text-anchor="middle" font-size="12" font-weight="900" font-family="Arial, sans-serif">D+</text>', true),
   whatsapp: svg('<path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.6-1.2A9 9 0 1 0 12 3Zm-3.1 4.6c.2 0 .5 0 .7.5l.9 2c.1.3 0 .5-.1.7l-.6.8c.7 1.3 1.8 2.300 3.200 3l.8-.9c.2-.2.5-.3.8-.2l1.900.9c.4.2.5.5.4.8-.3 1.100-1.300 1.800-2.400 1.700-3.600-.4-6.800-3.500-7.400-7-.2-1.100.500-2.200 1.600-2.300Z"/>', true),
   groupe: svg('<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7.5-3.3"/>'),
   photo: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
@@ -48,29 +50,43 @@ const ICON = {
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
 };
 Object.entries(LAB_ICONS).forEach(([id, body]) => (ICON[id] = svg(body)));
+// Le menu de l'œil, rangé par familles, six tuiles par page (ordre demandé par le fondateur, 1er décembre 2026).
+const duLabo = (id) => LAB_APPS.find((app) => app[0] === id); // les applications définies dans labo.js
 const APPS = [
+  // 1. Parler
   ['call', 'Appels', 'c-call'],
+  ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
+  ['whatsapp', 'WhatsApp', 'c-wa'], // whatsapp.js : ouvre le vrai WhatsApp sur la bonne personne
   ['groupe', 'Famille', 'c-call'], // groupe.js : l'appel à plusieurs
   ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
-  ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
-  ['youtube', 'YouTube', 'c-yt'], // youtube.js : remis à la demande du fondateur
-  ['ytkids', 'YouTube Kids', 'c-ytk'], // youtube.js, côté enfants : des thèmes à toucher, vidéos « conçues pour les enfants »
-  ['whatsapp', 'WhatsApp', 'c-wa'], // whatsapp.js : ouvre le vrai WhatsApp sur la bonne personne
-  ['videos', 'Vidéos', 'c-vid'], // videos.js : les vidéos de la famille et de BeyaBear's
-  ['games', 'Jeux', 'c-games'],
-  LAB_APPS[0], // Émotions : l'œil vivant, en première page du menu
-  ['photo', 'Photo', 'c-photo'],
-  ['story', 'Histoires', 'c-story'],
   ['chat', 'Assistant', 'c-chat'],
+  // 2. Regarder et écouter
+  ['youtube', 'YouTube', 'c-yt'], // youtube.js : YouTube, et YouTube Kids à l'intérieur
+  ['videos', 'Vidéos', 'c-vid'], // videos.js : les vidéos de la famille et de BeyaBear's
+  ['netflix', 'Netflix', 'c-nfx'], // ailleurs.js : les abonnements de la maison
+  ['disney', 'Disney+', 'c-dsn'],
+  duLabo('music'),
+  ['story', 'Histoires', 'c-story'],
+  // 3. Jouer, apprendre, créer
+  ['games', 'Jeux', 'c-games'],
+  duLabo('emo'),
+  ['edu', 'Éducation', 'c-masc'], // ecole.js : calcul et couleurs
+  ['photo', 'Photo', 'c-photo'],
+  ['face', 'Visages', 'c-face'],
+  duLabo('memory'),
+  // 4. Au quotidien
   ['clock', 'Heure', 'c-clock'],
   ['weather', 'Météo', 'c-weather'],
   ['torch', 'Torche', 'c-torch'],
-  ['face', 'Visages', 'c-face'],
+  duLabo('dream'),
+  duLabo('locate'),
   ['phone', 'Téléphone', 'c-phone'],
+  // 5. La peluche et ses réglages
   ['iris', 'Iris', 'c-iris'],
-  ...LAB_APPS.slice(1), // Lien, Souvenirs, Nuit, Socle (labo.js)
+  duLabo('core'),
+  duLabo('link'),
+  duLabo('holo'),
   ['esim', 'Club', 'c-esim'],
-  ['edu', 'Éducation', 'c-masc'], // ecole.js : calcul et couleurs
   ['secure', 'Sécurité', 'c-masc'], // securite.js : contrôle parental
   ['store', 'Beya Store', 'c-store'], // boutique.js : compte et téléchargement des applications
 ];
@@ -219,7 +235,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), ytkids: () => YOUTUBE.ouvrir({ ...options, enfants: true }), whatsapp: () => WHATSAPP.ouvrir(options), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), ytkids: () => YOUTUBE.ouvrir({ ...options, enfants: true }), whatsapp: () => WHATSAPP.ouvrir(options), netflix: () => AILLEURS.ouvrir('netflix'), disney: () => AILLEURS.ouvrir('disney'), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
 }
 
 function openHome() {
@@ -1004,6 +1020,8 @@ function command(spoken) {
   if (/you ?tube ?kid/.test(text)) return go('ytkids', { spoken }), true;
   if (/you ?tube/.test(text)) return go('youtube', { spoken }), true;
   if (/whats ?app|watsap|what s ?app/.test(text)) return go('whatsapp', { spoken }), true;
+  if (/net ?flix/.test(text)) return go('netflix'), true;
+  if (/disney/.test(text)) return go('disney'), true;
   if (/tik ?tok/.test(text) || (order && /\bvid[ée]os?\b/.test(text))) return go('videos', { spoken }), true;
   const external = EXTERNAL.find(([id]) => text.replace(/\s/g, '').includes(id));
   if (external) return go('home'), offerExternal(external), true;

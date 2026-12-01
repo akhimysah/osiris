@@ -59,13 +59,15 @@ const YOUTUBE = (() => {
     // Côté enfants, tant qu'aucun thème n'est choisi : six gros ronds à toucher.
     if (enfants && !liste.length) {
       const ronds = THEMES.map((t, i) => `<button class="eoPers bvRayon ytTheme" type="button" data-yt-theme="${i}"><b>${t.signe}</b><span>${t.nom}</span></button>`).join('');
-      screen.innerHTML = `<div class="eo bv yt eoCercle"><small data-brut>YouTube Kids</small><div class="eoGens">${ronds}${recherche.message ? `<p class="eoNote">${esc(recherche.message)}</p>` : ''}</div><div></div></div>`;
+      // Le retour vers YouTube est en haut, à côté du titre : en bas, il passerait sous la touche du clavier.
+      screen.innerHTML = `<div class="eo bv yt eoCercle"><div class="ytTete"><button class="eoBtn" type="button" data-yt-grands aria-label="Retour à YouTube">‹</button><small data-brut>YouTube Kids</small></div>
+        <div class="eoGens">${ronds}${recherche.message ? `<p class="eoNote">${esc(recherche.message)}</p>` : ''}</div><div></div></div>`;
       return;
     }
     const vignettes = liste.slice(page * PAR_PAGE, page * PAR_PAGE + PAR_PAGE).map((v) => `<button type="button" data-yt="${esc(v.id)}">
       ${vignette(v.id) ? `<img src="${esc(vignette(v.id))}" alt="">` : '<i>▶</i>'}<span>${esc(v.name)}</span></button>`).join('');
     poser(`<small>${titre()}</small><div class="bvGrille">${vignettes}${recherche.message ? `<p class="eoNote">${esc(recherche.message)}</p>` : ''}</div>
-      <div class="eoBas">${enfants ? '<button class="eoBtn" type="button" data-yt-themes aria-label="Retour">‹</button>' : ''}${pages > 1 ? '<button class="eoBtn" type="button" data-yt-page aria-label="Suite">›</button>' : ''}</div>`, 'bvListe');
+      <div class="eoBas">${enfants ? '<button class="eoBtn" type="button" data-yt-themes aria-label="Retour">‹</button>' : '<button class="eoBtn ytKids" type="button" data-yt-kids aria-label="YouTube Kids">🧸</button>'}${pages > 1 ? '<button class="eoBtn" type="button" data-yt-page aria-label="Suite">›</button>' : ''}</div>`, 'bvListe');
   }
   function jouer(id) {
     if (!/^(list:)?[\w-]{10,64}$/.test(id) || !ouvert()) return;
@@ -122,11 +124,12 @@ const YOUTUBE = (() => {
         <div class="row wrap">${THEMES.map((t, i) => `<button class="btn light" type="button" data-yt-theme="${i}"><span data-brut>${t.signe}</span> ${t.nom}</button>`).join('')}</div>
         <form class="line" id="ytCherche"><input name="q" maxlength="80" required placeholder="Chercher une vidéo (ex. comptines)" aria-label="Chercher sur YouTube" autocomplete="off" value="${esc(recherche.q)}"><button class="btn">Chercher</button></form>
         <div id="ytResultats">${resultats()}</div>
-        <div class="row"><a class="btn light" href="https://www.youtubekids.com/" target="_blank" rel="noopener">Ouvrir la vraie application YouTube Kids</a></div>
+        <div class="row"><button class="btn light" type="button" data-go="youtube">‹ Retour à YouTube</button><a class="btn light" href="https://www.youtubekids.com/" target="_blank" rel="noopener">Ouvrir la vraie application YouTube Kids</a></div>
         <p class="muted">La vraie application YouTube Kids n’autorise pas qu’on l’affiche à l’intérieur de l’œil : ici, ce sont les vidéos de YouTube triées pour les enfants. Le contrôle parental de BeyaBear’s s’applique aussi.</p>`;
       return;
     }
     panel.innerHTML = `${backButton}<h2>YouTube dans l’œil</h2>
+      <div class="row"><button class="btn ytKidsEntree" type="button" data-go="ytkids">🧸 YouTube Kids : pour les petits</button></div>
       <form class="line" id="ytCherche"><input name="q" maxlength="80" required placeholder="Chercher une vidéo (ex. comptines)" aria-label="Chercher sur YouTube" autocomplete="off" value="${esc(recherche.q)}"><button class="btn">Chercher</button></form>
       <div id="ytResultats">${resultats()}</div>
       <p class="muted">À la voix : « Beya, mets des comptines sur YouTube ».</p>
@@ -162,6 +165,8 @@ const YOUTUBE = (() => {
     if (d.yt) return jouer(d.yt);
     if ('ytRetour' in d) { enLecture = ''; return dessinerOeil(); }
     if ('ytPage' in d) { page++; return dessinerOeil(); }
+    if ('ytKids' in d) return go('ytkids');
+    if ('ytGrands' in d) return go('youtube');
     if (d.ytTheme !== undefined) { const t = THEMES[Number(d.ytTheme)]; if (t) chercher(t.q, false); return; }
     if ('ytThemes' in d) { Object.assign(recherche, { q: '', videos: [], message: '' }); dessinerPanneau(); return dessinerOeil(); }
     if (d.ytRetirer !== undefined) {

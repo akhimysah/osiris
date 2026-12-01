@@ -1,0 +1,60 @@
+// Le menu de l'œil, rangé par familles (1er décembre 2026), et les abonnements de la maison : Netflix, Disney+.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { demarrer, ouvrirPage } = require('./outils');
+
+let banc;
+before(async () => { banc = await demarrer(); });
+after(async () => { await banc.fermer(); });
+
+async function pages(p) {
+  await p.evaluate(() => go('menu'));
+  const liste = [];
+  for (let i = 0; i < 6; i++) {
+    // Le nom de la tuile, sans la lettre dessinée dans son icône.
+    liste.push(await p.locator('#screen .app').evaluateAll((tuiles) => tuiles.map((t) => t.lastChild.textContent)));
+    await p.evaluate(() => openMenu({ page: state.menuPage + 1 }));
+  }
+  return liste;
+}
+
+test('le menu est rangé par familles, six tuiles par page, et chaque application n’y est qu’une fois', async () => {
+  const p = await ouvrirPage(banc.navigateur, '/?app=1');
+  const liste = await pages(p);
+  assert.deepEqual(liste[0], ['Appels', 'Messages', 'WhatsApp', 'Famille', 'Fil', 'Assistant'], 'page 1 : parler');
+  assert.deepEqual(liste[1], ['YouTube', 'Vidéos', 'Netflix', 'Disney+', 'Musique', 'Histoires'], 'page 2 : regarder et écouter');
+  assert.deepEqual(liste[2], ['Jeux', 'Émotions', 'Éducation', 'Photo', 'Visages', 'Souvenirs'], 'page 3 : jouer, apprendre, créer');
+  assert.deepEqual(liste[3], ['Heure', 'Météo', 'Torche', 'Nuit', 'Localisation', 'Téléphone'], 'page 4 : au quotidien');
+  const toutes = await p.evaluate(() => APPS.map((a) => a[0]));
+  assert.equal(new Set(toutes).size, toutes.length, 'aucune application en double');
+  assert.equal(toutes.includes(undefined), false);
+  // Chaque tuile ouvre bien un écran, sans erreur.
+  const erreurs = [];
+  p.on('pageerror', (e) => erreurs.push(e.message));
+  for (const id of toutes) {
+    await p.evaluate((x) => { store.set('secure', {}); go(x); }, id);
+    assert.equal(await p.evaluate(() => state.screen), id, id);
+  }
+  assert.deepEqual(erreurs, []);
+  await p.context().close();
+});
+
+test('Netflix et Disney+ : un gros bouton dans l’œil ouvre le service avec l’abonnement de la maison', async () => {
+  const p = await ouvrirPage(banc.navigateur, '/?app=1');
+  await p.evaluate(() => { window.ouverts = []; window.open = (a) => { window.ouverts.push(a); return {}; }; });
+  await p.evaluate(() => go('netflix'));
+  await p.getByRole('heading', { name: 'Netflix' }).waitFor();
+  await p.locator('#screen [data-ailleurs]').click();
+  await p.evaluate(() => go('disney'));
+  await p.locator('#panel [data-ailleurs]').click();
+  assert.deepEqual(await p.evaluate(() => window.ouverts), ['https://www.netflix.com/browse', 'https://www.disneyplus.com/home']);
+  // À la voix.
+  assert.equal(await p.evaluate(() => (go('menu'), command('beya mets netflix'), state.screen)), 'netflix');
+  assert.equal(await p.evaluate(() => (go('menu'), command('beya ouvre disney'), state.screen)), 'disney');
+  // Un parent a verrouillé Netflix dans Sécurité : sans son code, la tuile ne s'ouvre pas.
+  await p.evaluate(() => { store.set('secure', { ...sec(), pin: '1234', blocked: ['netflix'] }); secOpenUntil = 0; go('menu'); go('netflix'); });
+  assert.equal(await p.evaluate(() => state.screen), 'secure');
+  await p.evaluate(() => { go('menu'); go('disney'); });
+  assert.equal(await p.evaluate(() => state.screen), 'disney', 'Disney+, lui, n’est pas verrouillé');
+  await p.context().close();
+});
