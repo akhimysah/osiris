@@ -38,3 +38,18 @@ ou attendre le lendemain.
 
 - `26-groupe.test.js`. Réservé au Club (`ESSAI_CLUB_DEJA=1`, comme pour Beya Vidéos). Un cercle ouvre douze appels de
   groupe par heure au plus : après plusieurs passages, effacer les lignes `public.salons` de la famille d'essai.
+
+## Audit du site en ligne
+
+`node essais/audit-en-ligne.js <adresse du site> <chromium|webkit>` rejoue, sur le site publié, les parcours d'un
+vrai utilisateur (les 27 applications, la connexion par le lien de l'e-mail, Messages, Vidéos, un appel) et relève
+toute erreur. `webkit` imite Safari sur iPhone ; il ne remplace pas un essai sur un vrai téléphone.
+
+Les pannes rencontrées sur les vrais appareils sont notées par l'application dans `beya.incidents` (le message
+technique, le type d'appareil, le site ; rien en local) : `select * from beya.incidents order by cree_le desc`.
+
+## Connexion passée d'un écran à l'autre (27)
+
+`27-audit.test.js` ouvre de vraies sessions pour le compte d'essai n° 1 (la fonction `connexion` fabrique un jeton
+de connexion sans envoyer d'e-mail). Le relais vidéo des appels n'est pas essayé : il n'y en a aucun tant que la
+clé du relais n'est pas posée (voir `serveur/relais-jeton`).

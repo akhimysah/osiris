@@ -48,7 +48,7 @@ const VIDEOS = (() => {
   const choix = (r = rayon) => toutes().filter((v) => (r === 'preferees' ? v.coeur : r === 'courtes' ? v.sorte === 'courte' : v.sorte === 'longue'));
   const trouver = (id) => (fiche?.videos || []).find((v) => v.id === id);
   // Qui regarde : la fiche d'une personne ne doit jamais s'afficher pour une autre (déconnexion, peluche retirée).
-  const qui = () => { const m = LIGNE.moi(); return `${m.role}:${m.id || m.jeton || (m.role === 'parent' ? COMPTE.parent() || '' : '')}`; };
+  const qui = () => { const m = LIGNE.moi(); return `${m.role}:${m.id || m.jeton || (m.role === 'parent' ? COMPTE.parent()?.email || '' : '')}`; };
   const simple = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
   async function fonction(corps) {
@@ -143,6 +143,7 @@ const VIDEOS = (() => {
       if (!reprise) await charger();
       if (vue !== 'lecture' || courante !== id) return;
       if (!reprise && trouver(id)?.url && trouver(id).url !== avant) return jouer(id, rayon, true);
+      COMPTE.incident('videos', `lecture impossible (erreur ${video.error?.code || '?'}) : ${String(avant || '').split('?')[0].split('/').pop()}`);
       vue = rayon !== 'courtes' && choix(rayon).length ? rayon : 'accueil';
       mot = t().rate;
       dessinerOeil();

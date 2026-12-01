@@ -1178,7 +1178,7 @@ function renderCall() {
       ${
         call.line
           ? `<div class="diag"><p class="muted">État de la connexion</p><ul>${diagText().map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
-             ${diag.ice === 'failed' || (diag.peer && !call.connected && !diag.kinds.has('relay')) ? '<p class="muted">Si la liaison vidéo reste impossible, les deux réseaux ne peuvent pas se joindre directement : essayez avec les deux téléphones en Wi-Fi, ou ajoutez un serveur de secours dans Appels, « Réglages du relais vidéo ».</p>' : ''}</div>`
+             ${diag.ice === 'failed' || (diag.peer && !call.connected && !diag.kinds.has('relay')) ? '<p class="muted">Si la liaison vidéo reste impossible, les deux réseaux ne peuvent pas se joindre directement : essayez avec les deux téléphones sur le même Wi-Fi.</p>' : ''}</div>`
           : '<details><summary>Si l’appel ne se connecte pas</summary><p class="muted">Vérifiez que les deux appareils ont autorisé la caméra et le micro. Sur certains réseaux (4G, Wi-Fi d’entreprise), un serveur relais doit être ajouté au projet.</p></details>'
       }`;
   } else if (state.incoming) {
@@ -1261,7 +1261,21 @@ function renderCall() {
       account = true;
     }
   }
+  // Le panneau se redessine tout seul (liste des messages, signal du serveur) : ce qu'on est en train de taper
+  // dans un de ses formulaires (le prénom d'un membre, par exemple) ne doit pas s'effacer.
+  const typed = [...panel.querySelectorAll('form[id] input[name]:not([type="checkbox"]):not([type="radio"]):not([type="file"])')].map((field) => ({
+    key: `#${field.form.id} input[name="${field.name}"]`, value: field.value, initial: field.defaultValue, focus: document.activeElement === field, from: field.selectionStart, to: field.selectionEnd,
+  }));
   panel.innerHTML = `${guestMode ? '' : backButton}<h2>Appel dans l’œil</h2>${body}`;
+  for (const kept of typed) {
+    const field = panel.querySelector(kept.key);
+    if (!field) continue;
+    if (kept.value !== kept.initial) field.value = kept.value;
+    if (kept.focus) {
+      field.focus({ preventScroll: true });
+      try { field.setSelectionRange(kept.from, kept.to); } catch {}
+    }
+  }
   if (account) COMPTE.formulaire($('#callCompte'), { surConnecte: () => loadFamily() });
   if ($('#self') && call.local) showStream($('#self'), call.local);
 }
@@ -1309,6 +1323,7 @@ async function startCall(role, { callId = '', contact = null, libre = false } = 
   } catch (error) {
     if (run !== call.run) return;
     call.busy = false;
+    COMPTE.incident('appel', 'caméra : ' + (error?.name || error?.message || 'inconnue'));
     sayInEye(cameraError(error), 'Appel');
     setCallStatus(cameraError(error));
     return replayRing();
@@ -1343,6 +1358,7 @@ async function startCall(role, { callId = '', contact = null, libre = false } = 
     state.pendingRing = null;
   } catch (error) {
     if (run !== call.run) return;
+    COMPTE.incident('appel', 'ouverture : ' + (error?.code || error?.status || error?.message || 'inconnue'));
     call.ring = '';
     endCall(false, false);
     setCallStatus(
@@ -1383,12 +1399,11 @@ function noAnswer() {
 
 // Un serveur TURN à soi peut être enregistré sur l'appareil (Appels > Réglages du relais vidéo) : il s'ajoute à celui de BeyaBear’s.
 // Quand deux réseaux ne peuvent pas se joindre directement (4G ou 5G des deux côtés, certaines box), la vidéo
-// doit passer par un relais « TURN ». Tant que BeyaBear’s n'a pas le sien, on ajoute le relais public PeerJS :
-// un dépannage gratuit, sans garantie, que le relais du serveur remplacera dès qu'il sera configuré.
+// doit passer par un relais « TURN » : celui que donne le serveur BeyaBear’s (serveur/relais-jeton), ou celui
+// enregistré sur l'appareil. Le relais public gratuit qui dépannait jusque-là n'existe plus : il a été retiré,
+// son nom introuvable ralentissait chaque appel.
 function withRelay(servers) {
-  const hasTurn = servers.some((s) => [].concat(s.urls || []).some((u) => /^turns?:/.test(u)));
-  if (hasTurn) return servers;
-  return [...servers, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }];
+  return servers;
 }
 function ownTurn() {
   const own = store.get('turn', null);
@@ -1429,6 +1444,7 @@ function watchLink(pc) {
   pc.addEventListener('iceconnectionstatechange', async () => {
     if (pc !== call.pc) return;
     diag.ice = pc.iceConnectionState;
+    if (diag.ice === 'failed') COMPTE.incident('appel', `liaison impossible (${call.role}), adresses : ${[...diag.kinds].join(',') || 'aucune'}`);
     if (['connected', 'completed'].includes(diag.ice)) {
       try {
         const stats = await pc.getStats();
@@ -2003,6 +2019,7 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'contactForm') {
     const name = form.name.value.trim();
+    form.name.value = ''; // envoyé : le champ ne garde pas le prénom au prochain dessin du panneau
     if (name) addContact(name);
   }
 });

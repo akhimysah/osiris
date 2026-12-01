@@ -1,0 +1,189 @@
+// Réparations de l'audit du 30 novembre 2026 : connexion passée d'un écran à l'autre, lien refusé, canal de
+// l'organisateur, relais vidéo disparu.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { demarrer, pageVide, ouvrirPage, requete, rpc, sessionParent, pause, EMAILS, LOCAL } = require('./outils');
+
+let banc, vide;
+before(async () => {
+  banc = await demarrer();
+  vide = await pageVide(banc.navigateur);
+});
+after(async () => { await banc.fermer(); });
+
+// L'adresse où mène le lien de l'e-mail : la session du compte d'essai après le #, comme le fait le serveur.
+const lien = (s, relai = '') =>
+  `${LOCAL}/?app=1&go=call${relai ? '&relai=' + relai : ''}#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=${s.expires_in}&expires_at=${s.expires_at}&token_type=bearer&type=magiclink`;
+
+// L'écran qui demande l'e-mail : l'envoi est simulé, et l'on retient le relai glissé dans l'adresse de retour.
+async function demander(page) {
+  const vu = { relai: '' };
+  await page.route('**/auth/v1/otp*', (route) => {
+    const retour = new URL(route.request().url()).searchParams.get('redirect_to') || '';
+    vu.relai = new URL(retour).searchParams.get('relai') || '';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
+  await page.evaluate((mail) => {
+    const bloc = Object.assign(document.createElement('div'), { id: 'essai' });
+    document.querySelector('main').append(bloc);
+    COMPTE.formulaire(bloc, { email: mail, direct: true });
+  }, EMAILS[0]);
+  const nombre = (await page.locator('#essai .compteNombre strong').textContent()).trim();
+  return { relai: vu.relai, nombre };
+}
+
+test('le lien s’ouvre dans un autre navigateur : le nombre recopié connecte aussi l’écran qui a demandé l’e-mail', async () => {
+  const a = await ouvrirPage(banc.navigateur, '/?app=1');
+  const { relai, nombre } = await demander(a);
+  assert.match(relai, /^[0-9a-f]{64}$/);
+  assert.match(nombre, /^[1-9][0-9]$/);
+  assert.equal(await a.evaluate(() => COMPTE.parent()), null);
+
+  // Le navigateur de la messagerie : un autre contexte, sans rien en mémoire.
+  const b = await ouvrirPage(banc.navigateur, '/vide-pas-encore');
+  await b.goto(lien(await sessionParent(vide, 1), relai));
+  await b.getByRole('dialog', { name: 'Connecter votre autre écran' }).waitFor();
+  assert.ok(!(await b.evaluate(() => location.href)).includes('relai='), 'le relai ne reste pas dans l’adresse');
+  assert.ok(!(await b.evaluate(() => location.href)).includes('access_token'), 'la session ne reste pas dans l’adresse');
+
+  const faux = nombre === '11' ? '12' : '11';
+  await b.fill('.passage input[name="nombre"]', faux);
+  await b.click('.passage [data-passage="valider"]');
+  await b.getByText('Ce n’est pas le bon nombre.').waitFor();
+  assert.equal(await a.evaluate(() => COMPTE.parent()), null, 'un mauvais nombre ne connecte personne');
+
+  await b.fill('.passage input[name="nombre"]', nombre);
+  await b.click('.passage [data-passage="valider"]');
+  await b.getByText('C’est fait. Retournez sur l’autre écran : il est connecté.').waitFor();
+
+  // L'écran qui attendait se connecte tout seul.
+  await a.waitForFunction(() => COMPTE.parent() !== null, null, { timeout: 15000 });
+  assert.deepEqual(await a.evaluate(() => COMPTE.parent()), { email: EMAILS[0] });
+  // La connexion passée ne sert qu'une fois.
+  const passe = await a.evaluate(() => JSON.parse(localStorage.getItem('boozzo.passage')).passe);
+  assert.equal((await rpc(vide, 'connexion_prendre', { p_passe: passe })).data.etat, 'fini');
+  await b.click('.passage [data-passage="fermer"]');
+  assert.equal(await b.locator('.passage').count(), 0);
+  await a.context().close();
+  await b.context().close();
+});
+
+test('le lien s’ouvre dans le même navigateur : rien n’est demandé', async () => {
+  const a = await ouvrirPage(banc.navigateur, '/?app=1');
+  const { relai } = await demander(a);
+  const onglet = await a.context().newPage();
+  await onglet.goto(lien(await sessionParent(vide, 1), relai));
+  await onglet.waitForFunction(() => COMPTE.parent() !== null);
+  await pause(800);
+  assert.equal(await onglet.locator('.passage').count(), 0);
+  await a.context().close();
+});
+
+test('un ancien e-mail : le navigateur déjà connecté le dit, et rien n’est passé', async () => {
+  const b = await ouvrirPage(banc.navigateur, '/vide-pas-encore');
+  await b.goto(lien(await sessionParent(vide, 1), 'ab'.repeat(32)));
+  await b.getByRole('dialog', { name: 'Connecter votre autre écran' }).waitFor();
+  await b.fill('.passage input[name="nombre"]', '42');
+  await b.click('.passage [data-passage="valider"]');
+  await b.getByText('Cet e-mail est ancien. Ouvrez le dernier e-mail reçu.').waitFor();
+  await b.context().close();
+});
+
+test('le passage : le nombre ne se devine pas (trois essais), et sans compte connecté rien ne se dépose', async () => {
+  const passe = 'c0'.repeat(24) + Date.now().toString(16).padStart(16, '0');
+  const nombre = (await rpc(vide, 'connexion_ouvrir', { p_passe: passe, p_email: EMAILS[0] })).data;
+  assert.match(String(nombre), /^[1-9][0-9]$/);
+  assert.equal((await rpc(vide, 'connexion_ouvrir', { p_passe: passe, p_email: EMAILS[0] })).data, nombre, 'le même passe garde son nombre');
+  assert.equal((await rpc(vide, 'connexion_prendre', { p_passe: passe })).data.etat, 'attente');
+  // Les deux fonctions réservées au serveur sont fermées au public.
+  assert.ok((await rpc(vide, 'connexion_verifier', { p_relai: 'ab'.repeat(32), p_nombre: '10', p_email: 'x@y.fr', p_connecte_le: new Date().toISOString() })).status >= 400);
+  assert.ok((await rpc(vide, 'connexion_deposer', { p_relai: 'ab'.repeat(32), p_jeton: 'x' })).status >= 400);
+  const relai = require('node:crypto').createHash('sha256').update(passe).digest('hex');
+  const fonction = (corps, jeton) => requete(vide, '/functions/v1/connexion', { corps, jeton });
+  assert.equal((await fonction({ relai, nombre: String(nombre) }, null)).status, 401);
+  const s = await sessionParent(vide, 1);
+  const faux = String(nombre) === '11' ? '12' : '11';
+  for (let i = 0; i < 3; i++) assert.equal((await fonction({ relai, nombre: faux }, s.access_token)).data.erreur, 'faux');
+  assert.equal((await fonction({ relai, nombre: String(nombre) }, s.access_token)).data.erreur, 'trop', 'après trois erreurs, même le bon nombre est refusé');
+  assert.equal((await rpc(vide, 'connexion_prendre', { p_passe: passe })).data.etat, 'attente');
+});
+
+test('lien refusé (expiré ou déjà utilisé) : le message dit quoi faire', async () => {
+  const page = await ouvrirPage(banc.navigateur, '/?app=1&go=call#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+  await page.getByText('Ce lien a déjà servi ou a expiré. Ouvrez le dernier e-mail reçu, ou demandez-en un nouveau.').waitFor();
+  assert.ok(!(await page.evaluate(() => location.href)).includes('error'));
+  await page.context().close();
+});
+
+test('organisateur : son canal de messages n’est demandé qu’une fois, pas à chaque rechargement de la liste', async () => {
+  const page = await ouvrirPage(banc.navigateur, '/vide-pas-encore');
+  let demandes = 0;
+  page.on('request', (r) => { if (r.url().includes('/rpc/ecrits_canal')) demandes++; });
+  await page.goto(lien(await sessionParent(vide, 1)));
+  await page.waitForFunction(() => COMPTE.parent() !== null);
+  await pause(2500);
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => ECRITS.charger()); await pause(300); }
+  assert.equal(demandes, 1);
+  await page.context().close();
+});
+
+test('appels : le relais public disparu n’est plus ajouté aux serveurs de l’appel', async () => {
+  const page = await ouvrirPage(banc.navigateur, '/?app=1');
+  const serveurs = await page.evaluate(() => JSON.stringify(withRelay([{ urls: 'stun:stun.l.google.com:19302' }])));
+  assert.ok(!serveurs.includes('peerjs'));
+  assert.equal(JSON.parse(serveurs).length, 1);
+  await page.context().close();
+});
+
+test('Club : l’état d’un compte sans session est refusé proprement, celui d’un compte connecté est rendu', async () => {
+  assert.equal((await rpc(vide, 'club_etat', {})).data?.code, '42501');
+  const s = await sessionParent(vide, 1);
+  const etat = (await rpc(vide, 'club_etat', {}, s.access_token)).data;
+  assert.equal(typeof etat.membre, 'boolean');
+  assert.ok('essai_disponible' in etat);
+});
+
+test('un lien fabriqué envoyé à une personne déjà connectée ne passe rien ; un passage demandé pour une autre adresse non plus', async () => {
+  // La « victime » est connectée AVANT que le passage soit demandé.
+  const victime = await sessionParent(vide, 1);
+  await pause(31000);
+  const passe = 'd1'.repeat(24) + Date.now().toString(16).padStart(16, '0');
+  const relai = require('node:crypto').createHash('sha256').update(passe).digest('hex');
+  const nombre = String((await rpc(vide, 'connexion_ouvrir', { p_passe: passe, p_email: EMAILS[0] })).data);
+  const r = await requete(vide, '/functions/v1/connexion', { corps: { relai, nombre }, jeton: victime.access_token });
+  assert.equal(r.data.erreur, 'ancien');
+  assert.equal((await rpc(vide, 'connexion_prendre', { p_passe: passe })).data.etat, 'attente');
+  // Un passage demandé pour l'adresse n° 2, présenté par le compte n° 1 fraîchement connecté.
+  const passe2 = 'd2'.repeat(24) + Date.now().toString(16).padStart(16, '0');
+  const relai2 = require('node:crypto').createHash('sha256').update(passe2).digest('hex');
+  const nombre2 = String((await rpc(vide, 'connexion_ouvrir', { p_passe: passe2, p_email: EMAILS[1] })).data);
+  const frais = await sessionParent(vide, 1);
+  assert.equal((await requete(vide, '/functions/v1/connexion', { corps: { relai: relai2, nombre: nombre2 }, jeton: frais.access_token })).data.erreur, 'ancien');
+});
+
+test('le journal des pannes n’enregistre ni adresse e-mail ni jeton, et reste fermé à la lecture', async () => {
+  assert.equal((await rpc(vide, 'incident', { p_ou: 'essai', p_quoi: 'refus pour prenom.nom@exemple.fr avec eyJhbGciOiJIUzI1NiJ9.abc.def et 0123456789abcdef0123456789abcdef' })).status, 204);
+  assert.ok((await requete(vide, '/rest/v1/incidents?select=*', { methode: 'GET' })).status >= 400);
+});
+
+test('organisateur : le prénom qu’il tape n’est pas effacé quand le panneau se redessine ; envoyé, le champ se vide', async () => {
+  const s = await sessionParent(vide, 1);
+  const page = await ouvrirPage(banc.navigateur, '/vide-pas-encore');
+  await page.goto(lien(s));
+  const champ = page.locator('#contactForm input[name="name"]');
+  await champ.waitFor();
+  await pause(1500);
+  const prenom = 'Essai' + Date.now().toString().slice(-5);
+  await champ.pressSequentially(prenom.slice(0, 4));
+  await page.evaluate(() => renderCall());
+  await page.keyboard.type(prenom.slice(4));
+  assert.equal(await champ.inputValue(), prenom, 'la saisie et le curseur survivent au nouveau dessin');
+  await page.evaluate(() => renderCall());
+  await page.click('#contactForm button');
+  await page.getByText('Lien de ' + prenom).waitFor();
+  assert.equal(await champ.inputValue(), '');
+  const moi = (await rpc(vide, 'ma_famille', {}, s.access_token)).data.proches.find((p) => p.prenom === prenom);
+  assert.ok(moi);
+  await rpc(vide, 'retirer_proche', { p_id: moi.id }, s.access_token);
+  await page.context().close();
+});

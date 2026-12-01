@@ -226,7 +226,7 @@ const ECRITS = (() => {
   }
   // L'organisateur n'a pas de ligne d'appel : il écoute son propre canal, dont le nom ne sort que pour sa session.
   async function ecouterOrganisateur() {
-    const compte = role() === 'parent' ? COMPTE.parent() || '' : '';
+    const compte = role() === 'parent' ? COMPTE.parent()?.email || '' : '';
     if (compte === canalDe) return;
     // Déconnexion ou changement de compte : l'ancien canal est quitté avant d'en prendre un autre.
     if (canalOrganisateur) { try { COMPTE.client.removeChannel(canalOrganisateur); } catch {} canalOrganisateur = null; }
