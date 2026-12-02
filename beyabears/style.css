@@ -1555,4 +1555,5 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
    Si l'appareil ne la joue pas (économie d'énergie, mouvements réduits), les mascottes ci-dessus prennent le relais. */
 .repos { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; pointer-events: none; z-index: 1; background: #050a22; }
 .eye.enVideo .repos { display: block; } .eye.enVideo .defile { display: none; }
+.eye.irisVu .repos, .eye.irisVu .defile { display: none; }
 .screen:not(:empty) ~ .repos, .eye:has(.kb) .repos { display: none; }

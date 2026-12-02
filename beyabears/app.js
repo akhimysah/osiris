@@ -276,9 +276,12 @@ const DEFILE = (() => {
   let sansVideo = !video || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renoncer = () => { sansVideo = true; oeil.classList.remove('enVideo'); video?.pause(); };
   function jouer() {
-    oeil.classList.toggle('enVideo', !sansVideo);
+    // Sur « Couleur de l'iris », l'œil montre l'iris et sa teinte : ni vidéo ni mascotte par-dessus.
+    const iris = state.screen === 'iris';
+    oeil.classList.toggle('irisVu', iris);
+    oeil.classList.toggle('enVideo', !sansVideo && !iris);
     if (sansVideo) return;
-    if (screen.childElementCount || document.hidden) return video.pause();
+    if (iris || screen.childElementCount || document.hidden) return video.pause();
     // Une lecture interrompue par une pause n'est pas un refus : seuls un refus ou un format illisible font renoncer.
     video.play()?.catch((erreur) => { if (['NotAllowedError', 'NotSupportedError'].includes(erreur?.name)) renoncer(); });
   }
