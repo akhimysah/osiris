@@ -238,6 +238,7 @@ function go(name, options = {}) {
   if (state.screen === 'videos' && name !== 'videos') VIDEOS.fermer();
   $('.flood')?.remove();
   endCall(true, false);
+  filmQuit();
   stopCamera();
   stopSpeaking();
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
@@ -819,13 +820,75 @@ async function openPhoto() {
 }
 function renderPhoto() {
   const shots = store.get('shots', []);
+  const filming = Boolean(state.film?.rec), film = state.film?.url ? state.film : null;
   panel.innerHTML = `${backButton}<h2>Photo</h2>
     <div class="row">
-      ${state.camera ? `<button class="btn" id="snap" type="button">${ICON.photo}Prendre la photo</button>` : `<button class="btn" data-go="photo" type="button">${ICON.photo}Nouvelle photo</button>`}
+      ${filming ? `<button class="btn rec" id="filmStop" type="button">■ Arrêter · <span id="filmTime">0:00</span></button>`
+        : state.camera ? `<button class="btn" id="snap" type="button">${ICON.photo}Prendre la photo</button><button class="btn light" id="film" type="button">● Filmer</button>`
+        : `<button class="btn" data-go="photo" type="button">${ICON.photo}Nouvelle photo</button>`}
       ${state.shot ? '<a class="btn light" id="save" download="beyabears-photo.jpg">Enregistrer</a>' : ''}
+      ${film ? `<a class="btn light" id="saveFilm" download="beyabears-video.${film.ext}">Enregistrer la vidéo</a>${film.share ? '<button class="btn light" id="shareFilm" type="button">Partager</button>' : ''}<button class="btn light" id="filmSound" type="button">Écouter le son</button>` : ''}
     </div>
+    ${filming ? '<p class="muted">Une minute au plus. La vidéo reste sur cet appareil.</p>' : ''}
     ${shots.length ? `<p class="muted">Dernières photos</p><div class="shots">${shots.map((s, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1}"><img alt="" src="${s}"></button>`).join('')}</div>` : '<p class="muted">Les photos restent sur cet appareil.</p>'}`;
   if (state.shot) $('#save').href = state.shot;
+  if (film) $('#saveFilm').href = film.url;
+}
+// Filmer : la caméra et le micro enregistrent une minute au plus. La vidéo n'est gardée que le temps de l'écran Photo,
+// pour la regarder dans l'œil, l'enregistrer sur l'appareil ou la partager ; elle n'est envoyée nulle part.
+const FILM_MAX = 60;
+async function filmStart() {
+  if (!window.MediaRecorder) return toast('Cet appareil ne sait pas filmer ici.');
+  try {
+    const stream = await camera({ video: { facingMode: 'user' }, audio: true });
+    if (state.screen !== 'photo') return stream.getTracks().forEach((track) => track.stop());
+    filmQuit();
+    stopCamera();
+    state.camera = stream;
+    state.shot = null;
+    screen.innerHTML = '<video class="mirror" autoplay playsinline muted></video><b class="recDot" aria-hidden="true"></b>';
+    showStream($('video', screen), stream);
+    const mime = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) => MediaRecorder.isTypeSupported(type)) || '';
+    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 1500000 });
+    const chunks = [];
+    rec.ondataavailable = (event) => event.data.size && chunks.push(event.data);
+    rec.onstop = () => filmDone(new Blob(chunks, { type: rec.mimeType || mime || 'video/mp4' }));
+    rec.start(1000);
+    const start = Date.now();
+    const tick = () => {
+      const seconds = Math.floor((Date.now() - start) / 1000), label = $('#filmTime');
+      if (label) label.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      if (seconds >= FILM_MAX) filmStop();
+    };
+    state.film = { rec, timer: setInterval(tick, 500) };
+    renderPhoto();
+  } catch (error) {
+    if (state.screen === 'photo') sayInEye(cameraError(error), 'Photo');
+  }
+}
+function filmStop() {
+  const film = state.film;
+  if (!film?.rec) return;
+  clearInterval(film.timer);
+  if (film.rec.state !== 'inactive') film.rec.stop();
+}
+function filmDone(blob) {
+  stopCamera();
+  if (state.screen !== 'photo' || !blob.size) return (state.film = null), state.screen === 'photo' && (toast('La vidéo n’a pas pu être enregistrée.'), go('photo'));
+  const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
+  const file = typeof File === 'function' ? new File([blob], `beyabears-video.${ext}`, { type: blob.type }) : null;
+  state.film = { url: URL.createObjectURL(blob), ext, file, share: Boolean(file && navigator.canShare?.({ files: [file] })) };
+  screen.innerHTML = `<video src="${state.film.url}" autoplay loop playsinline muted></video>`;
+  renderPhoto();
+}
+// Quitte le film en cours sans rien garder (changement d'écran, nouvelle photo).
+function filmQuit() {
+  const film = state.film;
+  if (!film) return;
+  state.film = null;
+  clearInterval(film.timer);
+  if (film.rec) { film.rec.onstop = null; if (film.rec.state !== 'inactive') film.rec.stop(); }
+  if (film.url) URL.revokeObjectURL(film.url);
 }
 async function snap() {
   const video = $('video', screen);
@@ -2093,6 +2156,20 @@ document.addEventListener('click', (event) => {
       return setView(!stage.classList.contains('eyeView'));
     case 'snap':
       return snap();
+    case 'film':
+      return filmStart();
+    case 'filmStop':
+      return filmStop();
+    case 'shareFilm':
+      return state.film?.file ? navigator.share({ files: [state.film.file] }).catch(() => {}) : undefined;
+    case 'filmSound': {
+      const video = $('video', screen);
+      if (!video) return;
+      video.muted = !video.muted;
+      if (!video.muted) video.play()?.catch(() => {});
+      button.textContent = L(video.muted ? 'Écouter le son' : 'Couper le son');
+      return;
+    }
     case 'quiet':
       stopSpeaking();
       return state.screen === 'story' ? (renderStories(), sayInEye(L('Choisis une histoire.'), 'Histoire')) : undefined;

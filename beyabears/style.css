@@ -1557,3 +1557,9 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .eye.enVideo .repos { display: block; } .eye.enVideo .defile { display: none; }
 .eye.irisVu .repos, .eye.irisVu .defile { display: none; }
 .screen:not(:empty) ~ .repos, .eye:has(.kb) .repos { display: none; }
+
+/* Caméra : filmer. Le point rouge clignote dans l'œil pendant l'enregistrement. */
+.btn.rec { background: #e5484d; border-color: #e5484d; color: #fff; }
+.recDot { position: absolute; top: 12%; left: 50%; width: 5cqw; height: 5cqw; min-width: 12px; min-height: 12px; margin-left: -2.5cqw; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 .8cqw rgba(255, 59, 59, .3); z-index: 3; animation: recBlink 1s steps(2, start) infinite; }
+@keyframes recBlink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .recDot { animation: none; } }
