@@ -807,12 +807,78 @@ function cameraError(error) {
 // Les filtres de la caméra, façon réseaux sociaux : une teinte ou un décor animé par-dessus l'image.
 // Avec un filtre, la caméra est dessinée sur un canevas carré (canvas.filtreVue) posé sur la vidéo : c'est ce canevas
 // que l'on voit, que la photo capture et que le film enregistre. Sans filtre, rien ne change : la vidéo seule.
-const FILTRES = [['aucun', 'Normal'], ['nb', 'Noir & blanc'], ['sepia', 'Sépia'], ['rose', 'Rose'], ['coeurs', 'Cœurs'], ['etoiles', 'Étoiles'], ['fete', 'Fête'], ['mascotte', 'Mascotte']];
+// Les filtres « visage » (beauté, chien, chat, lunettes, couronne) suivent le visage : la reconnaissance tourne dans
+// l'appareil (MediaPipe Face Landmarker, licence Apache 2.0, rangé dans visage/) ; aucune image ne quitte le téléphone.
+const FILTRES = [['aucun', 'Normal'], ['beaute', 'Beauté'], ['chien', 'Chien'], ['chat', 'Chat'], ['lunettes', 'Lunettes'], ['couronne', 'Couronne'], ['coeurs', 'Cœurs'], ['etoiles', 'Étoiles'], ['fete', 'Fête'], ['mascotte', 'Mascotte'], ['nb', 'Noir & blanc'], ['sepia', 'Sépia'], ['rose', 'Rose']];
+const FILTRES_VISAGE = ['beaute', 'chien', 'chat', 'lunettes', 'couronne'];
 const FILTRE = (() => {
   const mascotte = new Image();
   const hasard = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
   const teinte = (g, mode, couleur, force = 1) => { g.save(); g.globalCompositeOperation = mode; g.globalAlpha = force; g.fillStyle = couleur; g.fillRect(0, 0, 640, 640); g.restore(); };
   const CONFETTIS = ['#ff5fa2', '#ffd23f', '#35c98a', '#4fb4ff', '#8a6bff', '#ff9a3d'];
+  // ----- Le suivi du visage : chargé seulement quand un filtre « visage » est choisi.
+  let suivi = null, chargement = null, horloge = 0, langue = 0, flou = null;
+  function charger() {
+    chargement ||= (async () => {
+      const lib = await import('./visage/vision_bundle.mjs');
+      const fichiers = await lib.FilesetResolver.forVisionTasks('visage/wasm');
+      const options = (delegate) => ({ baseOptions: { modelAssetPath: 'visage/face_landmarker.task', delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });
+      suivi = await lib.FaceLandmarker.createFromOptions(fichiers, options('GPU')).catch(() => lib.FaceLandmarker.createFromOptions(fichiers, options('CPU')));
+    })();
+    return chargement;
+  }
+  const OVALE = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  const ellipse = (g, x, y, rx, ry, couleur) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = couleur; g.fill(); };
+  function visage(g, video, nom) {
+    if (!suivi) return;
+    const w = video.videoWidth, h = video.videoHeight, cote = Math.min(w, h);
+    let lu;
+    try { lu = suivi.detectForVideo(video, (horloge = Math.max(horloge + 1, performance.now()))); } catch { return; }
+    const points = lu.faceLandmarks?.[0];
+    if (!points) { langue = 0; return; }
+    // Du repère de la caméra au canevas carré, en miroir.
+    const P = (i) => ({ x: 640 - ((points[i].x * w - (w - cote) / 2) / cote) * 640, y: ((points[i].y * h - (h - cote) / 2) / cote) * 640 });
+    let gauche = P(234), droite = P(454);
+    if (droite.x < gauche.x) [gauche, droite] = [droite, gauche];
+    const large = Math.hypot(droite.x - gauche.x, droite.y - gauche.y), angle = Math.atan2(droite.y - gauche.y, droite.x - gauche.x);
+    const haut = P(10), nez = P(4), levre = P(14), oeilA = P(33), oeilB = P(263);
+    const pose = (p, dessin) => { g.save(); g.translate(p.x, p.y); g.rotate(angle); dessin(); g.restore(); };
+    const bouche = lu.faceBlendshapes?.[0]?.categories.find((c) => c.categoryName === 'jawOpen')?.score || 0;
+    if (nom === 'beaute') {
+      // Peau adoucie : une copie légèrement floue (réduite puis agrandie) dans l'ovale du visage, un peu de lumière, du rose aux joues.
+      flou ||= Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
+      flou.getContext('2d').drawImage(g.canvas, 0, 0, 160, 160);
+      g.save(); g.beginPath(); OVALE.forEach((i, n) => { const p = P(i); n ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); g.closePath(); g.clip();
+      g.globalAlpha = 0.5; g.imageSmoothingQuality = 'high'; g.drawImage(flou, 0, 0, 640, 640);
+      g.globalAlpha = 0.16; g.globalCompositeOperation = 'soft-light'; g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 640);
+      g.restore();
+      for (const i of [50, 280]) { const p = P(i), r = large * 0.17, rose = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); rose.addColorStop(0, 'rgba(255, 105, 140, .20)'); rose.addColorStop(1, 'rgba(255, 105, 140, 0)'); g.fillStyle = rose; g.fillRect(p.x - r, p.y - r, r * 2, r * 2); }
+      teinte(g, 'soft-light', '#ffd9c2', 0.25);
+    }
+    if (nom === 'chien') {
+      pose(haut, () => { for (const s of [-1, 1]) { g.save(); g.translate(s * large * 0.46, -large * 0.16); g.rotate(-s * 0.38); ellipse(g, 0, large * 0.16, large * 0.17, large * 0.33, '#7a4a26'); ellipse(g, 0, large * 0.19, large * 0.1, large * 0.24, '#b98155'); g.restore(); } });
+      pose(nez, () => { ellipse(g, 0, 0, large * 0.115, large * 0.085, '#1a1210'); ellipse(g, -large * 0.035, -large * 0.03, large * 0.03, large * 0.018, 'rgba(255,255,255,.55)'); });
+      // La langue se déroule quand la bouche s'ouvre.
+      langue += ((bouche > 0.22 ? Math.min(1, (bouche - 0.12) / 0.4) : 0) - langue) * 0.25;
+      if (langue > 0.04) pose(levre, () => {
+        const l = large * 0.2, long = large * 0.62 * langue;
+        g.beginPath(); g.moveTo(-l / 2, -large * 0.03); g.lineTo(-l / 2, long - l / 2); g.arc(0, long - l / 2, l / 2, Math.PI, 0, true); g.lineTo(l / 2, -large * 0.03); g.closePath();
+        g.fillStyle = '#ff6f91'; g.fill(); g.strokeStyle = '#e0507a'; g.lineWidth = Math.max(2, large * 0.012); g.stroke();
+        g.beginPath(); g.moveTo(0, large * 0.02); g.lineTo(0, long * 0.72); g.stroke();
+      });
+    } else langue = 0;
+    if (nom === 'chat') {
+      pose(haut, () => { for (const s of [-1, 1]) { const x = s * large * 0.33; g.beginPath(); g.moveTo(x - large * 0.16, large * 0.06); g.lineTo(x + s * large * 0.05, -large * 0.3); g.lineTo(x + large * 0.16, large * 0.06); g.closePath(); g.fillStyle = '#3b3b45'; g.fill(); g.beginPath(); g.moveTo(x - large * 0.08, large * 0.04); g.lineTo(x + s * large * 0.035, -large * 0.19); g.lineTo(x + large * 0.08, large * 0.04); g.closePath(); g.fillStyle = '#ff9db8'; g.fill(); } });
+      pose(nez, () => {
+        g.beginPath(); g.moveTo(-large * 0.055, -large * 0.03); g.lineTo(large * 0.055, -large * 0.03); g.lineTo(0, large * 0.04); g.closePath(); g.fillStyle = '#ff7fa3'; g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(2, large * 0.01); g.lineCap = 'round';
+        for (const s of [-1, 1]) for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(s * large * 0.13, large * 0.03 + k * large * 0.02); g.lineTo(s * large * 0.42, large * 0.03 + k * large * 0.09); g.stroke(); }
+      });
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (nom === 'lunettes') pose({ x: (oeilA.x + oeilB.x) / 2, y: (oeilA.y + oeilB.y) / 2 }, () => { g.font = `${large * 0.95}px serif`; g.fillText('🕶️', 0, large * 0.04); });
+    if (nom === 'couronne') pose(haut, () => { g.font = `${large * 0.6}px serif`; g.fillText('👑', 0, -large * 0.3); });
+  }
   function dessiner(g, video, nom, t) {
     const w = video.videoWidth, h = video.videoHeight;
     if (!w) return;
@@ -823,6 +889,7 @@ const FILTRE = (() => {
     if (nom === 'nb') teinte(g, 'saturation', '#808080');
     if (nom === 'sepia') { teinte(g, 'saturation', '#808080'); teinte(g, 'soft-light', '#d08a2e', 0.75); teinte(g, 'multiply', '#ffe8c4', 0.6); }
     if (nom === 'rose') { teinte(g, 'soft-light', '#ff5fa2', 0.6); teinte(g, 'screen', '#3a1030', 0.5); }
+    if (FILTRES_VISAGE.includes(nom)) visage(g, video, nom);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (nom === 'coeurs') for (let i = 0; i < 10; i++) {
       const vitesse = 60 + hasard(i, 1) * 70, taille = 34 + hasard(i, 2) * 40;
@@ -866,6 +933,7 @@ const FILTRE = (() => {
     if (!video || !state.camera) return;
     if (state.filtre === 'aucun') { if (!state.film?.rec) toile?.remove(); tour++; return; }
     if (!toile) { toile = Object.assign(document.createElement('canvas'), { className: 'filtreVue', width: 640, height: 640 }); video.after(toile); }
+    if (FILTRES_VISAGE.includes(state.filtre) && !suivi) charger().catch(() => { chargement = null; });
     boucle();
   }
   function choisir(nom) {
@@ -874,6 +942,10 @@ const FILTRE = (() => {
     store.set('filtre', nom);
     poser();
     renderPhoto();
+    if (FILTRES_VISAGE.includes(nom) && !suivi) {
+      toast('Le filtre se prépare…');
+      charger().catch(() => { chargement = null; if (state.filtre === nom) { toast('Ce filtre n’est pas disponible sur cet appareil.'); choisir('aucun'); } });
+    }
   }
   return { poser, choisir };
 })();
