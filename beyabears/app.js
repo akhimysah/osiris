@@ -804,6 +804,79 @@ function cameraError(error) {
     ? 'Autorisez la caméra et le micro dans le navigateur, puis réessayez.'
     : 'Caméra indisponible sur cet appareil.';
 }
+// Les filtres de la caméra, façon réseaux sociaux : une teinte ou un décor animé par-dessus l'image.
+// Avec un filtre, la caméra est dessinée sur un canevas carré (canvas.filtreVue) posé sur la vidéo : c'est ce canevas
+// que l'on voit, que la photo capture et que le film enregistre. Sans filtre, rien ne change : la vidéo seule.
+const FILTRES = [['aucun', 'Normal'], ['nb', 'Noir & blanc'], ['sepia', 'Sépia'], ['rose', 'Rose'], ['coeurs', 'Cœurs'], ['etoiles', 'Étoiles'], ['fete', 'Fête'], ['mascotte', 'Mascotte']];
+const FILTRE = (() => {
+  const mascotte = new Image();
+  const hasard = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const teinte = (g, mode, couleur, force = 1) => { g.save(); g.globalCompositeOperation = mode; g.globalAlpha = force; g.fillStyle = couleur; g.fillRect(0, 0, 640, 640); g.restore(); };
+  const CONFETTIS = ['#ff5fa2', '#ffd23f', '#35c98a', '#4fb4ff', '#8a6bff', '#ff9a3d'];
+  function dessiner(g, video, nom, t) {
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w) return;
+    const cote = Math.min(w, h);
+    g.save(); g.translate(640, 0); g.scale(-1, 1); // en miroir, comme l'aperçu
+    g.drawImage(video, (w - cote) / 2, (h - cote) / 2, cote, cote, 0, 0, 640, 640);
+    g.restore();
+    if (nom === 'nb') teinte(g, 'saturation', '#808080');
+    if (nom === 'sepia') { teinte(g, 'saturation', '#808080'); teinte(g, 'soft-light', '#d08a2e', 0.75); teinte(g, 'multiply', '#ffe8c4', 0.6); }
+    if (nom === 'rose') { teinte(g, 'soft-light', '#ff5fa2', 0.6); teinte(g, 'screen', '#3a1030', 0.5); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (nom === 'coeurs') for (let i = 0; i < 10; i++) {
+      const vitesse = 60 + hasard(i, 1) * 70, taille = 34 + hasard(i, 2) * 40;
+      const y = 700 - ((t * vitesse + hasard(i, 3) * 760) % 760), x = 40 + hasard(i, 4) * 560 + Math.sin(t * 1.4 + i) * 16;
+      g.globalAlpha = Math.min(1, y / 140); g.font = `${taille}px serif`; g.fillText('❤️', x, y);
+    }
+    if (nom === 'etoiles') for (let i = 0; i < 14; i++) {
+      const bord = hasard(i, 5) < 0.75; // surtout autour, pour laisser le visage libre
+      const x = bord ? (hasard(i, 6) < 0.5 ? 30 + hasard(i, 7) * 130 : 480 + hasard(i, 7) * 130) : 60 + hasard(i, 7) * 520, y = 30 + hasard(i, 8) * 580;
+      g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.2 + hasard(i, 9) * 2) + i)); g.font = `${26 + hasard(i, 10) * 34}px serif`; g.fillText(i % 3 ? '✨' : '⭐', x, y);
+    }
+    if (nom === 'fete') for (let i = 0; i < 46; i++) {
+      const y = ((t * (90 + hasard(i, 11) * 120) + hasard(i, 12) * 700) % 700) - 30, x = hasard(i, 13) * 640 + Math.sin(t * 2 + i) * 14;
+      g.save(); g.translate(x, y); g.rotate(t * (2 + hasard(i, 14) * 4) + i); g.fillStyle = CONFETTIS[i % CONFETTIS.length]; g.fillRect(-12, -7, 24, 14); g.restore();
+    }
+    if (nom === 'mascotte') {
+      if (!mascotte.src) mascotte.src = 'masc-coucou.webp';
+      if (mascotte.naturalWidth) {
+        const l = 250, ht = l * mascotte.naturalHeight / mascotte.naturalWidth, saut = Math.sin(t * 2.4) * 12;
+        g.drawImage(mascotte, 640 - l - 6, 640 - ht + 34 + saut, l, ht);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  let tour = 0;
+  function boucle() {
+    const moi = ++tour, debut = performance.now();
+    const pas = (maintenant) => {
+      if (moi !== tour) return;
+      const toile = $('canvas.filtreVue', screen), video = $('video', screen);
+      if (!toile || !video || state.screen !== 'photo') return;
+      dessiner(toile.getContext('2d'), video, state.filtre, (maintenant - debut) / 1000);
+      requestAnimationFrame(pas);
+    };
+    requestAnimationFrame(pas);
+  }
+  // Pose (ou retire) le canevas selon le filtre choisi, tant que la caméra tourne.
+  function poser() {
+    const video = $('video.mirror', screen);
+    let toile = $('canvas.filtreVue', screen);
+    if (!video || !state.camera) return;
+    if (state.filtre === 'aucun') { if (!state.film?.rec) toile?.remove(); tour++; return; }
+    if (!toile) { toile = Object.assign(document.createElement('canvas'), { className: 'filtreVue', width: 640, height: 640 }); video.after(toile); }
+    boucle();
+  }
+  function choisir(nom) {
+    if (!FILTRES.some(([cle]) => cle === nom) || state.film?.rec) return;
+    state.filtre = nom;
+    store.set('filtre', nom);
+    poser();
+    renderPhoto();
+  }
+  return { poser, choisir };
+})();
 async function openPhoto() {
   renderPhoto();
   try {
@@ -812,6 +885,7 @@ async function openPhoto() {
     state.camera = stream;
     screen.innerHTML = '<video class="mirror" autoplay playsinline muted></video>';
     showStream($('video', screen), state.camera);
+    FILTRE.poser();
     focusEye();
     renderPhoto();
   } catch (error) {
@@ -821,6 +895,7 @@ async function openPhoto() {
 function renderPhoto() {
   const shots = store.get('shots', []);
   const filming = Boolean(state.film?.rec), film = state.film?.url ? state.film : null;
+  state.filtre ||= store.get('filtre', 'aucun');
   panel.innerHTML = `${backButton}<h2>Photo</h2>
     <div class="row">
       ${filming ? `<button class="btn rec" id="filmStop" type="button">■ Arrêter · <span id="filmTime">0:00</span></button>`
@@ -830,6 +905,7 @@ function renderPhoto() {
       ${film ? `<a class="btn light" id="saveFilm" download="beyabears-video.${film.ext}">Enregistrer la vidéo</a>${film.share ? '<button class="btn light" id="shareFilm" type="button">Partager</button>' : ''}<button class="btn light" id="filmSound" type="button">Écouter le son</button>` : ''}
     </div>
     ${filming ? '<p class="muted">Une minute au plus. La vidéo reste sur cet appareil.</p>' : ''}
+    ${state.camera && !filming ? `<p class="muted">Filtres</p><div class="chips filtres">${FILTRES.map(([cle, nom]) => `<button type="button" class="filtre${cle === state.filtre ? ' sel' : ''}" data-filtre="${cle}" aria-pressed="${cle === state.filtre}">${nom}</button>`).join('')}</div>` : ''}
     ${shots.length ? `<p class="muted">Dernières photos</p><div class="shots">${shots.map((s, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1}"><img alt="" src="${s}"></button>`).join('')}</div>` : '<p class="muted">Les photos restent sur cet appareil.</p>'}`;
   if (state.shot) $('#save').href = state.shot;
   if (film) $('#saveFilm').href = film.url;
@@ -848,8 +924,12 @@ async function filmStart() {
     state.shot = null;
     screen.innerHTML = '<video class="mirror" autoplay playsinline muted></video><b class="recDot" aria-hidden="true"></b>';
     showStream($('video', screen), stream);
+    state.filtre ||= 'aucun';
+    FILTRE.poser();
+    const toile = $('canvas.filtreVue', screen);
+    const aFilmer = toile?.captureStream ? new MediaStream([...toile.captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]) : stream;
     const mime = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) => MediaRecorder.isTypeSupported(type)) || '';
-    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 1500000 });
+    const rec = new MediaRecorder(aFilmer, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 1500000 });
     const chunks = [];
     rec.ondataavailable = (event) => event.data.size && chunks.push(event.data);
     rec.onstop = () => filmDone(new Blob(chunks, { type: rec.mimeType || mime || 'video/mp4' }));
@@ -893,6 +973,12 @@ function filmQuit() {
 async function snap() {
   const video = $('video', screen);
   if (!video) return;
+  const toile = $('canvas.filtreVue', screen);
+  if (toile && video.videoWidth) {
+    showShot(toile.toDataURL('image/jpeg', 0.85));
+    store.set('shots', [state.shot, ...store.get('shots', [])].slice(0, 8));
+    return renderPhoto();
+  }
   // La caméra vient peut-être de s'ouvrir : attendre la première image.
   if (!video.videoWidth) await new Promise((resolve) => ((video.onloadeddata = resolve), setTimeout(resolve, 2000)));
   if (!video.videoWidth) return toast('La caméra n’est pas encore prête.');
@@ -2150,6 +2236,7 @@ document.addEventListener('click', (event) => {
       () => toast(data.share),
     );
   }
+  if (data.filtre) return FILTRE.choisir(data.filtre);
   if (data.shot) return showShot(store.get('shots', [])[Number(data.shot)]), renderPhoto();
   switch (button?.id) {
     case 'viewToggle':
