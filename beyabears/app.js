@@ -829,7 +829,7 @@ function renderPhoto() {
       ${filming ? `<button class="btn rec" id="filmStop" type="button">■ Arrêter · <span id="filmTime">0:00</span></button>`
         : state.camera ? `<button class="btn" id="snap" type="button">${ICON.photo}Prendre la photo</button><button class="btn light" id="film" type="button">● Filmer</button>`
         : `<button class="btn" data-go="photo" type="button">${ICON.photo}Nouvelle photo</button>`}
-      ${state.shot ? '<a class="btn light" id="save" download="beyabears-photo.jpg">Enregistrer</a>' : ''}
+      ${state.shot ? '<a class="btn light" id="save" download="beyabears-photo.jpg">Enregistrer</a><button class="btn light" id="delShot" type="button">Supprimer</button>' : ''}
       ${film ? `<a class="btn light" id="saveFilm" download="beyabears-video.${film.ext}">Enregistrer la vidéo</a>${film.share ? '<button class="btn light" id="shareFilm" type="button">Partager</button>' : ''}<button class="btn light" id="filmSound" type="button">Écouter le son</button>` : ''}
     </div>
     ${filming ? '<p class="muted">Une minute au plus. La vidéo reste sur cet appareil.</p>' : ''}
@@ -2171,6 +2171,15 @@ document.addEventListener('click', (event) => {
       return setView(!stage.classList.contains('eyeView'));
     case 'snap':
       return snap();
+    case 'delShot': {
+      // Retire la photo affichée ; montre la suivante s'il en reste, sinon rouvre la caméra.
+      const reste = store.get('shots', []).filter((s) => s !== state.shot);
+      store.set('shots', reste);
+      toast('Photo supprimée.');
+      if (!reste.length) return go('photo');
+      showShot(reste[0]);
+      return renderPhoto();
+    }
     case 'film':
       return filmStart();
     case 'filmStop':
