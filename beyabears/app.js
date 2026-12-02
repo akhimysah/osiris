@@ -830,11 +830,11 @@ function renderPhoto() {
         : state.camera ? `<button class="btn" id="snap" type="button">${ICON.photo}Prendre la photo</button><button class="btn light" id="film" type="button">● Filmer</button>`
         : `<button class="btn" data-go="photo" type="button">${ICON.photo}Nouvelle photo</button>`}
       ${state.shot ? '<a class="btn light" id="save" download="beyabears-photo.jpg">Enregistrer</a><button class="btn light" id="delShot" type="button">Supprimer</button>' : ''}
-      ${film ? `<a class="btn light" id="saveFilm" download="beyabears-video.${film.ext}">Enregistrer la vidéo</a>${film.share ? '<button class="btn light" id="shareFilm" type="button">Partager</button>' : ''}<button class="btn light" id="filmSound" type="button">Écouter le son</button>` : ''}
+      ${film ? `<a class="btn light" id="saveFilm" download="beyabears-video.${film.ext}">Enregistrer la vidéo</a>${film.share ? '<button class="btn light" id="shareFilm" type="button">Partager</button>' : ''}<button class="btn light" id="filmSound" type="button">Écouter le son</button><button class="btn light" id="delFilm" type="button">Supprimer la vidéo</button>` : ''}
     </div>
     ${filming ? '<p class="muted">Une minute au plus. La vidéo reste sur cet appareil.</p>' : ''}
     ${state.camera && !filming ? `<p class="muted">Filtres</p><div class="chips filtres">${FILTRES.map(([cle, nom, icone]) => `<button type="button" class="filtre${cle === state.filtre ? ' sel' : ''}" data-filtre="${cle}" aria-pressed="${cle === state.filtre}"><i aria-hidden="true">${icone}</i><span>${nom}</span></button>`).join('')}</div>` : ''}
-    ${shots.length ? `<p class="muted">Dernières photos</p><div class="shots">${shots.map((s, i) => `<button type="button" data-shot="${i}" aria-label="Photo ${i + 1}"><img alt="" src="${s}"></button>`).join('')}</div>` : '<p class="muted">Les photos restent sur cet appareil.</p>'}`;
+    ${shots.length ? `<p class="muted">Dernières photos</p><div class="shots galerie">${shots.map((s, i) => `<span class="vignette"><button type="button" data-shot="${i}" aria-label="Photo ${i + 1}"><img alt="" src="${s}"></button><button type="button" class="croix" data-del-shot="${i}" aria-label="${L('Supprimer')} : photo ${i + 1}">×</button></span>`).join('')}</div>` : '<p class="muted">Les photos restent sur cet appareil.</p>'}`;
   if (state.shot) $('#save').href = state.shot;
   if (film) $('#saveFilm').href = film.url;
 }
@@ -2165,6 +2165,14 @@ document.addEventListener('click', (event) => {
     );
   }
   if (data.filtre) return FILTRE.choisir(data.filtre);
+  if (data.delShot) {
+    // La croix d'une vignette retire cette photo, sans quitter ce qui est affiché dans l'œil.
+    const liste = store.get('shots', []), retiree = liste[Number(data.delShot)];
+    store.set('shots', liste.filter((s, i) => i !== Number(data.delShot)));
+    toast('Photo supprimée.');
+    if (retiree && retiree === state.shot) return go('photo');
+    return renderPhoto();
+  }
   if (data.shot) return showShot(store.get('shots', [])[Number(data.shot)]), renderPhoto();
   switch (button?.id) {
     case 'viewToggle':
@@ -2180,6 +2188,10 @@ document.addEventListener('click', (event) => {
       showShot(reste[0]);
       return renderPhoto();
     }
+    case 'delFilm':
+      filmQuit();
+      toast('Vidéo supprimée.');
+      return go('photo');
     case 'film':
       return filmStart();
     case 'filmStop':

@@ -1573,3 +1573,10 @@ body.aEcrits .app[data-go="ecrits"]::after, body.aEcrits .ecritsEntree::after { 
 .filtre.sel i { transform: scale(1.1); background: #fff; box-shadow: 0 0 0 3px #fff, 0 0 0 6px #2e6bff, 0 10px 22px rgba(46, 107, 255, .35); }
 .filtre.sel span { opacity: 1; color: #2e6bff; }
 @media (prefers-reduced-motion: reduce) { .filtre i { transition: none; } }
+
+/* Photo : la galerie des dernières photos, chaque vignette avec sa croix pour la supprimer. */
+.shots.galerie { display: flex; gap: 12px; overflow-x: auto; padding: 10px 4px 12px; }
+.vignette { position: relative; flex: 0 0 88px; width: 88px; height: 88px; }
+.shots.galerie .vignette > button:first-child { width: 100%; height: 100%; padding: 0; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 2px solid var(--line, #d9def0); background: #000; }
+.shots.galerie img { flex: none; width: 100%; max-width: none; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; animation: none; display: block; }
+.shots.galerie .croix { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #e5484d; color: #fff; font: 800 18px/1 system-ui, sans-serif; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
