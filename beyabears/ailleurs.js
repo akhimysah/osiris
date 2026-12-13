@@ -2,7 +2,7 @@
 // Ces services interdisent qu'on les affiche à l'intérieur d'une autre application ou d'une autre page (Netflix
 // répond « X-Frame-Options: DENY », et leurs films sont protégés : ils ne se lisent que dans leur propre lecteur).
 // On les ouvre donc au plus direct, avec l'abonnement de la famille. Sur la peluche, l'œil EST l'écran de
-// l'appareil : l'application ouverte s'y affiche. Chargé après whatsapp.js, avant app.js.
+// l'appareil : l'application ouverte s'y affiche. Chargé après youtube.js, avant app.js.
 
 const AILLEURS = (() => {
   const SERVICES = {

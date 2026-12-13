@@ -30,7 +30,6 @@ const ICON = {
   ytkids: svg('<path d="M8 5v14l11-7z"/>', true),
   netflix: svg('<text x="12" y="18" text-anchor="middle" font-size="17" font-weight="900" font-family="Arial, sans-serif">N</text>', true),
   disney: svg('<text x="12" y="17" text-anchor="middle" font-size="12" font-weight="900" font-family="Arial, sans-serif">D+</text>', true),
-  whatsapp: svg('<path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.6-1.2A9 9 0 1 0 12 3Zm-3.1 4.6c.2 0 .5 0 .7.5l.9 2c.1.3 0 .5-.1.7l-.6.8c.7 1.3 1.8 2.300 3.200 3l.8-.9c.2-.2.5-.3.8-.2l1.900.9c.4.2.5.5.4.8-.3 1.100-1.300 1.800-2.400 1.700-3.600-.4-6.800-3.500-7.400-7-.2-1.100.500-2.200 1.600-2.300Z"/>', true),
   groupe: svg('<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7.5-3.3"/>'),
   photo: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
@@ -56,7 +55,7 @@ const APPS = [
   // 1. Parler
   ['call', 'Appels', 'c-call'],
   ['ecrits', 'Messages', 'c-masc'], // ecrits.js : la messagerie du cercle
-  ['whatsapp', 'WhatsApp', 'c-wa'], // whatsapp.js : ouvre le vrai WhatsApp sur la bonne personne
+  ['code', 'Appel QR', 'c-masc'], // un appel sans compte : l'œil montre un code, le proche le scanne et l'appel démarre
   ['groupe', 'Famille', 'c-call'], // groupe.js : l'appel à plusieurs
   ['fil', 'Fil', 'c-fil'], // fil.js : photos et vidéos du cercle
   ['chat', 'Assistant', 'c-chat'],
@@ -107,10 +106,9 @@ ICON.ecrits = '<img class="mascImg" src="m/messages.webp?v=2" alt="">'; // la ma
 ICON.fil = '<img class="mascImg" src="m/fil.webp" alt="">'; APPS.find(([id]) => id === 'fil')[2] = 'c-masc'; // la mascotte à la pelote de fil
 ICON.secure = '<img class="mascImg" src="m/secure.webp" alt="">';
 ICON.store = '<img class="mascImg" src="store-icone.webp" alt="">'; APPS.find(([id]) => id === 'store')[2] = 'c-masc'; // la mascotte vendeuse
-// WhatsApp garde sa mascotte au téléphone. Netflix et Disney+ portent les icônes fournies par le fondateur, des
+// L'appel par code garde la mascotte au téléphone. Netflix et Disney+ portent les icônes fournies par le fondateur, des
 // carrés arrondis montrés en entier ; Famille porte la sienne dans un rond, comme les autres mascottes.
-ICON.waTrait = ICON.whatsapp; // le pictogramme au trait reste pour les boutons
-ICON.whatsapp = '<img class="mascImg" src="m/whatsapp.webp" alt="">'; APPS.find(([id]) => id === 'whatsapp')[2] = 'c-masc';
+ICON.code = '<img class="mascImg" src="m/code.webp" alt="">';
 for (const id of ['netflix', 'disney']) { ICON[id] = `<img class="mascImg" src="m/${id}.webp?v=1" alt="">`; APPS.find((app) => app[0] === id)[2] = 'c-icone'; }
 ICON.groupe = '<img class="mascImg" src="m/groupe.webp?v=2" alt="">'; APPS.find((app) => app[0] === 'groupe')[2] = 'c-masc';
 EXTERNAL.forEach((app) => { if (MASCOTS.includes(app[0])) { app[3] = 'm_' + app[0]; app[2] = 'c-masc'; } });
@@ -173,7 +171,7 @@ function sayInEye(text, label = '') {
   // Une histoire en cours garde sa scène animée : seul le texte change (histoires.js).
   if (label === 'Histoire' && typeof storyEye === 'function' && storyEye(text)) return;
   // En attendant, l'œil montre l'iris néon et la mascotte de l'application.
-  const media = { YouTube: 'youtube', 'YouTube Kids': 'youtube', WhatsApp: 'whatsapp', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
+  const media = { YouTube: 'youtube', 'YouTube Kids': 'youtube', Visages: 'face', Forfait: 'esim', Club: 'esim', Souvenirs: 'memory', Téléphone: 'phone', Photo: 'photo', Météo: 'weather', Appels: 'call', Appel: 'call', Messages: 'messages', Musique: 'music', Localisation: 'locate', Assistant: text.length > 90 ? '' : 'chat', 'Je réfléchis': 'chat' }[label];
   screen.innerHTML = `<div class="say${text.length > 90 ? ' long' : ''}${label === 'Histoire' ? ' story' : ''}${media ? ' assist media m-' + media : label !== 'Histoire' && state.screen === 'chat' ? ' assist' : ''}"><span>${media ? `<img class="mediaMasc" src="m/${media}.webp" alt="" width="220" height="220">` : ''}${label ? `<small>${esc(L(label))}</small>` : ''}${esc(text)}</span></div>`;
 }
 function applyColor() {
@@ -244,7 +242,7 @@ function go(name, options = {}) {
   if (name !== 'music' && typeof musicStop === 'function') musicStop();
   setScreen(name);
   screen.replaceChildren();
-  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), ytkids: () => YOUTUBE.ouvrir({ ...options, enfants: true }), whatsapp: () => WHATSAPP.ouvrir(options), netflix: () => AILLEURS.ouvrir('netflix'), disney: () => AILLEURS.ouvrir('disney'), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
+  ({ home: openHome, ecrits: () => ECRITS.ouvrir(options), menu: openMenu, call: openCall, videos: () => VIDEOS.ouvrir(options), youtube: () => YOUTUBE.ouvrir(options), ytkids: () => YOUTUBE.ouvrir({ ...options, enfants: true }), code: () => startCall('eye', { libre: true, code: true }), netflix: () => AILLEURS.ouvrir('netflix'), disney: () => AILLEURS.ouvrir('disney'), groupe: () => GROUPE.ouvrir(), photo: openPhoto, chat: openChat, iris: openIris, story: openStories, store: openStore, edu: openEdu, secure: openSecure, clock: openClock, weather: openWeather, torch: openTorch, face: openFaces, phone: openPhone, esim: openEsim, games: openGames, emo: openEmo, music: openMusic, locate: openLocate, core: openCore, link: openLink, memory: openMemory, dream: openDream, holo: openHolo, fil: () => FIL.ouvrir() })[name](options);
   DEFILE.regler(); // une fois l'écran posé : la vidéo du repos ne se charge que si l'œil reste libre
 }
 
@@ -270,7 +268,7 @@ setInterval(() => {
 // L'image suivante est chargée d'avance, pour que le changement ne clignote pas.
 const DEFILE = (() => {
   const TOUR = ['core', 'call', 'messages', 'photo', 'music', 'story', 'games', 'weather', 'fil', 'clock', 'dream', 'locate', 'memory', 'chat', 'face', 'videos'];
-  const A_SOI = { ecrits: 'messages', call: 'call', fil: 'fil', groupe: 'groupe', chat: 'chat', store: 'core', esim: 'esim', secure: 'secure', link: 'link', locate: 'locate', memory: 'memory', photo: 'photo', games: 'games', edu: 'edu', story: 'story', music: 'music', videos: 'videos', youtube: 'youtube', whatsapp: 'whatsapp' };
+  const A_SOI = { ecrits: 'messages', call: 'call', fil: 'fil', groupe: 'groupe', chat: 'chat', store: 'core', esim: 'esim', secure: 'secure', link: 'link', locate: 'locate', memory: 'memory', photo: 'photo', games: 'games', edu: 'edu', story: 'story', music: 'music', videos: 'videos', youtube: 'youtube', code: 'code' };
   const boite = document.getElementById('defile'), image = boite?.querySelector('img');
   if (!image) return { regler() {} };
   const oeil = document.getElementById('eye'), video = document.getElementById('repos');
@@ -1216,7 +1214,7 @@ function command(spoken) {
   if (state.screen === 'photo' && state.camera && /\b(prends|prendre|clic|ouistiti|cheese)\b/.test(text)) return snap(), true;
   if (/you ?tube ?kid/.test(text)) return go('ytkids', { spoken }), true;
   if (/you ?tube/.test(text)) return go('youtube', { spoken }), true;
-  if (/whats ?app|watsap|what s ?app/.test(text)) return go('whatsapp', { spoken }), true;
+  if (/appel qr|appel par code|code qr|qr ?code/.test(text)) return go('code'), true;
   if (/net ?flix/.test(text)) return go('netflix'), true;
   if (/disney/.test(text)) return go('disney'), true;
   if (/tik ?tok/.test(text) || (order && /\bvid[ée]os?\b/.test(text))) return go('videos', { spoken }), true;
@@ -1331,7 +1329,7 @@ function startWake() {
 // Signalisation : celui qui ouvre l'appel écrit avec le rôle 'eye', celui qui le rejoint avec 'guest'.
 // BeyaBear’s ouvre l'appel quand il appelle ; le proche l'ouvre quand c'est lui qui appelle BeyaBear’s.
 
-const call = { id: '', role: '', pc: null, local: null, cursor: '', timer: 0, muted: false, status: '', connected: false, busy: false, ring: '', name: '', polls: 0, run: 0, peer: null, conns: [], remote: '', media: null, wa: null };
+const call = { id: '', role: '', pc: null, local: null, cursor: '', timer: 0, muted: false, status: '', connected: false, busy: false, ring: '', name: '', polls: 0, run: 0, peer: null, conns: [], remote: '', media: null, code: false };
 // Adresse de la page sans ses paramètres : l'application peut être servie dans un sous-dossier.
 const pageUrl = location.origin + location.pathname;
 const callLink = () => `${pageUrl}?appel=${call.id}`;
@@ -1339,7 +1337,7 @@ const contactLink = (id) => `${pageUrl}?proche=${id}`;
 // Les proches viennent du serveur (famille du parent connecté, ou proches que la peluche peut appeler).
 const contacts = () => (state.family?.proches || []).map((p) => ({ id: p.id, name: p.prenom }));
 // Les anciens numéros de téléphone gardés sur cet appareil ne servent plus : ils sont effacés.
-try { localStorage.removeItem('boozzo.phones'); } catch {}
+try { localStorage.removeItem('boozzo.phones'); localStorage.removeItem('boozzo.wa'); } catch {}
 const myRingSide = guestMode ? 'guest' : 'eye';
 const peerLabel = () => call.name || (guestMode ? 'BeyaBear’s' : 'ton proche');
 
@@ -1414,7 +1412,7 @@ function renderCall() {
     // Le lien de l'appel, à envoyer par le partage du téléphone : le proche le touche et l'appel démarre.
     const invite =
       !guestMode && !call.ring && call.role === 'eye' && !call.connected
-        ? `<div class="row">${call.wa ? `<a class="btn waEnvoi" href="${esc(waInvite())}" target="_blank" rel="noopener">${ICON.waTrait}Envoyer${call.wa.name ? ' à <span data-brut>' + esc(call.wa.name) + '</span>' : ''} par WhatsApp</a>` : ''}<button class="btn${call.wa ? ' light' : ''}" data-share="${esc(callLink())}" type="button">${ICON.chat}${call.wa ? 'Autre envoi' : 'Envoyer le lien'}</button></div>
+        ? `<div class="row"><button class="btn" data-share="${esc(callLink())}" type="button">${ICON.chat}Envoyer le lien</button></div>
            <p class="muted"><strong>Après l’envoi, revenez sur cette page</strong> : c’est ici que l’appel arrive. Dès que votre proche touche le lien, son visage apparaît dans l’œil.</p>
            <details class="inviteQr"><summary>À côté de vous ? Faites scanner ce code</summary>${qrSvg(callLink())}</details>`
         : '';
@@ -1477,7 +1475,7 @@ function renderCall() {
       ${
         fresh
           ? `<div class="invite"><p class="inviteQui">Envoyez ce lien à <strong data-brut>${esc(fresh.name)}</strong> : il suffit de le toucher, où que l’on soit dans le monde, pour entrer dans votre cercle. Rien à installer, rien à remplir.</p>
-             <div class="row"><a class="btn waEnvoi" href="${esc(waLien(fresh))}" target="_blank" rel="noopener">${ICON.waTrait}Envoyer par WhatsApp</a><button class="btn light" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer autrement</button></div>
+             <div class="row"><button class="btn" data-share="${esc(contactLink(fresh.jeton))}" type="button">Envoyer le lien</button></div>
              <details class="inviteQr"><summary>À côté de vous ? Faites scanner ce code</summary>${qrSvg(contactLink(fresh.jeton))}</details>
              <p class="muted">Ce lien ne s’affiche qu’une fois : pour le revoir, il faudra en créer un nouveau. La personne le garde, c’est sa porte d’entrée.</p></div>`
           : ''
@@ -1549,13 +1547,8 @@ const signal = (type, sdp) => call.line?.envoyer(type, sdp);
 const clearRing = (contact, callId) => LIGNE.annuler(contact, callId).catch(() => {});
 
 // role 'eye' : ouvrir un appel (et faire sonner `contact` s'il est donné). role 'guest' : rejoindre `callId`.
-// L'invitation prête à partir dans WhatsApp : le proche touche le lien, et son visage apparaît dans l'œil.
-// Avec un numéro, sa conversation s'ouvre ; sans numéro, WhatsApp demande à qui l'envoyer.
-// Le message WhatsApp qui porte le lien d'un membre : il suffit de choisir la personne dans WhatsApp.
-const waLien = (membre) => `https://wa.me/?text=${encodeURIComponent(`Bonjour ${membre.name} ! Voici ton lien BeyaBear’s, pour nous appeler en vidéo et nous écrire. Touche-le et garde-le : ${contactLink(membre.jeton)}`)}`;
-const waInvite = () => `https://wa.me/${call.wa?.phone || ''}?text=${encodeURIComponent(`Appel vidéo BeyaBear’s : touche ce lien pour me rejoindre. ${callLink()}`)}`;
-// wa : la personne à inviter par WhatsApp ({ name, phone }), ou {} pour choisir dans WhatsApp (whatsapp.js).
-async function startCall(role, { callId = '', contact = null, libre = false, wa = null } = {}) {
+// code : l'appel vient de la tuile « Appel QR » ; l'œil montre alors toujours le code à scanner.
+async function startCall(role, { callId = '', contact = null, libre = false, code = false } = {}) {
   if (call.role || call.busy || GROUPE.actif) return;
   MSG.annuler();
   MSG.stopLecture();
@@ -1602,7 +1595,7 @@ async function startCall(role, { callId = '', contact = null, libre = false, wa 
     if (run !== call.run) return;
     const line = await LIGNE.canalAppel(id, (message) => call.id === id && onSignal(message));
     if (run !== call.run) return line.fermer();
-    Object.assign(call, { id, role, line, ice, wa, busy: false, connected: false, muted: false, ring: '', offerAt: 0, deadline: Date.now() + 120000, failure: 'BeyaBear’s ne répond pas. Demandez un nouveau lien.' });
+    Object.assign(call, { id, role, line, ice, code, busy: false, connected: false, muted: false, ring: '', offerAt: 0, deadline: Date.now() + 120000, failure: 'BeyaBear’s ne répond pas. Demandez un nouveau lien.' });
     resetDiag();
     diag.relay = true;
     if (role === 'guest') {
@@ -1634,12 +1627,10 @@ async function startCall(role, { callId = '', contact = null, libre = false, wa 
     return replayRing();
   }
   const waiting = role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}…` : 'En attente de ton proche';
-  if (role === 'eye' && kiosk && !call.ring) screen.innerHTML = qrSvg(callLink());
+  if (role === 'eye' && (kiosk || call.code) && !call.ring) screen.innerHTML = qrSvg(callLink());
   else showLocalInEye(waiting);
-  // Appel lancé depuis WhatsApp : dans l'œil, un bouton vert envoie l'invitation, sans passer par le panneau.
   noteSansMicro();
-  if (call.wa) screen.insertAdjacentHTML('beforeend', `<a class="waDansOeil" href="${esc(waInvite())}" target="_blank" rel="noopener" data-brut>${ICON.waTrait}<span>${esc(call.wa.name || 'WhatsApp')}</span></a>`);
-  setCallStatus(role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}… ça sonne.` : 'Appel ouvert. Envoyez le lien, puis revenez sur cette page.');
+  setCallStatus(role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}… ça sonne.` : call.code ? 'Appel ouvert. Faites scanner le code : l’appel démarre aussitôt.' : 'Appel ouvert. Envoyez le lien, puis revenez sur cette page.');
 }
 // Côté invité : redemande à entrer tant que la liaison n'est pas en route, puis renonce passé le délai.
 function joinAgain() {
@@ -1887,7 +1878,7 @@ function endCall(sendBye = true, show = true) {
   TRAD.arreter();
   MASC.arreter();
   call.tradPeer = false;
-  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, wa: null, status: 'Appel terminé.' });
+  Object.assign(call, { id: '', role: '', pc: null, local: null, cursor: '', connected: false, muted: false, busy: false, ring: '', name: '', line: null, ice: null, code: false, status: 'Appel terminé.' });
   screen.replaceChildren();
   keepAwake(false);
   if (show && state.screen === 'call') renderCall();
