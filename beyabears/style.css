@@ -1436,6 +1436,8 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .gpTuile.attend b { width: 17cqw; height: 17cqw; border-radius: 50%; display: grid; place-items: center; background: #ffffff26; font-size: 8cqw; animation: eoOnde 1.4s ease-out infinite; }
 .gpBas { position: absolute; left: 0; right: 0; bottom: 9cqw; z-index: 2; display: flex; justify-content: center; align-items: center; gap: 3cqw; } .gpBas .eoBtn { background: #000a; border: 0; color: #fff; cursor: pointer; } .gpBas .eoBtn.non { background: #e0362c; }
 /* Photo dans l'œil (écran rond) : le déclencheur et la revue des photos, posés sur l'image. */
+/* Appel sans micro : la pastille qui le dit, au-dessus de l'image. */
+.sansMicro { position: absolute; left: 50%; top: 14.2cqw; transform: translateX(-50%); z-index: 3; background: #000b; color: #ffd45e; padding: .8cqw 3cqw; border-radius: 99px; font-size: 3.1cqw; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .phBas { position: absolute; left: 0; right: 0; bottom: 13cqw; z-index: 3; display: flex; justify-content: center; align-items: center; gap: 3cqw; }
 .phBas .eoBtn { padding: 0; border: 0; color: #fff; font: inherit; font-size: 7cqw; font-weight: 600; line-height: 1; background: #000a; box-shadow: 0 0 0 .5cqw #ffffff55; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .phBas .eoBtn.fort { background: #e0362c; box-shadow: 0 0 0 1cqw #fff; } .phBas .eoBtn.phCamera { background: #2e8bff; }

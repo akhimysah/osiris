@@ -92,7 +92,7 @@ const GROUPE = (() => {
   // ---------- Caméra et micro ----------
   async function prendre() {
     try {
-      local = await camera({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } }, audio: true });
+      local = await cameraEtMicro({ facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } });
       muet = false;
       return true;
     } catch (e) {
@@ -134,6 +134,7 @@ const GROUPE = (() => {
     const p = liaison(cle);
     p.n = crypto.randomUUID();
     try {
+      recevoirLeSon(p.pc, local);
       await p.pc.setLocalDescription(await p.pc.createOffer());
       await iceComplete(p.pc);
       if (pairs.get(cle) === p) envoyer({ type: 'offer', vers: cle, n: p.n, sdp: p.pc.localDescription.sdp });

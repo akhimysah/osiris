@@ -799,6 +799,27 @@ async function camera(constraints) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('indisponible');
   return navigator.mediaDevices.getUserMedia(constraints);
 }
+// Caméra et micro, pour un appel. Sans micro sur l'appareil (l'œil sur son écran rond, par exemple), on ouvre l'image seule
+// plutôt que de tout refuser : le proche nous voit, mais ne nous entend pas. `sansMicro` le signale au reste de l'appel.
+async function cameraEtMicro(video = { facingMode: 'user' }) {
+  try {
+    return await camera({ video, audio: true });
+  } catch (error) {
+    if (error?.name !== 'NotFoundError') throw error;
+    const stream = await camera({ video, audio: false });
+    stream.sansMicro = true;
+    return stream;
+  }
+}
+// Sans micro, celui qui propose l'appel demande quand même à recevoir le son de l'autre.
+function recevoirLeSon(pc, flux) {
+  if (!flux?.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' });
+}
+// L'œil le dit pendant l'appel : une pastille posée sur l'image.
+function noteSansMicro() {
+  $('.sansMicro', screen)?.remove();
+  if (call.local?.sansMicro) screen.insertAdjacentHTML('beforeend', '<span class="sansMicro">Pas de micro : image seule</span>');
+}
 function cameraError(error) {
   return error?.name === 'NotAllowedError'
     ? 'Autorisez la caméra et le micro dans le navigateur, puis réessayez.'
@@ -1521,6 +1542,7 @@ function setCallStatus(status) {
 function showLocalInEye(badge) {
   screen.innerHTML = `<video class="mirror" autoplay playsinline muted></video><span class="badge">${esc(badge)}</span>`;
   showStream($('video', screen), call.local);
+  noteSansMicro();
 }
 const signal = (type, sdp) => call.line?.envoyer(type, sdp);
 // Arrête la sonnerie lancée par cet appareil pour cet appel.
@@ -1560,7 +1582,7 @@ async function startCall(role, { callId = '', contact = null, libre = false, wa 
   }
   let stream;
   try {
-    stream = await camera({ video: { facingMode: 'user' }, audio: true });
+    stream = await cameraEtMicro();
   } catch (error) {
     if (run !== call.run) return;
     call.busy = false;
@@ -1615,6 +1637,7 @@ async function startCall(role, { callId = '', contact = null, libre = false, wa 
   if (role === 'eye' && kiosk && !call.ring) screen.innerHTML = qrSvg(callLink());
   else showLocalInEye(waiting);
   // Appel lancé depuis WhatsApp : dans l'œil, un bouton vert envoie l'invitation, sans passer par le panneau.
+  noteSansMicro();
   if (call.wa) screen.insertAdjacentHTML('beforeend', `<a class="waDansOeil" href="${esc(waInvite())}" target="_blank" rel="noopener" data-brut>${ICON.waTrait}<span>${esc(call.wa.name || 'WhatsApp')}</span></a>`);
   setCallStatus(role === 'guest' ? 'Connexion…' : call.ring ? `Appel de ${peerLabel()}… ça sonne.` : 'Appel ouvert. Envoyez le lien, puis revenez sur cette page.');
 }
@@ -1726,6 +1749,7 @@ async function keepAwake(on) {
 }
 function showRemote(stream) {
   if (!$('video.remote', screen)) screen.innerHTML = '<video class="remote" autoplay playsinline></video>';
+  noteSansMicro();
   const video = $('video.remote', screen);
   // Chaque piste (son, image) relance cet appel : ne pas recharger la vidéo pour le même flux.
   if (video.srcObject !== stream) video.srcObject = stream;
@@ -1828,6 +1852,7 @@ async function onSignal({ type, sdp }) {
     setCallStatus('Connexion…');
     call.offerAt = Date.now();
     const pc = newPeer();
+    recevoirLeSon(pc, call.local);
     await pc.setLocalDescription(await pc.createOffer());
     await iceComplete(pc);
     if (pc === call.pc) await signal('offer', pc.localDescription.sdp);
@@ -1877,7 +1902,7 @@ async function testDevices() {
   result('<p class="muted">Ouverture de la caméra et du micro…</p>');
   let stream;
   try {
-    stream = await camera({ video: { facingMode: 'user' }, audio: true });
+    stream = await cameraEtMicro();
   } catch (error) {
     sayInEye(cameraError(error), 'Test');
     return result(`<p class="error">${esc(cameraError(error))}</p>`);
@@ -1901,7 +1926,9 @@ async function testDevices() {
     const image = video.videoWidth
       ? `<p>✅ Caméra : image reçue (${video.videoWidth} × ${video.videoHeight}). Vous devez vous voir dans l’œil.</p>`
       : '<p>⏳ Caméra : en attente de l’image…</p>';
-    const sound = heard
+    const sound = stream.sansMicro
+      ? '<p>⚠️ Micro : aucun micro sur cet appareil. On vous verra, mais on ne vous entendra pas.</p>'
+      : heard
       ? '<p>✅ Micro : votre voix est captée.</p>'
       : '<p>⏳ Micro : dites quelques mots…</p>';
     result(`${image}${sound}<div class="row"><button class="btn light" id="deviceStop" type="button">Arrêter le test</button></div>`);
