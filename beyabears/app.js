@@ -837,6 +837,41 @@ function renderPhoto() {
     ${shots.length ? `<p class="muted">Dernières photos</p><div class="shots galerie">${shots.map((s, i) => `<span class="vignette"><button type="button" data-shot="${i}" aria-label="Photo ${i + 1}"><img alt="" src="${s}"></button><button type="button" class="croix" data-del-shot="${i}" aria-label="${L('Supprimer')} : photo ${i + 1}">×</button></span>`).join('')}</div>` : '<p class="muted">Les photos restent sur cet appareil.</p>'}`;
   if (state.shot) $('#save').href = state.shot;
   if (film) $('#saveFilm').href = film.url;
+  photoDansOeil();
+}
+// Sur l'écran rond (mode œil), le panneau est caché : le déclencheur et la revue des photos vivent dans l'œil.
+// Caméra ouverte : la dernière photo à gauche, le déclencheur rouge au milieu.
+// Photo affichée : ‹ plus récente · supprimer · revenir à la caméra · plus ancienne ›.
+const PH_CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
+const PH_POUBELLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+function photoDansOeil() {
+  $('.phBas', screen)?.remove();
+  if (!kiosk || state.screen !== 'photo') return;
+  const shots = store.get('shots', []);
+  const bouton = (attribut, signe, nom, classe = '') => `<button class="eoBtn ${classe}" type="button" ${attribut} aria-label="${L(nom)}">${signe}</button>`;
+  const vide = '<span class="phVide" aria-hidden="true"></span>';
+  let html = '';
+  if (state.camera) {
+    html = (shots.length ? `<button class="eoBtn phVign" type="button" data-shot="0" aria-label="${L('Dernières photos')}"><img alt="" src="${shots[0]}"></button>` : '')
+      + bouton('data-ph="clic"', '', 'Prendre la photo', 'fort') + (shots.length ? vide : '');
+  } else if (state.shot && $('img', screen)) {
+    const i = shots.indexOf(state.shot);
+    // Seuls les boutons utiles sont posés : le groupe reste centré, qu'il y en ait deux, trois ou quatre.
+    html = (i > 0 ? bouton(`data-shot="${i - 1}"`, '‹', 'Photo plus récente') : '')
+      + bouton('data-ph="suppr"', PH_POUBELLE, 'Supprimer')
+      + bouton('data-go="photo"', PH_CAMERA, 'Nouvelle photo', 'fort phCamera')
+      + (i >= 0 && i < shots.length - 1 ? bouton(`data-shot="${i + 1}"`, '›', 'Photo plus ancienne') : '');
+  }
+  if (html) screen.insertAdjacentHTML('beforeend', `<div class="phBas" data-brut>${html}</div>`);
+}
+// Retire la photo affichée ; montre la suivante s'il en reste, sinon rouvre la caméra.
+function supprimerPhotoAffichee() {
+  const reste = store.get('shots', []).filter((s) => s !== state.shot);
+  store.set('shots', reste);
+  toast('Photo supprimée.');
+  if (!reste.length) return go('photo');
+  showShot(reste[0]);
+  return renderPhoto();
 }
 // Filmer : la caméra et le micro enregistrent une minute au plus. La vidéo n'est gardée que le temps de l'écran Photo,
 // pour la regarder dans l'œil, l'enregistrer sur l'appareil ou la partager ; elle n'est envoyée nulle part.
@@ -2165,6 +2200,8 @@ document.addEventListener('click', (event) => {
     );
   }
   if (data.filtre) return FILTRE.choisir(data.filtre);
+  if (data.ph === 'clic') return snap();
+  if (data.ph === 'suppr') return supprimerPhotoAffichee();
   if (data.delShot) {
     // La croix d'une vignette retire cette photo, sans quitter ce qui est affiché dans l'œil.
     const liste = store.get('shots', []), retiree = liste[Number(data.delShot)];
@@ -2179,15 +2216,8 @@ document.addEventListener('click', (event) => {
       return setView(!stage.classList.contains('eyeView'));
     case 'snap':
       return snap();
-    case 'delShot': {
-      // Retire la photo affichée ; montre la suivante s'il en reste, sinon rouvre la caméra.
-      const reste = store.get('shots', []).filter((s) => s !== state.shot);
-      store.set('shots', reste);
-      toast('Photo supprimée.');
-      if (!reste.length) return go('photo');
-      showShot(reste[0]);
-      return renderPhoto();
-    }
+    case 'delShot':
+      return supprimerPhotoAffichee();
     case 'delFilm':
       filmQuit();
       toast('Vidéo supprimée.');

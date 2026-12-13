@@ -1435,6 +1435,12 @@ body.aFil .app[data-go="fil"]::after, body.aFil .filEntree::after { content: '';
 .gpTuile[data-cle] span { position: absolute; left: 50%; bottom: 30cqw; transform: translateX(-50%); } .gp-2 .gpTuile[data-cle] span, .gp-3 .gpTuile[data-cle] span { bottom: auto; top: 20cqw; } .gp-3 .gpTuile:nth-child(3)[data-cle] span { top: 3cqw; }
 .gpTuile.attend b { width: 17cqw; height: 17cqw; border-radius: 50%; display: grid; place-items: center; background: #ffffff26; font-size: 8cqw; animation: eoOnde 1.4s ease-out infinite; }
 .gpBas { position: absolute; left: 0; right: 0; bottom: 9cqw; z-index: 2; display: flex; justify-content: center; align-items: center; gap: 3cqw; } .gpBas .eoBtn { background: #000a; border: 0; color: #fff; cursor: pointer; } .gpBas .eoBtn.non { background: #e0362c; }
+/* Photo dans l'œil (écran rond) : le déclencheur et la revue des photos, posés sur l'image. */
+.phBas { position: absolute; left: 0; right: 0; bottom: 13cqw; z-index: 3; display: flex; justify-content: center; align-items: center; gap: 3cqw; }
+.phBas .eoBtn { padding: 0; border: 0; color: #fff; font: inherit; font-size: 7cqw; font-weight: 600; line-height: 1; background: #000a; box-shadow: 0 0 0 .5cqw #ffffff55; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.phBas .eoBtn.fort { background: #e0362c; box-shadow: 0 0 0 1cqw #fff; } .phBas .eoBtn.phCamera { background: #2e8bff; }
+.phBas .phVign { overflow: hidden; box-shadow: 0 0 0 .7cqw #fff; } .screen .phBas .phVign img { position: static; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.phBas .phVide { width: 11.5cqw; height: 11.5cqw; }
 .gpChoisir .btn.choisi { background: var(--green); color: var(--green-ink); border-color: transparent; }
 @keyframes eoPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes eoCoucou { from { transform: rotate(-7deg) translateY(1cqw); } to { transform: rotate(7deg) translateY(-1cqw); } }
