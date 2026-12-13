@@ -276,7 +276,8 @@ const DEFILE = (() => {
   const renoncer = () => { sansVideo = true; oeil.classList.remove('enVideo'); video?.pause(); };
   function jouer() {
     // Sur « Couleur de l'iris », l'œil montre l'iris et sa teinte : ni vidéo ni mascotte par-dessus.
-    const iris = state.screen === 'iris';
+    // Sur l'écran rond de la peluche, l'œil au repos est un vrai œil : l'iris, qui cligne (CLIN, plus bas).
+    const iris = state.screen === 'iris' || (kiosk && state.screen === 'home');
     oeil.classList.toggle('irisVu', iris);
     oeil.classList.toggle('enVideo', !sansVideo && !iris);
     if (sansVideo) return;
@@ -304,6 +305,24 @@ const DEFILE = (() => {
     regler();
   });
   return { regler };
+})();
+// L'œil cligne quand il montre son iris : au repos sur l'écran rond, et sur « Couleur de l'iris ».
+// Un clignement toutes les deux à six secondes, parfois deux de suite, comme un vrai regard (style.css : .clin).
+const CLIN = (() => {
+  const boite = document.getElementById('clin'), oeil = document.getElementById('eye');
+  if (!boite) return { cligner() {} };
+  const calme = matchMedia('(prefers-reduced-motion: reduce)');
+  const cligner = () => { boite.classList.add('ferme'); setTimeout(() => boite.classList.remove('ferme'), 130); };
+  (function attendre() {
+    setTimeout(() => {
+      if (oeil.classList.contains('irisVu') && !screen.childElementCount && !document.hidden && !calme.matches) {
+        cligner();
+        if (Math.random() < 0.2) setTimeout(cligner, 340);
+      }
+      attendre();
+    }, 2200 + Math.random() * 3800);
+  })();
+  return { cligner };
 })();
 function openMenu({ page = 0 } = {}) {
   const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
