@@ -283,6 +283,7 @@
     "Envoyer": ["Send", "Enviar"], "Autre envoi": ["Send another way", "Otro envío"],
     "La peluche BeyaBear’s, avec son écran rond au milieu du visage": ["The BeyaBear’s plush, with its round screen in the middle of its face", "El peluche BeyaBear’s, con su pantalla redonda en medio de la cara"],
     "Touche pour regarder": ["Tap to watch", "Toca para ver"],
+    "Ouverture…": ["Opening…", "Abriendo…"], "Pas d’Internet. Touche pour réessayer.": ["No Internet. Tap to try again.", "Sin Internet. Toca para reintentar."],
     "Vous avez déjà": ["Do you already have", "¿Ya tienes"], "à la maison ? Touchez pour l’ouvrir avec votre abonnement.": ["at home? Tap to open it with your subscription.", "en casa? Toca para abrirlo con tu suscripción."],
     "Ouvrir": ["Open", "Abrir"],
     "Sur la peluche, il s’affiche dans l’œil : l’œil est l’écran de l’appareil. Sur un téléphone, il s’ouvre dans son application.": ["On the plush, it shows in the eye: the eye is the device’s screen. On a phone, it opens in its own app.", "En el peluche, se ve en el ojo: el ojo es la pantalla del dispositivo. En un teléfono, se abre en su aplicación."],

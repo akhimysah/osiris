@@ -10,8 +10,38 @@ const AILLEURS = (() => {
     disney: { nom: 'Disney+', lien: 'https://www.disneyplus.com/home' },
   };
   const courant = () => (typeof state !== 'undefined' ? SERVICES[state.screen] : null);
-  function partir(adresse) {
-    if (!window.open(adresse, '_blank', 'noopener')) location.href = adresse;
+  // Sur l'écran rond (/?oeil), il n'y a ni onglets ni clavier : un nouvel onglet laisserait l'application ouverte
+  // derrière, caméra comprise, et un site qui ne répond pas donnerait une page d'erreur du navigateur, sans aucun
+  // bouton pour revenir. On vérifie donc d'abord que le site répond, puis on l'ouvre à la place de l'application.
+  const surEcranRond = () => typeof kiosk !== 'undefined' && kiosk;
+  const dire = (texte) => { const p = screen.querySelector('.ailleurs .eoCentre p'); if (p) p.textContent = texte; };
+  // Certains sites refusent cette vérification alors qu'ils marchent (Disney+ sur sa page « /home », mesuré le
+  // 14 décembre 2026) : on interroge donc en même temps la page demandée, l'accueil du site et notre propre site.
+  // Un seul qui répond suffit, Internet est là ; on ne dit « pas d'Internet » que si les trois se taisent.
+  const TEMOIN = 'https://akhimysah.github.io/osiris/beyabears/';
+  function repond(adresse) {
+    const essai = (u) => fetch(u, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
+    const essais = [adresse, new URL(adresse).origin + '/', TEMOIN].map(essai);
+    return new Promise((fini) => {
+      let reste = essais.length;
+      essais.forEach((e) => e.then((ok) => { if (ok) fini(true); else if (!--reste) fini(false); }));
+    });
+  }
+  let enRoute = false;
+  async function partir(adresse) {
+    if (!surEcranRond()) {
+      if (!window.open(adresse, '_blank', 'noopener')) location.href = adresse;
+      return;
+    }
+    if (enRoute) return;
+    enRoute = true;
+    const ecran = state.screen;
+    dire('Ouverture…');
+    const ok = await repond(adresse);
+    enRoute = false;
+    if (state.screen !== ecran) return;                    // l'enfant est reparti au menu pendant l'attente
+    if (ok) location.href = adresse;
+    else dire('Pas d’Internet. Touche pour réessayer.');
   }
   function ouvrir(id) {
     const s = SERVICES[id];
