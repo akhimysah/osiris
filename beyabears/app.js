@@ -1162,11 +1162,52 @@ const CHAT_ERRORS = {
   cle_invalide: 'La clé de l’assistant est refusée.',
   trop_de_demandes: 'Trop de demandes pour l’instant. Réessayez dans une minute.',
 };
+// L'IA de la peluche (15 décembre 2026, choix du fondateur) : sur la peluche, l'Assistant ne passe plus par Internet.
+// Un petit modèle d'IA ouvert tourne sur l'appareil lui-même (programme llama-server du Raspberry Pi) ; l'extension
+// de la peluche fait le pont, car le navigateur interdit à une page en ligne de parler directement à l'appareil.
+// Les questions ne sortent pas de la maison et c'est gratuit. Sans pont (téléphone, ordinateur), rien ne change.
+const IA_PELUCHE = (() => {
+  const CONSIGNE = `Tu es BeyaBear's, une peluche qui parle avec toute la famille, souvent des enfants.
+Réponds dans la langue de la personne, en phrases simples, sans liste, sans titre, sans symbole ni émoji.
+Fais court : deux à quatre phrases. Une histoire peut être un peu plus longue.
+Sois gentil et exact. Si tu ne sais pas, dis-le simplement. Ne prétends jamais avoir fait une action.
+Reste convenable pour un enfant : rien de violent, de sexuel ou de dangereux. Pour un sujet grave, réponds avec douceur et propose d'en parler à un adulte de confiance.`;
+  const present = () => document.documentElement.dataset.beyaIa === '1';
+  function poser(type, corps, delai) {
+    return new Promise((fini) => {
+      const id = Math.random().toString(36).slice(2);
+      const ecoute = (e) => { if (e.source === window && e.data?.beya === 'ia!' && e.data.id === id) fin(e.data); };
+      const minuterie = setTimeout(() => fin({ erreur: 'pont' }), delai);
+      function fin(r) { removeEventListener('message', ecoute); clearTimeout(minuterie); fini(r); }
+      addEventListener('message', ecoute);
+      postMessage({ beya: 'ia?', id, type, corps }, location.origin);
+    });
+  }
+  async function repondre(maintenant) {
+    const echanges = state.talk.slice(-8).map(({ role, content }) => ({ role, content: String(content).slice(0, 800) }));
+    while (echanges.length && echanges[0].role !== 'user') echanges.shift();
+    if (!echanges.length) return null;
+    const messages = [{ role: 'system', content: CONSIGNE + (maintenant ? `\nPour la personne, nous sommes ${maintenant}.` : '') }, ...echanges];
+    const r = await poser('chat', { messages, max_tokens: 180, temperature: 0.6, top_p: 0.9, stream: false }, 95000);
+    const texte = r.statut === 200 ? String(r.donnees?.choices?.[0]?.message?.content ?? '') : '';
+    const propre = texte.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[*_#`]/g, '').trim();
+    return propre ? propre.slice(0, 1500) : null;
+  }
+  return { present, repondre };
+})();
+
 // L'assistant en ligne : une vraie IA, par la fonction « assistant » du serveur (la clé reste là-bas). Deux essais
 // si elle est momentanément saturée ; en dernier recours, les réponses et histoires intégrées.
+// Sur la peluche, c'est l'IA de la peluche qui répond ; si elle ne répond pas, les réponses intégrées.
 async function assistantReply(text) {
   const messages = state.talk.slice(-12).map(({ role, content }) => ({ role, content }));
   const maintenant = new Date().toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  if (IA_PELUCHE.present()) {
+    // Le petit modèle se trompe sur l'heure et la date (essai du 15 décembre 2026) : l'application les donne elle-même.
+    if (/quelle heure|l.heure\b|quel jour|la date|on est quel/.test(plain(text))) return builtInReply(text);
+    const reponse = await IA_PELUCHE.repondre(maintenant).catch(() => null);
+    return reponse ? { reply: reponse } : builtInReply(text);
+  }
   for (let essai = 0; essai < 2; essai++) {
     try {
       const r = await fetch(COMPTE.FONCTIONS + '/assistant', {
